@@ -101,7 +101,7 @@ static void updateNative(UIButton *button) {
     else [button bringSubviewToFront:overlay];
     overlay.frame = button.bounds;
     button.isAccessibilityElement = NO;
-    overlay.accessibilityLabel = button.accessibilityLabel ?: @"Menu";
+    overlay.accessibilityLabel = button.accessibilityLabel ?: SGL(@"Menu");
     overlay.accessibilityValue = button.accessibilityValue;
     overlay.enabled = button.enabled;
 }

@@ -60,7 +60,7 @@ UIColor *SGRTertiary(void) {
     static UIColor *normal, *contrast;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        normal = [UIColor colorWithWhite:1 alpha:0.40];
+        normal = [UIColor colorWithWhite:1 alpha:0.50];
         contrast = [UIColor colorWithWhite:1 alpha:0.60];
     });
     return SGRIncreaseContrast() ? contrast : normal;

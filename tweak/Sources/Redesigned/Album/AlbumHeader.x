@@ -236,16 +236,16 @@ static void *kReadyContext = &kReadyContext;
     if (!_albumID) return nil;
     __weak SGRAlbumHero *weakSelf = self;
     NSMutableArray<UIAccessibilityCustomAction *> *actions = [NSMutableArray arrayWithObject:
-        [[UIAccessibilityCustomAction alloc] initWithName:@"Choose picture" actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
+        [[UIAccessibilityCustomAction alloc] initWithName:SGL(@"Choose picture") actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
             [weakSelf sgr_choosePicture];
             return YES;
         }]];
-    [actions addObject:[[UIAccessibilityCustomAction alloc] initWithName:@"Choose video" actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
+    [actions addObject:[[UIAccessibilityCustomAction alloc] initWithName:SGL(@"Choose video") actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
         [weakSelf sgr_chooseVideo];
         return YES;
     }]];
     if ([self sgr_hasEditions]) {
-        [actions addObject:[[UIAccessibilityCustomAction alloc] initWithName:@"Animated cover" actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
+        [actions addObject:[[UIAccessibilityCustomAction alloc] initWithName:SGL(@"Animated cover") actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
             [weakSelf sgr_chooseEdition];
             return YES;
         }]];
@@ -282,9 +282,9 @@ static void *kReadyContext = &kReadyContext;
     SGMotionAlbumEditions(artist, album, ^(NSArray<NSString *> *names) {
         SGRAlbumHero *hero = weakSelf;
         if (!hero.window) return;
-        NSString *message = names.count > 1 ? nil : names ? @"No other edition of this album has an animated cover."
-                                                         : @"Apple Music could not be reached.";
-        UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"Animated cover" message:message preferredStyle:UIAlertControllerStyleActionSheet];
+        NSString *message = names.count > 1 ? nil : names ? SGL(@"No other edition of this album has an animated cover.")
+                                                         : SGL(@"Apple Music could not be reached.");
+        UIAlertController *sheet = [UIAlertController alertControllerWithTitle:SGL(@"Animated cover") message:message preferredStyle:UIAlertControllerStyleActionSheet];
         if (names.count > 1) {
             for (NSString *name in names) {
                 [sheet addAction:[UIAlertAction actionWithTitle:name style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
@@ -298,7 +298,7 @@ static void *kReadyContext = &kReadyContext;
                 }]];
             }
         }
-        [sheet addAction:[UIAlertAction actionWithTitle:names.count > 1 ? @"Cancel" : @"OK" style:UIAlertActionStyleCancel handler:nil]];
+        [sheet addAction:[UIAlertAction actionWithTitle:names.count > 1 ? SGL(@"Cancel") : @"OK" style:UIAlertActionStyleCancel handler:nil]];
         sheet.popoverPresentationController.sourceView = hero;
         sheet.popoverPresentationController.sourceRect = [hero convertRect:hero->_picture.bounds fromView:hero->_picture];
         SGPresentDark(sheet);
@@ -323,7 +323,7 @@ static void *kReadyContext = &kReadyContext;
     // podcast episode, which shares the header, has no album id and no element.
     self.accessibilityElementsHidden = NO;
     self.isAccessibilityElement = YES;
-    self.accessibilityLabel = @"Album cover";
+    self.accessibilityLabel = SGL(@"Album cover");
     self.accessibilityTraits = UIAccessibilityTraitImage;
     // Most albums have no picture of their own: one stat, and nothing is dispatched.
     if (!SGRAlbumHasCover(albumID)) return;
@@ -409,15 +409,15 @@ static void *kReadyContext = &kReadyContext;
     __weak SGRAlbumHero *weakSelf = self;
     return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested) {
         NSMutableArray<UIMenuElement *> *actions = [NSMutableArray arrayWithObject:
-            [UIAction actionWithTitle:@"Choose picture" image:[UIImage systemImageNamed:@"photo"] identifier:nil handler:^(UIAction *action) {
+            [UIAction actionWithTitle:SGL(@"Choose picture") image:[UIImage systemImageNamed:@"photo"] identifier:nil handler:^(UIAction *action) {
                 [weakSelf sgr_choosePicture];
             }]];
-        [actions addObject:[UIAction actionWithTitle:@"Choose video" image:[UIImage systemImageNamed:@"video"] identifier:nil handler:^(UIAction *action) {
+        [actions addObject:[UIAction actionWithTitle:SGL(@"Choose video") image:[UIImage systemImageNamed:@"video"] identifier:nil handler:^(UIAction *action) {
             [weakSelf sgr_chooseVideo];
         }]];
         SGRAlbumHero *hero = weakSelf;
         if ([hero sgr_hasEditions]) {
-            [actions addObject:[UIAction actionWithTitle:@"Animated cover" image:[UIImage systemImageNamed:@"film"] identifier:nil handler:^(UIAction *action) {
+            [actions addObject:[UIAction actionWithTitle:SGL(@"Animated cover") image:[UIImage systemImageNamed:@"film"] identifier:nil handler:^(UIAction *action) {
                 [weakSelf sgr_chooseEdition];
             }]];
         }

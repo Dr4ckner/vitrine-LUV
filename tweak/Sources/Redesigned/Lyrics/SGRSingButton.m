@@ -53,7 +53,7 @@ static char kButtonGlassKey, kPanelGlassKey;
     // goes again on a timer, which a swipe up or down never holds open.
     self.isAccessibilityElement = YES;
     self.accessibilityLabel = @"Karaoke";
-    self.accessibilityHint = @"Turns the vocals down";
+    self.accessibilityHint = SGL(@"Turns the vocals down");
     self.accessibilityTraits = UIAccessibilityTraitButton | UIAccessibilityTraitAdjustable;
 
     _ring = [CAShapeLayer layer];
@@ -226,10 +226,10 @@ static char kButtonGlassKey, kPanelGlassKey;
 #pragma mark - the tap
 
 static void tell(NSString *message, NSString *action, void (^then)(void)) {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Karaoke" message:message preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Karaoke") message:message preferredStyle:UIAlertControllerStyleAlert];
     // Over the player, which is dark whatever the system's appearance.
     if (action) [alert addAction:[UIAlertAction actionWithTitle:action style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { then(); }]];
-    [alert addAction:[UIAlertAction actionWithTitle:action ? @"Cancel" : @"OK" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:action ? SGL(@"Cancel") : @"OK" style:UIAlertActionStyleCancel handler:nil]];
     SGPresentDark(alert);
     [SGTopController() presentViewController:alert animated:YES completion:nil];
 }
@@ -289,7 +289,7 @@ static void tell(NSString *message, NSString *action, void (^then)(void)) {
         _slider.maximumValue = 2;
         _slider.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;   // or its top would be vocals gone
         _slider.transform = CGAffineTransformMakeRotation(-M_PI_2);
-        _slider.accessibilityLabel = @"Vocals";
+        _slider.accessibilityLabel = SGL(@"Vocals");
         [_slider addTarget:self action:@selector(slid) forControlEvents:UIControlEventValueChanged];
         [_slider addTarget:self action:@selector(holdPanel) forControlEvents:UIControlEventTouchDown];
         [_slider addTarget:self action:@selector(letPanelGo) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
