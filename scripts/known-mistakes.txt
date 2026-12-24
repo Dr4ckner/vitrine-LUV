@@ -2,7 +2,6 @@
 # it finds there. They are to be fixed. This list only gets shorter: take an entry off with its fix, and add none.
 # scripts/check-change.py fails for a change after which a rule has more of them.
 
-english App/Onboarding/Tour.m Apple Music style lyrics, the redesigned | Pick your look. | Off | Off | Off | Off | Off | Off | No ads | No ads, no Premium offers, and Premium s | Three switches of Premium, ads & privacy | untested and can end in a forced logout; | sessions stay the server's. | Skip sponsored segments and filler in po | Skips segments submitted by listeners to | Newer or less common episodes may not be | Categories and behavior live in Vitrine | Easy to miss | Hold Home to open settings.
 
 
 direction Redesigned/Kit/SGRSearchDock.m x 42
