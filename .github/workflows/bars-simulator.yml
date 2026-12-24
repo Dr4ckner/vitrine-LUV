@@ -1,0 +1,55 @@
+# The glass bars and Home's shortcut tiles in a small app of their own on an iPhone simulator (scripts/sim-bars.sh),
+# beside main's, with the pictures as an artifact. No Spotify in it.
+name: Test the bars and the Home tiles in the simulator
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - .github/workflows/bars-simulator.yml
+      - scripts/sim-bars.sh
+      - harness/tabbar/**
+      - tweak/Sources/Redesigned/Home/HomeTiles.m
+      - tweak/Sources/Redesigned/Navbar/TabBarColor.m
+      - tweak/Sources/Redesigned/Kit/SGRBackdropLuma.m
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bars-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bars:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      THEOS: ${{ github.workspace }}/theos
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+
+      # Pinned with checks.yml's.
+      - uses: actions/checkout@v5
+        with:
+          repository: theos/theos
+          ref: cdc3404953920f96877a4701ed083f64616d7d4c
+          path: theos
+          submodules: recursive
+
+      - name: Take the pictures
+        run: ./scripts/sim-bars.sh origin/main
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: bars-simulator
+          path: out/sim-bars/
+          retention-days: 14

@@ -155,6 +155,8 @@ static __weak UIView *sgJamStrip;
 @end
 
 // A page on the tab's stack: a list, inset the way Spotify's pages are, by the safe area it inherits.
+UIView *sgHarnessTiles(CGFloat width);   // tiles.m
+
 @interface SGHarnessPage : UITableViewController
 @end
 @implementation SGHarnessPage
@@ -162,7 +164,9 @@ static __weak UIView *sgJamStrip;
     [super viewDidLoad];
     self.tableView.backgroundColor = UIColor.blackColor;
     self.tableView.rowHeight = 48;
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"row"];
+    if ([NSProcessInfo.processInfo.arguments containsObject:@"tiles"]) self.tableView.tableHeaderView = sgHarnessTiles(UIScreen.mainScreen.bounds.size.width);
 }
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return 30; }
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
@@ -172,6 +176,12 @@ static __weak UIView *sgJamStrip;
     cell.backgroundColor = path.row == 29 ? [UIColor colorWithRed:0.1 green:0.3 blue:0.6 alpha:1] : white ? UIColor.whiteColor : UIColor.blackColor;
     cell.textLabel.textColor = white && path.row != 29 ? UIColor.blackColor : UIColor.whiteColor;
     cell.textLabel.text = path.row == 29 ? @"Last row of the list" : [NSString stringWithFormat:@"Row %ld", (long)path.row + 1];
+    // `gray=<0-255>`: one even gray under the bars, to read off a picture what the glass makes of it.
+    for (NSString *word in NSProcessInfo.processInfo.arguments) {
+        if (![word hasPrefix:@"gray="]) continue;
+        cell.backgroundColor = [UIColor colorWithWhite:[word substringFromIndex:5].integerValue / 255.0 alpha:1];
+        cell.textLabel.text = nil;
+    }
     return cell;
 }
 @end

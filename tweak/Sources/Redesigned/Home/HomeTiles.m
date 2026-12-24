@@ -14,24 +14,26 @@
 // UIImageView 48x48 and the PlaceholderView; then the row's 8pt spacer and the title's stack at x 56.
 //
 // With Glass shortcut tiles on (SGRKeyHomeGlassTiles), the surface is clear and holds a pane of the Kit's glass, and
-// Spotify's fill goes transparent under it. The glass has its own rim, so none is drawn and no tint is worked out.
+// Spotify's fill goes transparent under it. The glass has its own rim, so no edge is drawn and no tint is worked out.
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Home.h"
 #import "Redesigned/Theme/AppLook.h"
 
-// How far the cover sits in from the tile's top, bottom and leading edges, and its corners there (the reference's
-// 37pt covers at 5pt in, with corners of about 6).
-static const CGFloat kInset = 5, kCoverRadius = 6, kCoverRadiusBefore = 4;   // Before: with the Home look off.
+// How far the cover sits in from the tile's top, bottom and leading edges, and its corners there: the tile's own less
+// the inset, so the two curves run parallel. With square tiles (Theme/LookPages.x) the cover keeps the least.
+static const CGFloat kInset = 5, kLeastCoverRadius = 6, kCoverRadiusBefore = 4;   // Before: with the Home look off.
 CGFloat SGRHomeTileRadius = 14;
-// The glass rim: a hairline of white around the tile, lit at the top and bottom edges and faint along the sides,
-// as the reference's pills are (brightness 178 over a fill of 65 in the first pixel row, none at the sides).
-static const CGFloat kRimAlpha = 0.5, kRimSideShare = 0.3;
+// The tile's edge: one pixel of faint white, only enough to part a dark cover's tile from the black page. The cover's
+// color is what tells the tiles apart; a bright outline round every one of them drew the eye before the names did.
+static const CGFloat kEdgeAlpha = 0.10, kEdgeAlphaContrast = 0.5;   // Contrast: with Increase Contrast on.
 
-static char kGlassKey, kGlassSizeKey, kSurfaceKey, kImageKey, kShownKey, kTitleKey, kMineKey, kPlayingKey, kRimKey;
-static void rim(UIView *surface);
+static char kGlassKey, kGlassSizeKey, kSurfaceKey, kImageKey, kShownKey, kTitleKey, kMineKey, kPlayingKey;
+static void edge(UIView *surface);
 // The tile's trailing padding, after the title or the playing indicator.
-static const CGFloat kTrailing = 12;
+static const CGFloat kTrailing = 8;
+// How small a long name may be drawn before it is cut short.
+static const CGFloat kSmallestTitle = 0.85;
 
 // Tints already worked out, by the image object while it lives (main thread only).
 static NSMapTable<UIImage *, UIColor *> *tints(void) {
@@ -105,34 +107,19 @@ static UIView *surfaceIn(UIView *tile, UIView *fill) {
         if (fill && fill.alpha != 0) fill.alpha = 0;
         glass(surface);
     } else if (SGRHomeLook()) {
-        rim(surface);
+        edge(surface);
     }
     return surface;
 }
 
-// The rim is a 1pt white border on a layer over the surface, its mask a vertical gradient opaque at the top and
-// bottom edges and kRimSideShare in between, so the sides carry a faint line and the edges the lit one.
-static void rim(UIView *surface) {
-    CALayer *border = objc_getAssociatedObject(surface, &kRimKey);
-    if (!border) {
-        border = [CALayer layer];
-        // Half of it lies outside the tile's own corner mask.
-        border.borderWidth = 1.5;
-        border.borderColor = [UIColor colorWithWhite:1 alpha:kRimAlpha].CGColor;
-        border.cornerCurve = kCACornerCurveContinuous;
-        CAGradientLayer *mask = [CAGradientLayer layer];
-        UIColor *edge = UIColor.whiteColor, *side = [UIColor colorWithWhite:1 alpha:kRimSideShare];
-        mask.colors = @[(id)edge.CGColor, (id)side.CGColor, (id)side.CGColor, (id)edge.CGColor];
-        mask.locations = @[@0, @0.2, @0.8, @1];
-        border.mask = mask;
-        [surface.layer addSublayer:border];
-        objc_setAssociatedObject(surface, &kRimKey, border, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    if (!CGRectEqualToRect(border.frame, surface.bounds)) border.frame = border.mask.frame = surface.bounds;
-    if (border.cornerRadius != SGRHomeTileRadius) border.cornerRadius = SGRHomeTileRadius;
-    [CATransaction commit];
+static void edge(UIView *surface) {
+    CALayer *layer = surface.layer;
+    CGFloat width = 1 / MAX(1, surface.traitCollection.displayScale);
+    if (layer.borderWidth != width) layer.borderWidth = width;
+    UIColor *color = [UIColor colorWithWhite:1 alpha:SGRIncreaseContrast() ? kEdgeAlphaContrast : kEdgeAlpha];
+    if (!CGColorEqualToColor(layer.borderColor, color.CGColor)) layer.borderColor = color.CGColor;
+    if (layer.cornerRadius != SGRHomeTileRadius) layer.cornerRadius = SGRHomeTileRadius;
+    if (layer.cornerCurve != kCACornerCurveContinuous) layer.cornerCurve = kCACornerCurveContinuous;
 }
 
 // The square scaled about its center so it clears the tile's edges by kInset, and everything after it in the
@@ -145,7 +132,7 @@ static void inset(UIView *square) {
     if (!CGAffineTransformEqualToTransform(square.transform, shrink)) square.transform = shrink;
     CALayer *layer = square.layer;
     // The radius is drawn scaled with the square.
-    CGFloat radius = (SGRHomeLook() ? kCoverRadius : kCoverRadiusBefore) / scale;
+    CGFloat radius = (SGRHomeLook() ? MAX(kLeastCoverRadius, SGRHomeTileRadius - kInset) : kCoverRadiusBefore) / scale;
     if (layer.cornerRadius != radius) layer.cornerRadius = radius;
     if (layer.cornerCurve != kCACornerCurveContinuous) layer.cornerCurve = kCACornerCurveContinuous;
     if (!layer.masksToBounds) layer.masksToBounds = YES;
@@ -162,7 +149,7 @@ static void inset(UIView *square) {
     }
 }
 
-// The title in semibold on up to two lines, a label of the Kit's own over Spotify's one, which goes transparent
+// The title in semibold on up to two lines, drawn a little smaller before it is cut short, a label of the Kit's own over Spotify's one, which goes transparent
 // (it keeps the tile's layout and the button's accessibility label). The playing indicator, which Spotify sets
 // right after its own title, moves to the tile's trailing edge once Spotify has laid it out (HomeCards.x asks
 // for this pass again when it does; moved before that, the move and Spotify's own placing added up and put it
@@ -175,6 +162,8 @@ static void retitle(UIView *tile) {
         mine = [UILabel new];
         mine.numberOfLines = 2;
         mine.lineBreakMode = NSLineBreakByTruncatingTail;
+        mine.adjustsFontSizeToFitWidth = YES;
+        mine.minimumScaleFactor = kSmallestTitle;
         mine.textColor = SGRPrimary();
         mine.userInteractionEnabled = NO;
         mine.accessibilityElementsHidden = YES;
