@@ -11,8 +11,11 @@ xcrun -sdk iphonesimulator clang -target "$(uname -m)-apple-ios17.0-simulator" -
     "$SRC/Shared/Lyrics/KaraokeLines.m" "$SRC/Shared/Lyrics/KaraokeTiming.m" "$SRC/Shared/Lyrics/KaraokeBody.m" "$SRC/Shared/Lyrics/Romanise.m" "$SRC/Shared/AdBlock/Protobuf.m" \
     -framework UIKit -framework CoreGraphics -framework QuartzCore -framework CoreText -framework NaturalLanguage -framework Foundation -o "$APP/LetraTeste"
 codesign -s - -f "$APP"
+[ "${HARNESS_BUILD_ONLY:-0}" = 0 ] || exit 0
 xcrun simctl list devices available
-PHONE=$(xcrun simctl list devices available | grep -E "iPhone" | tail -1 | grep -oE "[0-9A-F-]{36}")
+# UDID names the simulator; without it, the last iPhone listed.
+PHONE=${UDID:-}
+[ -n "$PHONE" ] || PHONE=$(xcrun simctl list devices available | grep -E "iPhone" | tail -1 | grep -oE "[0-9A-F-]{36}")
 xcrun simctl boot "$PHONE" || true
 xcrun simctl bootstatus "$PHONE"
 xcrun simctl install "$PHONE" "$APP"
@@ -21,4 +24,12 @@ for page in lista editor opcoes; do
     sleep 8
     xcrun simctl io "$PHONE" screenshot "$HERE/build/$page.png"
 done
-cp "$(xcrun simctl get_app_container "$PHONE" teste.vitrine.letra data)/Documents/copiada.png" "$HERE/build/"
+DATA="$(xcrun simctl get_app_container "$PHONE" teste.vitrine.letra data)/Documents"
+cp "$DATA/copiada.png" "$HERE/build/"
+# The editor at the size of every iPhone: a second each, on this one simulator.
+rm -f "$DATA/tamanhos.txt"
+xcrun simctl launch --terminate-running-process "$PHONE" teste.vitrine.letra tamanhos
+for _ in $(seq 60); do [ -f "$DATA/tamanhos.txt" ] && break; sleep 1; done
+cp "$DATA"/tamanho-*.png "$HERE/build/"
+cat "$DATA/tamanhos.txt"
+tail -1 "$DATA/tamanhos.txt" | grep -qx OK

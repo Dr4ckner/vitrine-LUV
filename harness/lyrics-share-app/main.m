@@ -1,6 +1,8 @@
 // The lyrics share pages in a small app of their own for the simulator, on lines made up here.
 // Launched with "editor" it goes on to the second page; with "opcoes" it also moves that page's controls, taps Copy
-// and writes what reached the pasteboard to Documents/copiada.png.
+// and writes what reached the pasteboard to Documents/copiada.png. With "tamanhos" it lays the editor out at the size of
+// every iPhone, in windows of its own, and writes a picture of each and Documents/tamanhos.txt, whose last line says
+// whether everything had room. A real iPhone Duo's bars and fold are not in it.
 #import "Redesigned/Lyrics/LyricsShare.h"
 #import "Redesigned/Kit/SGRBridges.h"
 #import "Redesigned/Kit/SGRPalette.h"
@@ -88,6 +90,67 @@ static void copyCard(UIViewController *page) {
     [UIImagePNGRepresentation(UIPasteboard.generalPasteboard.image) writeToFile:[documents stringByAppendingPathComponent:@"copiada.png"] atomically:YES];
 }
 
+#pragma mark - every size
+
+@interface SGRLyricsShareLook : UIViewController
+- (instancetype)initWithTexts:(NSArray<NSString *> *)texts song:(NSString *)song artist:(NSString *)artist cover:(UIImage *)cover ground:(UIColor *)ground;
+@end
+
+typedef struct { const char *name; CGFloat width, height; UIEdgeInsets safe; } PhoneSize;
+
+// The sheet's own size and safe area: the screen's less the gap above it.
+static const PhoneSize kSizes[] = {
+    {"se-zoom", 320, 538, {0, 0, 0, 0}}, {"se-zoom-deitado", 568, 320, {0, 0, 0, 0}},
+    {"se", 375, 637, {0, 0, 0, 0}}, {"se-deitado", 667, 375, {0, 0, 0, 0}},
+    {"mini", 375, 758, {0, 0, 34, 0}}, {"mini-deitado", 812, 375, {0, 50, 21, 50}},
+    {"17", 402, 802, {0, 0, 34, 0}}, {"17-pro-max", 440, 884, {0, 0, 34, 0}}, {"17-pro-max-deitado", 956, 440, {0, 62, 21, 62}},
+    {"duo-fechado", 466, 658, {0, 0, 34, 84}}, {"duo-fechado-deitado", 678, 446, {0, 0, 34, 84}},
+    {"duo-aberto", 951, 655, {0, 0, 34, 84}}, {"duo-aberto-em-pe", 669, 869, {0, 0, 34, 0}},
+};
+
+static NSString *documents(void) { return NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject; }
+
+static void laySizesFrom(NSUInteger index, NSMutableString *report, BOOL good) {
+    if (index == sizeof kSizes / sizeof *kSizes) {
+        [report appendString:good ? @"OK\n" : @"FALHOU\n"];
+        [report writeToFile:[documents() stringByAppendingPathComponent:@"tamanhos.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        return;
+    }
+    PhoneSize size = kSizes[index];
+    static UIWindow *window;
+    window = [[UIWindow alloc] initWithWindowScene:root.view.window.windowScene];
+    window.frame = CGRectMake(0, 0, size.width, size.height);
+    UIViewController *page = [[SGRLyricsShareLook alloc] initWithTexts:@[@"Um barco de papel no quintal", @"Desceu a rua com a chuva", @"Levou meu nome escrito a giz"]
+                                                                  song:@"Barco de Papel" artist:@"Artista de Teste" cover:SGRNowPlayingArtwork(NULL, NULL) ground:UIColor.brownColor];
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:page];
+    SGPresentDark(nav);
+    if (@available(iOS 17.0, *)) nav.traitOverrides.verticalSizeClass = size.height < 460 ? UIUserInterfaceSizeClassCompact : UIUserInterfaceSizeClassRegular;
+    window.rootViewController = nav;
+    window.hidden = NO;
+    // The simulator's own safe area out, the size's in.
+    UIEdgeInsets own = window.safeAreaInsets;
+    nav.additionalSafeAreaInsets = UIEdgeInsetsMake(size.safe.top - own.top, size.safe.left - own.left, size.safe.bottom - own.bottom, size.safe.right - own.right);
+    [window layoutIfNeeded];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        UIView *preview = nil, *controls = nil;
+        for (UIView *view in page.view.subviews) {
+            if ([view isKindOfClass:UIImageView.class]) preview = view;
+            if ([view isKindOfClass:UIStackView.class]) controls = view;
+        }
+        CGRect room = CGRectInset(UIEdgeInsetsInsetRect(page.view.bounds, page.view.safeAreaInsets), -0.5, -0.5);
+        BOOL fits = CGRectContainsRect(room, preview.frame) && CGRectContainsRect(room, controls.frame) && !CGRectIntersectsRect(preview.frame, controls.frame)
+            && preview.frame.size.height >= 180 && controls.frame.size.width >= 239;
+        [report appendFormat:@"%@ %s: imagem %@, controles %@, area %@\n", fits ? @"ok" : @"NAO CABE", size.name,
+                             NSStringFromCGRect(preview.frame), NSStringFromCGRect(controls.frame), NSStringFromCGRect(room)];
+        UIImage *picture = [[[UIGraphicsImageRenderer alloc] initWithSize:window.bounds.size] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+            [window drawViewHierarchyInRect:window.bounds afterScreenUpdates:YES];
+        }];
+        [UIImagePNGRepresentation(picture) writeToFile:[documents() stringByAppendingFormat:@"/tamanho-%s.png", size.name] atomically:YES];
+        window.hidden = YES;
+        laySizesFrom(index + 1, report, good && fits);
+    });
+}
+
 @interface TestApp : UIResponder <UIApplicationDelegate>
 @property (nonatomic, strong) UIWindow *window;
 @end
@@ -104,6 +167,10 @@ static void copyCard(UIViewController *page) {
         @"A noite acende devagar", @"O vento sabe o caminho", @"Quem guarda o mar no bolso", @"Nunca navega sozinho",
         @"Deixa a janela aberta", @"Que a manhã já vem", @"Tem café na mesa", @"E o rádio toca também"]);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if ([NSProcessInfo.processInfo.arguments containsObject:@"tamanhos"]) {
+            laySizesFrom(0, [NSMutableString string], YES);
+            return;
+        }
         SGRShareLyrics(lines, lines[1], @"teste");
         BOOL options = [NSProcessInfo.processInfo.arguments containsObject:@"opcoes"];
         if (!options && ![NSProcessInfo.processInfo.arguments containsObject:@"editor"]) return;

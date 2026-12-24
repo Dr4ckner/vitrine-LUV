@@ -9,6 +9,7 @@
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Shared/Lyrics/KaraokeLines.h"
 #import "LyricsShare.h"
+#import "LyricsShareLayout.h"
 
 // The picture, in points: 1080 pixels wide, as tall as its lines.
 static const CGFloat kCardWidth = 360, kCardScale = 3, kCardSide = 24, kCardCover = 56, kCardGap = 12, kCardLineGap = 8;
@@ -198,6 +199,8 @@ static NSString *hexOf(UIColor *color) {
     BOOL _drawing, _stale;
     UIImageView *_preview;
     UIStackView *_actions;
+    NSArray<NSLayoutConstraint *> *_above, *_beside;   // the picture over the controls, or next to them
+    CGFloat _controlsHeight;
 }
 
 - (instancetype)initWithTexts:(NSArray<NSString *> *)texts song:(NSString *)song artist:(NSString *)artist cover:(UIImage *)cover ground:(UIColor *)ground {
@@ -355,14 +358,27 @@ static UILabel *letter(CGFloat size) {
 
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
-        [_preview.topAnchor constraintEqualToAnchor:safe.topAnchor constant:12],
-        [_preview.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
-        [_preview.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
-        [controls.topAnchor constraintEqualToAnchor:_preview.bottomAnchor constant:18],
-        [controls.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
-        [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
-        [controls.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-8],
+        [_preview.topAnchor constraintEqualToAnchor:safe.topAnchor constant:SGRShareTop],
+        [_preview.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:SGRShareSide],
     ]];
+    NSLayoutConstraint *across = [controls.widthAnchor constraintEqualToAnchor:safe.widthAnchor constant:-2 * SGRShareSide];
+    across.priority = UILayoutPriorityDefaultHigh;
+    _above = @[
+        [_preview.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-SGRShareSide],
+        [controls.topAnchor constraintEqualToAnchor:_preview.bottomAnchor constant:SGRShareGap],
+        [controls.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],
+        [controls.widthAnchor constraintLessThanOrEqualToConstant:SGRShareWidest],
+        across,
+        [controls.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-SGRShareFoot],
+    ];
+    _beside = @[
+        [_preview.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-SGRShareTop],
+        [controls.leadingAnchor constraintEqualToAnchor:_preview.trailingAnchor constant:SGRShareGap],
+        [controls.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-SGRShareSide],
+        [controls.widthAnchor constraintEqualToAnchor:_preview.widthAnchor],
+        [controls.centerYAnchor constraintEqualToAnchor:_preview.centerYAnchor],
+    ];
+    _controlsHeight = [controls systemLayoutSizeFittingSize:UILayoutFittingCompressedSize].height;
     [self markSwatch:0];
     [self redraw];
 }
@@ -370,6 +386,18 @@ static UILabel *letter(CGFloat size) {
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self.navigationController setNavigationBarHidden:NO animated:animated];
+}
+
+// Asked on every pass, as the page changes size while it is up: the phone turns, an iPhone Duo opens or closes.
+- (void)viewWillLayoutSubviews {
+    [super viewWillLayoutSubviews];
+    CGSize room = UIEdgeInsetsInsetRect(self.view.bounds, self.view.safeAreaInsets).size;
+    if (room.width <= 0 || room.height <= 0) return;
+    BOOL beside = SGRShareBeside(room.width, room.height, _controlsHeight);
+    NSArray<NSLayoutConstraint *> *wanted = beside ? _beside : _above;
+    if (wanted.firstObject.active) return;
+    [NSLayoutConstraint deactivateConstraints:beside ? _above : _beside];
+    [NSLayoutConstraint activateConstraints:wanted];
 }
 
 - (void)close {

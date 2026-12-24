@@ -120,18 +120,16 @@ static UILabel *label(NSString *text, UIFontTextStyle style, UIFontWeight weight
     UILayoutGuide *frame = scroll.frameLayoutGuide, *content = scroll.contentLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
         [scroll.topAnchor constraintEqualToAnchor:self.view.topAnchor],
-        [scroll.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-        [scroll.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [scroll.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor],
+        [scroll.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor],
         [scroll.bottomAnchor constraintEqualToAnchor:done.topAnchor constant:-12],
         [column.topAnchor constraintEqualToAnchor:content.topAnchor constant:56],
         [column.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-16],
-        [column.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:margin],
-        [column.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-margin],
-        [column.widthAnchor constraintEqualToAnchor:frame.widthAnchor constant:-2 * margin],
-        [done.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:24],
-        [done.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-24],
+        [content.widthAnchor constraintEqualToAnchor:frame.widthAnchor],
         [done.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-16],
     ]];
+    [NSLayoutConstraint activateConstraints:SGOnboardingColumn(column, content, margin)];
+    [NSLayoutConstraint activateConstraints:SGOnboardingColumn(done, safe, 24)];
 }
 
 // Continue and a swipe down both end here; the signing sheet waits for whatever held the screen.
