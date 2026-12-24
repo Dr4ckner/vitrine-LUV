@@ -1,0 +1,88 @@
+# Temporary, taken out before the merge: the whole app on an iPhone Duo's simulator, with the tweak of the branch that
+# fits every iPhone (pull request 1), before that branch is on main.
+name: Test the app on an iPhone Duo
+
+on:
+  push:
+    branches: [claude/project-thread-6dy6uk]
+    paths:
+      - .github/workflows/app-simulator-duo.yml
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  duo:
+    # The Duo's simulator needs Xcode 27.1.
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      THEOS: ${{ github.workspace }}/theos
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/checkout@v5
+        with:
+          ref: claude/project-thread-r1q0qk
+          path: app
+
+      - name: Pick the newest Xcode 27.1 or later
+        run: |
+          XCODE="$(ls -d /Applications/Xcode_27.[1-9]*.app 2>/dev/null | grep -vi beta | sort -V | tail -1 || true)"
+          [ -z "$XCODE" ] || sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list devicetypes | grep iPhone
+
+      - name: Get its iOS simulator
+        continue-on-error: true
+        timeout-minutes: 25
+        run: xcodebuild -downloadPlatform iOS
+
+      # Pinned with build-ipa.yml's, checks.yml's and release.yml's, and bumped in all of them on purpose.
+      - uses: actions/checkout@v5
+        with:
+          repository: theos/theos
+          ref: cdc3404953920f96877a4701ed083f64616d7d4c
+          path: theos
+          submodules: recursive
+
+      - name: Install tools
+        run: |
+          brew install make
+          python3 -m pip install --break-system-packages git+https://github.com/asdfzxcvbn/pyzule-rw.git@740d3716dcd98c20c000f12cdb88f1f0b2a533a4
+          mkdir -p "$RUNNER_TEMP/bin"
+          ln -s "$(python3 -c 'import cyan; print(cyan.__path__[0])')/tools/Darwin/$(uname -m)/ldid" "$RUNNER_TEMP/bin/ldid"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Get Spotify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IPA_URL: ${{ secrets.SPOTIFY_IPA_URL }}
+        run: |
+          mkdir -p ipa
+          if [ -n "$IPA_URL" ]; then
+            curl -fsSL "$IPA_URL" -o ipa/spotify.ipa
+          else
+            RUN="$(gh run list -R "$GITHUB_REPOSITORY" -w build-ipa.yml -s success -L 1 --json databaseId -q '.[0].databaseId')"
+            [ -n "$RUN" ] || { echo "::error::no finished Build IPA run, and no SPOTIFY_IPA_URL secret"; exit 1; }
+            gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n vitrine.ipa -D ipa
+            mv ipa/vitrine-*.ipa ipa/spotify.ipa
+          fi
+
+      - name: Open the app
+        env:
+          PHONE: iPhone Duo
+        run: |
+          cp scripts/sim-smoke.sh app/scripts/
+          mv ipa app/
+          cd app
+          ./scripts/sim-smoke.sh ipa/spotify.ipa
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: app-simulator-duo
+          path: app/out/sim-smoke/
+          retention-days: 7

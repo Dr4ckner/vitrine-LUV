@@ -3,6 +3,7 @@
 # pictures, the view tree, the tweak's log and any crash report go into out/sim-smoke/. Apple silicon only.
 #
 #   scripts/sim-smoke.sh <Spotify or built Vitrine .ipa>
+#   PHONE="iPhone Duo" scripts/sim-smoke.sh <ipa>     on a simulator of that model, made for it if there is none
 #
 # Signed out it reaches what Spotify shows before a login. A simulator that is signed in keeps its login, and is then
 # checked on Home. Nothing here signs in, plays a song or changes an account.
@@ -17,7 +18,20 @@ export PHONE_PORT="$SIM_PORT"
 rm -rf "$OUT" && mkdir -p "$OUT"
 touch "$OUT/.started"
 
-./scripts/sim-build.sh "$IPA" 2>&1 | tee "$OUT/build.txt"
+DEVICE=()
+if [ -n "${PHONE:-}" ]; then
+    NAME="Vitrine $PHONE" UDID=""
+    if ! xcrun simctl list devices available | grep -F "$NAME (" >/dev/null; then
+        # The newest runtime that has the model: not every one does.
+        for runtime in $(xcrun simctl list runtimes available | grep -oE 'com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]+' | sort -rV); do
+            UDID="$(xcrun simctl create "$NAME" "$PHONE" "$runtime" 2>/dev/null)" && break
+        done
+        [ -n "$UDID" ] || { echo "sim-smoke: this Xcode has no simulator of $PHONE" >&2; exit 1; }
+    fi
+    DEVICE=(--device "$NAME")
+fi
+
+./scripts/sim-build.sh "$IPA" ${DEVICE[@]+"${DEVICE[@]}"} 2>&1 | tee "$OUT/build.txt"
 UDID="$(sed -n 's/^==> installing on .*(\(.*\))$/\1/p' "$OUT/build.txt")"
 [ -n "$UDID" ] || { echo "sim-smoke: sim-build.sh named no simulator" >&2; exit 1; }
 
