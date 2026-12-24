@@ -25,6 +25,8 @@ for page in lista editor opcoes; do
     xcrun simctl io "$PHONE" screenshot "$HERE/build/$page.png"
 done
 DATA="$(xcrun simctl get_app_container "$PHONE" teste.vitrine.letra data)/Documents"
+# Written once the page is open and has its controls moved, which a slow Mac takes longer over.
+for _ in $(seq 60); do [ -f "$DATA/copiada.png" ] && break; sleep 1; done
 cp "$DATA/copiada.png" "$HERE/build/"
 # The editor at the size of every iPhone: a second each, on this one simulator.
 rm -f "$DATA/tamanhos.txt"
