@@ -1,0 +1,76 @@
+# The whole app in the iOS Simulator: Spotify with this branch's tweak, opened on one of GitHub's Apple silicon Macs
+# (scripts/sim-smoke.sh), with its pictures and log as an artifact. The app itself is never uploaded.
+# Spotify comes from the newest IPA that build-ipa.yml made in this repository, or from the SPOTIFY_IPA_URL secret when set.
+name: Test the app in the simulator
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - .github/workflows/app-simulator.yml
+      - scripts/sim-*
+      - tweak/**
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: app-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    # Apple silicon: Spotify's binary is arm64 only, which an Intel Mac's simulator cannot run.
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      THEOS: ${{ github.workspace }}/theos
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+
+      # Pinned with build-ipa.yml's, checks.yml's and release.yml's, and bumped in all of them on purpose.
+      - uses: actions/checkout@v5
+        with:
+          repository: theos/theos
+          ref: cdc3404953920f96877a4701ed083f64616d7d4c
+          path: theos
+          submodules: recursive
+
+      - name: Install tools
+        run: |
+          brew install make
+          python3 -m pip install --break-system-packages git+https://github.com/asdfzxcvbn/pyzule-rw.git@740d3716dcd98c20c000f12cdb88f1f0b2a533a4
+          mkdir -p "$RUNNER_TEMP/bin"
+          ln -s "$(python3 -c 'import cyan; print(cyan.__path__[0])')/tools/Darwin/$(uname -m)/ldid" "$RUNNER_TEMP/bin/ldid"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Get Spotify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IPA_URL: ${{ secrets.SPOTIFY_IPA_URL }}
+        run: |
+          mkdir -p ipa
+          if [ -n "$IPA_URL" ]; then
+            curl -fsSL "$IPA_URL" -o ipa/spotify.ipa
+          else
+            RUN="$(gh run list -R "$GITHUB_REPOSITORY" -w build-ipa.yml -s success -L 1 --json databaseId -q '.[0].databaseId')"
+            [ -n "$RUN" ] || { echo "::error::no finished Build IPA run, and no SPOTIFY_IPA_URL secret"; exit 1; }
+            gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n vitrine.ipa -D ipa
+            mv ipa/vitrine-*.ipa ipa/spotify.ipa
+          fi
+
+      - name: Open the app
+        run: ./scripts/sim-smoke.sh ipa/spotify.ipa
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: app-simulator
+          path: out/sim-smoke/
+          retention-days: 7
