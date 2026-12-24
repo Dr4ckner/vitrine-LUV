@@ -2599,7 +2599,7 @@ silence and the time it saved, and Rewind after a pause. Then Premium, ads & pri
 an Ad and offer flags page under them, every switch there but Reduce interventions forcing a flag Spotify ships on to off;
 Spoof Premium; Block telemetry; Clean shared links; then Blocked so far, a page of what the ad
 blocking and the telemetry blocking have stopped) and Labs (features Spotify built and did not ship,
-AI Chat (Martini) first). Last, All flags, Spotify's remote-config flags with a search field and an
+those about music and playback). Last, All flags, Spotify's remote-config flags with a search field and an
 Auto / Off / On control per flag (a text field for the number and text ones), and About: Updates
 (the row reads out where the build stands and opens the changelog of everything newer than it, read
 from the releases Release Please cuts, with Check now, the release to get, all the releases and Tell
