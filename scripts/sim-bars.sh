@@ -32,7 +32,7 @@ for runtime in $(xcrun simctl list runtimes available | grep -oE 'com\.apple\.Co
     done
 done
 [ -n "$udid" ] || { echo "sim-bars: no iPhone simulator here" >&2; exit 1; }
-echo "$phone $runtime" | tee "$OUT/phone.txt"
+{ echo "$phone $runtime"; xcodebuild -version; } | tee "$OUT/phone.txt"
 xcrun simctl bootstatus "$udid" -b >/dev/null
 
 for tree in "${trees[@]}"; do
