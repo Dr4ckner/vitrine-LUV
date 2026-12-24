@@ -17,7 +17,7 @@
 // section of twelve rows shown only while the switch is on, and a row that comes by itself), later (that row
 // let come; the page's ticker brings it), top (scrolled to the start), layout (the scroll offset, and each
 // section's rows and heading and note heights, to the log), needs (the Lock screen artwork section below iOS
-// 26), styles (the same section from iOS 26, with Lyrics chosen), tap=<section>.<row> (that row selected, and the alert it brings up logged), rows (the row the mod adds to
+// 26), styles (the same section from iOS 26, with Lyrics chosen), tap=<section>.<row> or tap=<title> (that row selected, and the alert it brings up logged), rows (the row the mod adds to
 // Spotify's settings list and drawer, after each list is emptied of its subviews, counted to the log), ticks (how often
 // the values on screen are read in the next 2.5 s: 0 on a page whose values stand still), minimize and expand (with
 // bars: the player into the minimized tab bar's row and back, where the search field is on the way logged), field (where it is now).
@@ -242,6 +242,16 @@ static void addBars(UIWindow *window) {
 
 - (NSIndexPath *)pathFrom:(NSString *)text {
     NSArray<NSString *> *at = [text componentsSeparatedByString:@"."];
+    if (at.count < 2) {
+        UITableView *table = self.table;
+        for (NSInteger section = 0; section < table.numberOfSections; section++) for (NSInteger row = 0; row < [table numberOfRowsInSection:section]; row++) {
+            NSIndexPath *path = [NSIndexPath indexPathForRow:row inSection:section];
+            id content = [table.dataSource tableView:table cellForRowAtIndexPath:path].contentConfiguration;
+            if ([content isKindOfClass:UIListContentConfiguration.class] && [[content text] isEqualToString:text]) return path;
+        }
+        NSLog(@"[harness] no row called %@", text);
+        return nil;
+    }
     return [NSIndexPath indexPathForRow:at[1].integerValue inSection:at[0].integerValue];
 }
 
@@ -343,6 +353,7 @@ static void addBars(UIWindow *window) {
         NSLog(@"[harness] styles: the page laid out in %.0f ms", (CACurrentMediaTime() - start) * 1000);
     } else if ([verb isEqualToString:@"tap"]) {
         NSIndexPath *path = [self pathFrom:value];
+        if (!path) return;
         [table.delegate tableView:table didSelectRowAtIndexPath:path];
         UIAlertController *alert = (UIAlertController *)self.nav.presentedViewController;
         if ([alert isKindOfClass:UIAlertController.class]) NSLog(@"[harness] alert \"%@\": %@", alert.title, alert.message);
