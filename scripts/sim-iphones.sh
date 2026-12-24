@@ -5,7 +5,7 @@
 #   scripts/sim-iphones.sh
 #
 # A phone whose simulator this Xcode does not have is named as skipped in out/sim-iphones/result.txt. The Duo is shown as
-# its simulator starts; nothing here opens or closes it. Needs an Apple silicon Mac with a full Xcode.
+# its simulator starts; nothing here opens or closes it. Needs a Mac with a full Xcode.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=out/sim-iphones

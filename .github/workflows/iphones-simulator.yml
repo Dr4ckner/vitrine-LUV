@@ -1,5 +1,6 @@
 # The mod's own pages on the smallest iPhone, a usual one and an iPhone Duo (scripts/sim-iphones.sh), with their pictures
-# as an artifact. No Spotify in it. On the runner that has Xcode 27, since the Duo needs 27.1.
+# as an artifact. No Spotify in it. The Duo's simulator needs Xcode 27.1, so the runner with Xcode 27, which can take hours
+# to get. The Intel one is free sooner: it has no Duo, and lays Share Lyrics out at the Duo's sizes instead.
 name: Test the iPhone sizes in the simulator
 
 on:
@@ -23,7 +24,11 @@ concurrency:
 
 jobs:
   iphones:
-    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26-intel, xcode-27]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -38,6 +43,7 @@ jobs:
 
       # The image can have an Xcode without its simulator.
       - name: Get its iOS simulator
+        if: matrix.runner == 'xcode-27'
         continue-on-error: true
         timeout-minutes: 25
         run: xcodebuild -downloadPlatform iOS
@@ -48,6 +54,6 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: iphones-simulator
+          name: iphones-simulator-${{ matrix.runner }}
           path: out/sim-iphones/
           retention-days: 14
