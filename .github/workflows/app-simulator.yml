@@ -26,8 +26,9 @@ concurrency:
 jobs:
   simulator:
     if: ${{ !github.event.pull_request.draft }}
-    # Apple silicon: Spotify's binary is arm64 only, which an Intel Mac's simulator cannot run.
-    runs-on: macos-26
+    # Apple silicon: Spotify's binary is arm64 only, which an Intel Mac's simulator cannot run. macos-15 has Xcode 26 and
+    # an iOS 26 simulator too, and GitHub gave up on macos-26 for want of a free Mac twice (2026-12-24).
+    runs-on: macos-15
     timeout-minutes: 60
     env:
       THEOS: ${{ github.workspace }}/theos
