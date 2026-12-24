@@ -1047,17 +1047,14 @@ static SGRBarNextButton *ensureNextButton(UIView *bar) {
         next = nil;
     }
     if (!showNext && !customPlay && !sg_barPlayGlyph) return nil;
-    __block UIView *play = nil;
-    SGForEachView(bar, ^(UIView *v) {
-        if (!play && [v.accessibilityIdentifier isEqualToString:@"SPTNowPlayingPlayButton"]) play = v;
-    });
+    // Asked for more than once in each pass of the bar, so the button is remembered and looked for again only when it is gone.
+    static char kPlayKey;
+    UIView *play = SGFindRemembered(bar, &kPlayKey, ^BOOL(UIView *v) { return [v.accessibilityIdentifier isEqualToString:@"SPTNowPlayingPlayButton"]; });
     if (!play) {
         UIView *card = sg_card ?: bar;
-        SGForEachView(card, ^(UIView *v) {
-            if (!play && [v isKindOfClass:UIButton.class] && ![v isKindOfClass:SGRBarNextButton.class]
-                && !inStrip(v, card) && !insideInformationContainer(v, card)) {
-                play = v;
-            }
+        play = SGFirstView(card, ^BOOL(UIView *v) {
+            return [v isKindOfClass:UIButton.class] && ![v isKindOfClass:SGRBarNextButton.class]
+                && !inStrip(v, card) && !insideInformationContainer(v, card);
         });
     }
     if (!play) return next;
