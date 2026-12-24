@@ -79,10 +79,12 @@ typedef struct {
 
 static const CGFloat kWordsLeast = 14, kWordsMost = 44, kWordsUsual = 26, kPictureRadius = 18;
 
+// Whether black reads better on the color than white does, by WCAG's contrast: the two are even at a luminance of 0.179.
 static BOOL isLight(UIColor *color) {
     CGFloat red = 0, green = 0, blue = 0, alpha = 0;
     if (![color getRed:&red green:&green blue:&blue alpha:&alpha]) return NO;
-    return 0.299 * red + 0.587 * green + 0.114 * blue > 0.55;
+    CGFloat (^linear)(CGFloat) = ^CGFloat(CGFloat part) { return part <= 0.04045 ? MAX(part, 0) / 12.92 : pow((part + 0.055) / 1.055, 2.4); };
+    return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue) > 0.179;
 }
 
 static UIColor *shaded(UIColor *color, CGFloat brightness, CGFloat saturation) {
