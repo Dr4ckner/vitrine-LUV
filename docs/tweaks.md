@@ -2442,6 +2442,11 @@ and the column's right edge, flat or bent, so neither lies across the fold (`SGP
 closed Duo, whose controls are down one side, they are as wide as the cards. `harness/settings-column`
 checks both at each size. A row that lays itself out uses the left and the right margin: the Duo's safe area has only a right side.
 
+At first the page shows only the rows most people come for: the Look rows, Home, Player, Lyrics, Karaoke, Audio effects,
+Lock screen, Premium, ads & privacy and About. The others are wrapped in `folding()` in App/ModSettings.x, and Show all settings, over More,
+brings them in, each in its place under its heading; Show fewer settings folds them again. The choice is kept (`spotifyglass.settings.showsAll`).
+A folded row (`SGModRow.folded`) is still in the search, unlike one whose `visible` answers NO. A new page's row that few people need is folded too.
+
 A row whose page is mostly one setting shows it beside the chevron: the player's background and the lyrics' look (the
 redesign only), the lock screen's artwork (iOS 26 and later), On or Off for a feature, the language and the version.
 The row's `value` block gives the text (the Player row in App/ModSettings.x is an example). The page runs it every
