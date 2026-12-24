@@ -1,14 +1,15 @@
-# The whole app in the iOS Simulator: Spotify with this branch's tweak, opened on one of GitHub's Apple silicon Macs
+# The whole app in the iOS Simulator on every pull request that changes it: Spotify with its tweak, opened on one of GitHub's Apple silicon Macs
 # (scripts/sim-smoke.sh), with its pictures and log as an artifact. The app itself is never uploaded.
 # Spotify comes from the newest IPA that build-ipa.yml made in this repository, or from the SPOTIFY_IPA_URL secret when set.
 name: Test the app in the simulator
 
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/**']
+  pull_request:
     paths:
       - .github/workflows/app-simulator.yml
+      - plist/**
+      - scripts/insert-dylib.py
       - scripts/sim-*
       - tweak/**
 
