@@ -27,7 +27,7 @@ if [ $# -gt 0 ]; then
 fi
 
 for runtime in $(xcrun simctl list runtimes available | grep -oE 'com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]+' | sort -rV); do
-    for phone in "iPhone 18" "iPhone 17" "iPhone 16"; do
+    for phone in "iPhone 15" "iPhone 17"; do
         udid=$(xcrun simctl create vitrine-bars "$phone" "$runtime" 2>/dev/null) && break 2 || udid=""
     done
 done
