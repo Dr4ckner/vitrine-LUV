@@ -88,12 +88,13 @@ UIView *sgHarnessTiles(CGFloat width) {
     }
     y += card + 24;
     CGFloat side = (width - 32 - 8) / 2;
-    for (NSUInteger i = 0; i < names.count; i++) {
-        SGHarnessTile *tile = [[SGHarnessTile alloc] initWithName:names[i] cover:coverOf(colors[i], colors[(i + 5) % colors.count])];
+    for (NSUInteger i = 0; i < 2 * names.count; i++) {
+        NSUInteger one = i % names.count;
+        SGHarnessTile *tile = [[SGHarnessTile alloc] initWithName:names[one] cover:coverOf(colors[one], colors[(one + 5) % colors.count])];
         tile.frame = CGRectMake(16 + (i % 2) * (side + 8), y + (i / 2) * 56, side, 48);
         [page addSubview:tile];
     }
-    page.frame = CGRectMake(0, 0, width, y + names.count / 2 * 56);
+    page.frame = CGRectMake(0, 0, width, y + names.count * 56);
     page.clipsToBounds = YES;
     return page;
 }

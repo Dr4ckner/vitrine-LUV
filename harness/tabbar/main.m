@@ -778,6 +778,15 @@ __attribute__((constructor(101))) static void sgr_harnessDefaults(void) {
 
 @implementation SGHarnessScene
 
+// The list on its last row, but for the pages whose top belongs under the bars (`tiles`, `gray=`, `white`).
+static void toFoot(SGHarnessChrome *chrome) {
+    for (NSString *word in NSProcessInfo.processInfo.arguments) {
+        if ([word isEqualToString:@"tiles"] || [word isEqualToString:@"white"] || [word hasPrefix:@"gray="]) return;
+    }
+    UITableView *list = (UITableView *)chrome.tabs.childViewControllers.firstObject.view;
+    [list scrollToRowAtIndexPath:[NSIndexPath indexPathForRow:29 inSection:0] atScrollPosition:UITableViewScrollPositionBottom animated:NO];
+}
+
 static void after(double seconds, dispatch_block_t block) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), block);
 }
@@ -1025,8 +1034,7 @@ static void after(double seconds, dispatch_block_t block) {
         after(5.0, ^{ reportSelection(chrome, @"after Home"); });
     }
     after(0.5, ^{
-        UITableView *list = (UITableView *)chrome.tabs.childViewControllers.firstObject.view;
-        [list scrollToRowAtIndexPath:[NSIndexPath indexPathForRow:29 inSection:0] atScrollPosition:UITableViewScrollPositionBottom animated:NO];
+        toFoot(chrome);
         report(chrome, @"start");
     });
     if ([mode isEqualToString:@"shown"] || [mode isEqualToString:@"cycle"]) after(1.5, ^{ [chrome setBanner:YES animated:YES]; });
@@ -1041,8 +1049,7 @@ static void after(double seconds, dispatch_block_t block) {
               [npb convertPoint:CGPointMake(0, npb.bounds.size.height) toLayer:self.window.layer.presentationLayer].y);
     });
     after(2.5, ^{
-        UITableView *list = (UITableView *)chrome.tabs.childViewControllers.firstObject.view;
-        [list scrollToRowAtIndexPath:[NSIndexPath indexPathForRow:29 inSection:0] atScrollPosition:UITableViewScrollPositionBottom animated:NO];
+        toFoot(chrome);
         report(chrome, mode);
     });
 }
