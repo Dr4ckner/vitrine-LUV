@@ -1313,7 +1313,9 @@ Redesigned:
                   opens a menu with Copy (the translation too while it shows), Share Lyrics and, when Genius has one,
                   Show Meaning; VoiceOver has the same three as the line's actions. Share Lyrics (LyricsShare.m) is a list
                   of the song's lines to choose up to five of, starting on the held or the sung one, and shares a picture of
-                  them with the cover, title and artist. Spotify's own line picker is not used: it has no way in from
+                  them with the cover, title and artist. Its editor has the picture over the controls, or beside them where the page is
+                  short and wide (LyricsShareLayout.h, checked for every size of iPhone by harness/lyrics-share-layout, and
+                  laid out at each by harness/lyrics-share-app). Spotify's own line picker is not used: it has no way in from
                   Objective-C and knows only Spotify's lines, and these can come from another source. With the Lyrics page's Romanized lyrics on, a line in another alphabet has the same
                   again in Latin letters right under its words (the source's own pronunciation where it is hidden, none
                   where it shows), before the translation, at the pronunciation's size, lit with its line but never swept.
@@ -2649,6 +2651,9 @@ accent color whatever it is, Blue, Red, Orange, Purple and a custom one (`spotif
 puts the color in the glass of UIKit's platter as its tint, so it moves and minimizes with it, and draws every tab in black or white, whichever
 has the higher contrast with the color and the darker bubble on it (3.7:1 or more, TabBarInk.h), by giving the bar the light or the dark appearance; the open tab keeps UIKit's bubble and its filled glyph. It applies at once, and is not
 there with an app look on or below iOS 26. Checked against harness/tabbar (`color`, `ink-check.c`).
+How much of an iPhone Duo's screen the app gets is up to the SDK that Spotify was built with, not to the mod: 9.2.10 is built with
+iOS 27.1's (`DTSDKName` in its Info.plist) and has the whole screen. A Spotify built with iOS 26's keeps out of the 84 pt at the side with the
+clock, which stay black, and has its bar for a phone at the foot.
 On an iPhone Duo, Spotify 9.2.10 uses a `UITabBarController` with UIKit's own bar, which stands at the side of the screen, or at its
 foot with the phone open and upright. There `Navbar/TabBarSystem.x` puts the same choices into the controller's tabs, and TabBar.x draws
 nothing. The tab apart is UIKit's prominent tab, so there is room for one, Create unless Split tabs has another. The page leaves out

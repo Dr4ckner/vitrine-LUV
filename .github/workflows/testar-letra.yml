@@ -1,0 +1,31 @@
+# The Share Lyrics pages in a small app of their own on an iPhone simulator (harness/lyrics-share-app), and a picture of
+# each as an artifact. No Spotify in it. On an Intel Mac: the arm64 ones can be hours away.
+name: Testar compartilhar letra no simulador
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - .github/workflows/testar-letra.yml
+      - harness/lyrics-share-app/**
+      - tweak/Sources/Redesigned/Lyrics/LyricsShare.*
+
+permissions:
+  contents: read
+
+jobs:
+  simulador:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+      - run: sh ./harness/lyrics-share-app/run.sh
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: prints-da-letra
+          path: harness/lyrics-share-app/build/*.png

@@ -70,6 +70,20 @@ static UIImage *filled(UIImage *image, CGSize size) {
     }];
 }
 
+// Says in the log that the system asked for `what` of the artwork offered, once for each `offer`: one that is offered and
+// never asked for was not wanted by the lock screen, which is all that tells a phone that shows none from a clip that fails.
+API_AVAILABLE(ios(26.0))
+static void (^askedOnce(NSString *offer))(NSString *what, CGSize wanted) {
+    NSMutableSet<NSString *> *told = [NSMutableSet set];
+    return ^(NSString *what, CGSize wanted) {
+        @synchronized (told) {
+            if ([told containsObject:what]) return;
+            [told addObject:what];
+        }
+        SGLog(@"lock motion: the system asked for the %@ of %@ at %.0fx%.0f", what, offer, wanted.width, wanted.height);
+    };
+}
+
 // Under Moving artwork with lyrics: the clip found for the track, and whether LyricsArtwork.x asked for it
 // plain (the track has no synced lines) and it shows so.
 static NSURL *sg_lyricsFile;
@@ -91,9 +105,14 @@ static void show(NSURL *file) {
         }
         BOOL fits = fabs(poster.size.width / poster.size.height - ratio) <= kSameShape;
         NSURL *shaped = fits ? file : SGMotionMadeFile([NSString stringWithFormat:@"cut 2\n%@\n%g", file.lastPathComponent, ratio]);
+        void (^asked)(NSString *, CGSize) = askedOnce(shaped.lastPathComponent);
         MPMediaItemAnimatedArtwork *artwork = [[MPMediaItemAnimatedArtwork alloc] initWithArtworkID:shaped.lastPathComponent
-            previewImageRequestHandler:^(CGSize wanted, void (^completion)(UIImage *)) { completion(filled(poster, wanted)); }
+            previewImageRequestHandler:^(CGSize wanted, void (^completion)(UIImage *)) {
+                asked(@"still", wanted);
+                completion(filled(poster, wanted));
+            }
             videoAssetFileURLRequestHandler:^(CGSize wanted, void (^completion)(NSURL *)) {
+                asked(@"video", wanted);
                 if (fits) {
                     completion(file);
                     return;
@@ -110,6 +129,8 @@ static void show(NSURL *file) {
         SGNowPlayingSetExtras(@"motion", @{key: artwork}, title);
         SGLog(@"lock motion: %@, %.0fx%.0f, as %@%@", file.lastPathComponent, poster.size.width, poster.size.height,
               ratio == 1 ? @"1:1" : @"3:4", fits ? @"" : @", cut to fit");
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{ SGLog(@"lock motion: with a song on, the system lists %@", MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys); });
     });
 }
 
@@ -142,12 +163,19 @@ static void showCover(void) {
     NSString *title = sg_title, *mark;
     UIImage *cover = SGNowPlayingCover(title, &mark);
     if (!cover || [mark isEqualToString:sg_coverMark]) return;
-    if (![MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys containsObject:MPNowPlayingInfoProperty3x4AnimatedArtwork]) return;
+    NSArray<NSString *> *keys = MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys;
+    if (![keys containsObject:MPNowPlayingInfoProperty3x4AnimatedArtwork]) {
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{ SGLog(@"lock motion: no 3:4 key for the cover's clip, the system lists %@", keys); });
+        return;
+    }
     sg_coverMark = mark;
     NSURL *file = SGMotionMadeFile([NSString stringWithFormat:@"fluid 2\n%@\n%@", sg_picture, mark]);
     CGSize size = SGLyricsClipSize(SGMotionPixels());
+    void (^asked)(NSString *, CGSize) = askedOnce(file.lastPathComponent);
     MPMediaItemAnimatedArtwork *artwork = [[MPMediaItemAnimatedArtwork alloc] initWithArtworkID:file.lastPathComponent
         previewImageRequestHandler:^(CGSize wanted, void (^completion)(UIImage *)) {
+            asked(@"still", wanted);
             dispatch_async(sg_queue, ^{
                 CGImageRef frame = SGFluidClipFrame(cover.CGImage, size);
                 completion(frame ? filled([UIImage imageWithCGImage:frame], wanted) : nil);
@@ -155,6 +183,7 @@ static void showCover(void) {
             });
         }
         videoAssetFileURLRequestHandler:^(CGSize wanted, void (^completion)(NSURL *)) {
+            asked(@"video", wanted);
             dispatch_async(sg_queue, ^{
                 CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
                 BOOL ok = [NSFileManager.defaultManager fileExistsAtPath:file.path] || SGFluidClipWrite(file, cover.CGImage, size);

@@ -41,3 +41,6 @@ void SGCheckEnvironmentOnce(void);
 
 // The tour's prominent glass button, also What's new's Continue.
 UIButton *SGOnboardingButton(NSString *title);
+// Both pages' column: in the middle of `room`, `margin` from its sides, no wider than reads well on an open iPhone Duo or an
+// iPad. `room` is inside the safe area: a closed Duo has the clock and the Dynamic Island down one side.
+NSArray<NSLayoutConstraint *> *SGOnboardingColumn(UIView *view, UILayoutGuide *room, CGFloat margin);
