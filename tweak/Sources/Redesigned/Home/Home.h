@@ -62,7 +62,7 @@ BOOL SGRHomeFollowingFeed(UIView *view);
 #define SGRKeyHomePreviews @"spotifyglass.redesign.home.previews"
 // A shelf hidden when set: this prefix and the shelf's identity (SGRHomeShelfHideKey).
 #define SGRKeyHomeShelfHidePrefix @"spotifyglass.redesign.home.hide.shelf."
-// The shelves seen lately: identity -> the date it was last on Home (HomeShelves.m).
+// The shelves seen lately on one account's Home, with when each was (HomeShelves.m).
 #define SGRKeyHomeShelvesSeen @"spotifyglass.redesign.home.shelvesSeen"
 
 // HomeMovingCovers.m: a shelf card was laid out, or came on screen (`entered`), and an album's cover on it may move while

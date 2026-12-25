@@ -10,9 +10,11 @@
 // > SPTEncoreLabels "More like " 11pt and "Chief Keef" 17pt, each over a UILabel id=Encore.Label-internal.
 //
 // The shelves seen lately are kept as identity -> date, so the settings page can list them when Home is not
-// open. Threading: main thread only.
+// open. They are one account's, as a heading can name its artists: another account starts with none.
+// Threading: main thread only.
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
+#import "Shared/Player/SGAccount.h"
 #import "Home.h"
 
 static const NSTimeInterval kSeenFor = 30 * 24 * 3600, kSeenWriteEvery = 3600;
@@ -89,12 +91,20 @@ NSString *SGRHomeShelfTitle(UIView *shelf) {
     return headingLabels(shelf, &title, &over) ? trimmed(title) : nil;
 }
 
-// identity -> @{first: the date it was first seen, last: the date it was last seen}.
+// Whose the shelves are, nil until it is known.
+static NSString *sWhose;
+
+// identity -> @{first: the date it was first seen, last: the date it was last seen}. Stored as "shelves" beside "account";
+// up to beta.26 the table was stored alone, and goes to the first account seen.
 static NSMutableDictionary<NSString *, NSDictionary<NSString *, NSDate *> *> *seen(void) {
     static NSMutableDictionary *table;
     if (!table) {
         table = [NSMutableDictionary dictionary];
         NSDictionary *stored = [NSUserDefaults.standardUserDefaults dictionaryForKey:SGRKeyHomeShelvesSeen];
+        if ([stored[@"shelves"] isKindOfClass:NSDictionary.class] && [stored[@"account"] isKindOfClass:NSString.class]) {
+            sWhose = stored[@"account"];
+            stored = stored[@"shelves"];
+        }
         NSDate *cutoff = [NSDate dateWithTimeIntervalSinceNow:-kSeenFor];
         for (NSString *identity in stored) {
             NSDictionary *dates = stored[identity];
@@ -102,6 +112,12 @@ static NSMutableDictionary<NSString *, NSDictionary<NSString *, NSDate *> *> *se
             NSDate *first = dates[@"first"], *last = dates[@"last"];
             if ([first isKindOfClass:NSDate.class] && [last isKindOfClass:NSDate.class] && [last compare:cutoff] == NSOrderedDescending) table[identity] = dates;
         }
+    }
+    // Asked each time: Spotify says who is signed in after a launch has begun, and another account can sign in without one.
+    NSString *account = SGAccount();
+    if (account && ![account isEqualToString:sWhose]) {
+        if (sWhose) [table removeAllObjects];
+        sWhose = account;
     }
     return table;
 }
@@ -113,7 +129,8 @@ void SGRHomeNoteShelf(NSString *identity) {
     if (dates && -dates[@"last"].timeIntervalSinceNow < kSeenWriteEvery) return;
     NSDate *now = [NSDate date];
     seen()[identity] = @{@"first": dates[@"first"] ?: now, @"last": now};
-    [NSUserDefaults.standardUserDefaults setObject:seen() forKey:SGRKeyHomeShelvesSeen];
+    NSDictionary *table = seen();
+    [NSUserDefaults.standardUserDefaults setObject:sWhose ? @{@"account": sWhose, @"shelves": table} : table forKey:SGRKeyHomeShelvesSeen];
     if (!dates) SGLog(@"redesign home: shelf \"%@\" seen for the first time", identity);
 }
 

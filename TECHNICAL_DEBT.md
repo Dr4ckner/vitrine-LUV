@@ -12,7 +12,6 @@ que só pode diminuir.
 | Média | Arquivos muito grandes | 28 com mais de 1.000 linhas, 8 com mais de 2.000 | Dividir só quando for mexer neles |
 | Média | Timers sem justificativa de fim | 37 arquivos na regra `repeats` | Revisar por tela, medindo antes |
 | Baixa | Layout da direita para a esquerda | 5 arquivos na regra `direction` | Corrigir junto de outras mudanças |
-| Baixa | Dados sem separação por conta | 3 chaves na regra `account` | Usar `SGAccount()` |
 | Baixa | Contraste do texto terciário | `SGRTertiary` é branco a 40%: cerca de 3,8:1 sobre #121212, abaixo dos 4,5:1 da WCAG AA | Subir a opacidade, conferindo as telas |
 
 Os itens de `known-mistakes.txt` são suspeitas apontadas por um script; confirme cada um antes de corrigir.

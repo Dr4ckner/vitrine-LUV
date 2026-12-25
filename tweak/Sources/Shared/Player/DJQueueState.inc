@@ -567,6 +567,13 @@ static NSArray<NSString *> *movedURIs(void) {
     return uris;
 }
 
+// Kept by another account on this phone. Not when it is not known who is signed in, or was then: the listener's own songs
+// would be lost for it.
+static BOOL ofAnotherAccount(NSDictionary *session) {
+    NSString *owner = session[@"account"], *account = SGAccount();
+    return [owner isKindOfClass:NSString.class] && account && ![owner isEqualToString:account];
+}
+
 static void clearSavedSession(void) {
     sSavedLine = nil;
     SGPrefsWriteUnmemoized(^{ [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyDJQueueSession]; });
@@ -598,7 +605,7 @@ static void saveSession(void) {
     if (!sDJActive || !sAheadContext || !isDJSession(state) || !state.track.UID.length) return;
     NSMutableArray<NSString *> *played = [NSMutableArray arrayWithArray:sPlayedBefore.allObjects];
     for (SPTPlayerTrack *t in sPlayed) if (t.UID.length) [played addObject:baseUID(t.UID)];
-    NSDictionary *session = @{
+    NSMutableDictionary *session = [@{
         @"context": SGURIString(sAheadContext) ?: @"",
         @"savedAt": @([NSDate date].timeIntervalSince1970),
         @"currentUID": state.track.UID,
@@ -611,7 +618,8 @@ static void saveSession(void) {
         @"copies": sCopyOf ?: @{},
         @"moved": movedURIs(),
         @"aheadUID": sAheadQueued ? queuedCopyOf(sAheadQueued, state, NULL).UID ?: @"" : @"",
-    };
+    } mutableCopy];
+    session[@"account"] = SGAccount();
     NSMutableDictionary *signature = [session mutableCopy];
     [signature removeObjectForKey:@"savedAt"];
     NSString *line = [NSString stringWithFormat:@"%@", signature];
@@ -626,18 +634,24 @@ static void queueMovedBefore(void) {
     static BOOL done;
     if (done) return;
     done = YES;
-    id saved = [NSUserDefaults.standardUserDefaults dictionaryForKey:SGKeyDJQueueSession][@"moved"];
+    NSDictionary *kept = [NSUserDefaults.standardUserDefaults dictionaryForKey:SGKeyDJQueueSession];
+    id saved = kept[@"moved"];
     sMovedBefore = lastOf([saved isKindOfClass:NSArray.class] ? saved : @[]);
     Class trackClass = NSClassFromString(@"SPTPlayerTrack");
     if (!sMovedBefore.count || ![trackClass respondsToSelector:@selector(trackWithURI:andUID:)]) return;
     // Once the core has settled after the launch.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        NSMutableArray<SPTPlayerTrack *> *songs = [NSMutableArray array];
-        for (NSString *uri in sMovedBefore) {
-            SPTPlayerTrack *song = [trackClass trackWithURI:[NSURL URLWithString:uri] andUID:nil];
-            if (song) [songs addObject:song];
+        // Asked now, as Spotify may not have said at the first state who is signed in.
+        if (ofAnotherAccount(kept)) {
+            SGLog(@"queue: %lu moved songs are another account's, not queued", (unsigned long)sMovedBefore.count);
+        } else {
+            NSMutableArray<SPTPlayerTrack *> *songs = [NSMutableArray array];
+            for (NSString *uri in sMovedBefore) {
+                SPTPlayerTrack *song = [trackClass trackWithURI:[NSURL URLWithString:uri] andUID:nil];
+                if (song) [songs addObject:song];
+            }
+            if (!queueByHand(songs)) return;
         }
-        if (!queueByHand(songs)) return;
         sMovedBefore = nil;
         NSMutableDictionary *session = [[NSUserDefaults.standardUserDefaults dictionaryForKey:SGKeyDJQueueSession] mutableCopy];
         if (!session) return;
@@ -659,10 +673,10 @@ static void restoreSession(SPTPlayerState *state) {
     NSString *context = SGURIString(state.contextURI);
     NSTimeInterval savedAt = [saved[@"savedAt"] respondsToSelector:@selector(doubleValue)] ? [saved[@"savedAt"] doubleValue] : 0;
     NSTimeInterval age = [NSDate date].timeIntervalSince1970 - savedAt;
-    if (!context.length || ![saved[@"context"] isEqual:context] || age < 0 || age > kSessionRestoreWindow ||
+    if (ofAnotherAccount(saved) || !context.length || ![saved[@"context"] isEqual:context] || age < 0 || age > kSessionRestoreWindow ||
         ![saved[@"currentUID"] isEqual:state.track.UID] ||
         ![saved[@"currentURI"] isEqual:SGURIString(state.track.URI)]) {
-        SGLog(@"queue: saved DJ session discarded: old context, expired or different playback item");
+        SGLog(@"queue: saved DJ session discarded: another account, old context, expired or different playback item");
         clearSavedSession();
         return;
     }

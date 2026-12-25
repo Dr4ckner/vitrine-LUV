@@ -1,6 +1,6 @@
 # Roadmap do fork
 
-Atualizado em 2026-12-24. Regra do produto: usar o que o Spotify atual já faz bem, somar só o que ele não tem, e não
+Atualizado em 2026-12-25. Regra do produto: usar o que o Spotify atual já faz bem, somar só o que ele não tem, e não
 reconstruir o que ele já resolveu. Cada remoção vai em um commit próprio, fácil de reverter.
 
 ## 1. Escopo: o que fica e o que sai
@@ -20,7 +20,9 @@ reconstruir o que ele já resolveu. Cada remoção vai em um commit próprio, f�
 | Contador do menu ⋯ que ninguém lia | - | **Saiu**. Código morto, sem efeito no app |
 | Bloqueio de anúncios e Spoof Premium | - | Sem mudança e sem trabalho novo. Conflita com a regra do luv de respeitar os termos de uso; a decisão é dele |
 
-Os dois "saiu" estão na branch `claude/project-thread-k5whuo`, ainda sem compilação no Mac e fora da `main`.
+Os dois "saiu" entraram na `main` no [PR 5](https://github.com/Dr4ckner/vitrine-LUV/pull/5). Para voltar atrás, reverter o commit de cada um.
+
+Também na `main`, no [PR 6](https://github.com/Dr4ckner/vitrine-LUV/pull/6): **ajustes essenciais**. A página principal abre com 12 linhas, e "Mostrar todos os ajustes" traz o resto no lugar. A busca acha tudo. Visto no simulador, ainda não dentro do Spotify.
 
 ## 2. Agora, com dono
 
@@ -37,22 +39,20 @@ Os dois "saiu" estão na branch `claude/project-thread-k5whuo`, ainda sem compil
 
 Livre para a rodada das 3h33, de cima para baixo. Não precisa de aprovação: corrige ou termina o que já existe.
 
-1. Dados separados por conta: os casos `account` de `scripts/known-mistakes.txt`.
-2. Timers que repetem: um arquivo por rodada da regra `repeats`, com o motivo e o fim de cada um. Antes, combinar com
+1. Timers que repetem: um arquivo por rodada da regra `repeats`, com o motivo e o fim de cada um. Antes, combinar com
    "Deixar o Vitrine mais leve".
-3. Layout da direita para a esquerda: os casos `direction`.
-4. Marca "Novo" nos ajustes: a lista em `App/Pages.m` é da beta.20 e o app está na beta.26, então não marca nada.
+2. Layout da direita para a esquerda: os casos `direction`.
+3. Marca "Novo" nos ajustes: a lista em `App/Pages.m` é da beta.20 e o app está na beta.26, então não marca nada.
 
 ## 4. Futuro, espera o luv
 
 Função nova ou mudança estrutural. Em ordem de valor para quem usa.
 
-1. **Ajustes essenciais** (escrito, branch `claude/project-thread-k5whuo-ajustes`, falta compilar e ver rodando): a página principal abre só com o que mais se usa, e "Mostrar todos os ajustes" traz o resto no lugar. A busca acha tudo.
-2. **Modo economia:** um toque desliga fundo animado, visualizador e karaokê.
-3. **Perfis de ajustes:** dirigir, academia e bateria, sobre o exportar e importar que já existe.
-4. **DJ do Spotify em primeiro plano:** a página DJ leva ao DJ em português do Spotify, e o do Vitrine fica como alternativa.
-5. **Compartilhar música** com o mesmo editor do Compartilhar letra.
-6. **Menus de contexto unificados:** cerca de 1.830 linhas iguais em dois arquivos. Precisa de testes antes.
+1. **Modo economia:** um toque desliga fundo animado, visualizador e karaokê.
+2. **Perfis de ajustes:** dirigir, academia e bateria, sobre o exportar e importar que já existe.
+3. **DJ do Spotify em primeiro plano:** a página DJ leva ao DJ em português do Spotify, e o do Vitrine fica como alternativa.
+4. **Compartilhar música** com o mesmo editor do Compartilhar letra.
+5. **Menus de contexto unificados:** cerca de 1.830 linhas iguais em dois arquivos. Precisa de testes antes.
 
 ## Fontes sobre o Spotify atual
 
