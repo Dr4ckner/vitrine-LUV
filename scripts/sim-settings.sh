@@ -32,14 +32,19 @@ xcrun simctl bootstatus "$udid" -b >/dev/null
 status=0
 say() { echo "$*" | tee -a "$OUT/result.txt"; }
 
-# page <name> <seconds> <word>...: a fresh install opened with those words, its picture and its log.
+# page <name> <word>...: a fresh install opened with those words, its picture and its log once the last has run.
 page() {
-    local name=$1 wait=$2
-    shift 2
+    local name=$1
+    shift
     xcrun simctl uninstall "$udid" "$ID" 2>/dev/null || true
     xcrun simctl install "$udid" "$APP"
     xcrun simctl launch --terminate-running-process --stderr="$PWD/$OUT/$name.txt" "$udid" "$ID" "$@" >/dev/null
-    sleep "$wait"
+    for _ in $(seq 90); do
+        if grep -F "[harness] done" "$OUT/$name.txt" >/dev/null 2>&1; then break; fi
+        sleep 1
+    done
+    grep -F "[harness] done" "$OUT/$name.txt" >/dev/null || { say "failed: $name did not finish"; status=1; }
+    sleep 2
     xcrun simctl io "$udid" screenshot "$OUT/$name.png" 2>/dev/null
 }
 # has|lacks <name> <row>...: what the page's last dump lists.
@@ -60,23 +65,27 @@ rest=("Library" "Albums" "Artists" "Podcasts" "Vibrations" "AirPods gestures" "A
 for look in redesign native; do
     setup=(bars)
     [ $look = native ] || setup+=(redesign)
-    page $look-folded 8 "${setup[@]}" dump
-    page $look-folded-end 8 "${setup[@]}" dump bottom
-    page $look-unfolded 9 "${setup[@]}" "tap=Show all settings" dump
-    page $look-unfolded-end 10 "${setup[@]}" "tap=Show all settings" dump bottom
-    page $look-folded-again 11 "${setup[@]}" "tap=Show all settings" "tap=Show fewer settings" dump bottom
+    page $look-folded "${setup[@]}" dump
+    page $look-folded-end "${setup[@]}" dump bottom bottom
+    page $look-unfolded "${setup[@]}" "tap=Show all settings" dump
+    page $look-unfolded-end "${setup[@]}" "tap=Show all settings" dump bottom bottom
+    # Tapped where it is, at the end of the page: where the reader is left.
+    page $look-unfolded-from-end "${setup[@]}" bottom "tap=Show all settings" layout dump
+    page $look-folded-again "${setup[@]}" "tap=Show all settings" "tap=Show fewer settings" dump bottom bottom
     for name in folded folded-end folded-again; do
         has $look-$name "${essential[@]}" "Show all settings"
         lacks $look-$name "${rest[@]}" "Show fewer settings"
     done
-    for name in unfolded unfolded-end; do
+    for name in unfolded unfolded-end unfolded-from-end; do
         has $look-$name "${essential[@]}" "${rest[@]}" "Show fewer settings"
         lacks $look-$name "Show all settings"
     done
     # A folded row is still found, and a tap on what was found opens its page.
-    page $look-search 11 "${setup[@]}" search type=podcasts dump
+    page $look-search "${setup[@]}" search type=podcasts dump
     has $look-search "Podcasts"
-    page $look-search-opens 12 "${setup[@]}" search type=podcasts tap=Podcasts
+    lacks $look-search "Show all settings"
+    page $look-search-opens "${setup[@]}" search type=podcasts tap=Podcasts
+    grep -F "done on SGPodcastsSettingsPage" "$OUT/$look-search-opens.txt" >/dev/null || { say "failed: $look-search-opens is not the Podcasts page"; status=1; }
 done
 [ $status != 0 ] || say "passed: the rows of every page"
 exit $status

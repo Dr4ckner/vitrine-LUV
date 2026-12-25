@@ -206,6 +206,7 @@ static UIViewController *modSettingsPage(void) {
     SGModRow *fewer = SGWithTile(SGWithStyle(SGActionRow(@"Show fewer settings", nil, ^{ showAll(NO); }), SGActionStylePlain),
                                  @"chevron.up", SGColorRGB(kGrayTile));
     fewer.visible = ^BOOL { return SGFlag(kShowsAllKey, NO); };
+    more.skipsSearch = fewer.skipsSearch = YES;
 
     SGModRow *about = pageRow(@"About", @"info.circle", SGColorRGB(kGrayTile), ^UIViewController *{ return SGAboutPage(); });
     about.value = ^NSString *{ return SGUpdateVersion() ? SGUpdateStatus() : @(SG_VERSION); };

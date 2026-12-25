@@ -61,6 +61,8 @@ typedef NS_ENUM(NSInteger, SGActionStyle) {
 // While this answers YES the row is left off the page as with `visible`, but the settings search still finds it and opens
 // its page. Asked with -refreshVisibility.
 @property (nonatomic, copy) BOOL (^folded)(void);
+// The settings search leaves the row out: it only changes what its page shows, and is no setting.
+@property (nonatomic) BOOL skipsSearch;
 // The key of a switch row on the same page this row works under: while that switch is off the row stays
 // where it is, grayed out, and a tap on it nudges the switch.
 @property (nonatomic, copy) NSString *waitsOn;

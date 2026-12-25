@@ -1,7 +1,7 @@
 // Mod Settings' main page as App/ModSettings.x builds it, opened the way holding Home opens it
 // (SGOpenModSettings), with the real App/Pages.m behind its Redesigned UI switch and the real Settings/
 // framework; stubs.m stands in for every page a row opens. The launch line sets the look up and then plays
-// actions, one every 0.9 s from 1 s in; screenshot after.
+// actions, one every 0.9 s once the page is open, and logs done; screenshot after.
 //
 //     THEOS=$HOME/theos ./build.sh && xcrun simctl install <udid> build/ModSettingsHarness.app
 //     xcrun simctl launch <udid> com.vitrine.modsettingsharness [setup...] [action...]
@@ -52,7 +52,7 @@ __attribute__((constructor(101))) static void harnessClasses(void) {
     objc_registerClassPair(objc_allocateClassPair(UIViewController.class, kSettingsClass, 0));
 }
 
-static BOOL sg_later;
+static BOOL sg_later, sg_opened;
 static NSString *const kGate = @"spotifyglass.harness.gate";
 
 static UIViewController *gatedPage(void) {
@@ -227,13 +227,26 @@ static void addBars(UIWindow *window) {
     if (rtl) self.window.traitOverrides.layoutDirection = UITraitEnvironmentLayoutDirectionRightToLeft;
     dispatch_async(dispatch_get_main_queue(), ^{ SGOpenModSettings(home.view); });
 
-    [actions enumerateObjectsUsingBlock:^(NSString *action, NSUInteger i, BOOL *stop) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((1 + 0.9 * i) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            NSLog(@"[harness] %@", action);
-            [self run:action];
-        });
-    }];
+    [self play:actions];
     return YES;
+}
+
+// Each action 0.9 s after the one before has run, and none before the page is in: a slow simulator takes seconds to open it.
+- (void)play:(NSArray<NSString *> *)actions {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.9 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        UIViewController *top = self.nav.topViewController;
+        if (self.nav.viewControllers.count < 2 && !top.presentedViewController && !sg_opened) { [self play:actions]; return; }
+        if (!sg_opened) {
+            // One more turn, for the push to end.
+            sg_opened = YES;
+            [self play:actions];
+            return;
+        }
+        if (!actions.count) { NSLog(@"[harness] done on %@", top.title); return; }
+        NSLog(@"[harness] %@", actions.firstObject);
+        [self run:actions.firstObject];
+        [self play:[actions subarrayWithRange:NSMakeRange(1, actions.count - 1)]];
+    });
 }
 
 - (UITableView *)table {
