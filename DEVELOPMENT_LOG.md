@@ -2,6 +2,14 @@
 
 Só o que mudou neste fork. As mudanças do projeto original estão em [CHANGELOG.md](CHANGELOG.md), gerado pelo Release Please.
 
+## 2026-12-25: rodada da madrugada, dados de cada conta
+
+- **Corrigido:** quem troca de conta do Spotify no mesmo iPhone não recebe mais o que era da outra. Músicas arrastadas para
+  a fila do DJ não entram na fila da conta nova, a página Início dos ajustes lista só as seções da conta atual, e as reproduções
+  de outros aparelhos são pedidas na hora para a conta nova, sem esperar a hora da anterior.
+- O que foi guardado antes desta versão continua valendo para a primeira conta que entrar.
+- Teste novo: `harness/account/`. Falha com o código antigo e passa com o novo. Falta ver a troca de conta dentro do Spotify.
+
 ## 2026-12-24: análise inicial
 
 - Linha de base: `4d92063`. O build do IPA passou no GitHub Actions e o pacote gerado foi inspecionado: Spotify 9.2.10,

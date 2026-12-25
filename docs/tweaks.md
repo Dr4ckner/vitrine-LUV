@@ -2292,6 +2292,7 @@ Spotify's own through.
   (`spotifyglass.djqueue.session`) and taken back when the launch goes on in the DJ's session. The first state of a
   launch is not taken for the player coming to its track. Songs queued by hand and moved among the DJ's rows are
   kept too, as Spotify's saved queue lacks them: they are queued by hand again after the launch, whatever plays then.
+  All of it is one account's: after another one signed in it is dropped (`harness/account/`).
 
 ## Make targets
 

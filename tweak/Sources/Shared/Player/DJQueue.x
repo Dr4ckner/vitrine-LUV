@@ -49,7 +49,8 @@
 // With nothing of the segment left but removed or played tracks, the player crosses the spent context under the
 // render-thread mute, to the segment anchor and then to the newly loaded DJ page. Do not toggle native Pause/Play;
 // a paused hand-over can be visible and takes longer than the actual targeted skips.
-// The order, what was removed or played, the voices heard and the copies are kept over a launch (SGKeyDJQueueSession).
+// The order, what was removed or played, the voices heard and the copies are kept over a launch, for the account
+// that made them (SGKeyDJQueueSession).
 // A tap on a row passes the DJ's rows before it (they are hidden). The row of the "Up next" card has no swipe actions.
 // The page takes a tap on one of the tracks for a row of the core's queue, which it is not, and gives no command; it
 // is skipped to as the player's here.
@@ -58,6 +59,7 @@
 #import "Core/SGCore.h"
 #import "Core/SGLog.h"
 #import "PlayerState.h"
+#import "SGAccount.h"
 #import "DJQueue.h"
 #import "DJPick.h"
 #import "SpeedPitch.h"

@@ -25,6 +25,8 @@ NSString *SGURIString(id uri) {
     return [uri isKindOfClass:NSString.class] ? uri : nil;
 }
 
+NSString *SGAccount(void) { return @"account"; }   // Shared/Player/SGAccount.x
+
 NSString *SGLanguageInUse(void) { return @"en"; }
 
 // Spotify's server never answers here: what a reply comes to is for the Mac harness, and the asking for Spotify itself.
