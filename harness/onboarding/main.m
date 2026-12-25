@@ -86,6 +86,11 @@ BOOL SGMusicHapticsListedByInstall(void) { return [[NSBundle.mainBundle objectFo
         NSLog(@"harness: %lu changes in the notes", (unsigned long)SGWhatsNewChanges().count);
         if (whatsNew) SGShowWhatsNew();
         else SGShowOnboarding();
+        // For scripts/sim-iphones.sh, which takes its picture once the page is up: an Intel Mac can take a minute to open the app.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            NSString *documents = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+            [NSData.data writeToFile:[documents stringByAppendingPathComponent:whatsNew ? @"ready-whatsnew" : @"ready-tour"] atomically:YES];
+        });
     });
     if ([arguments containsObject:@"pick"]) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
