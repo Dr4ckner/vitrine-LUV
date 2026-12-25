@@ -45,6 +45,13 @@ UIButton *SGOnboardingButton(NSString *title) {
     return button;
 }
 
+NSArray<NSLayoutConstraint *> *SGOnboardingColumn(UIView *view, UILayoutGuide *room, CGFloat margin) {
+    static const CGFloat kWidest = 560;
+    NSLayoutConstraint *across = [view.widthAnchor constraintEqualToAnchor:room.widthAnchor constant:-2 * margin];
+    across.priority = UILayoutPriorityRequired - 1;
+    return @[[view.centerXAnchor constraintEqualToAnchor:room.centerXAnchor], [view.widthAnchor constraintLessThanOrEqualToConstant:kWidest], across];
+}
+
 #pragma mark - the choice
 
 static UIStackView *cardRow(NSString *symbol, NSString *title, NSString *subtitle, UIView *accessory) {
@@ -632,26 +639,23 @@ static BOOL adFree(void) {
     UILayoutGuide *frame = scroll.frameLayoutGuide, *content = scroll.contentLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
         [scroll.topAnchor constraintEqualToAnchor:safe.topAnchor],
-        [scroll.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-        [scroll.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [scroll.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor],
+        [scroll.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor],
         [scroll.bottomAnchor constraintEqualToAnchor:_primary.topAnchor constant:-12],
         [column.topAnchor constraintEqualToAnchor:content.topAnchor constant:48],
         [column.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-24],
-        [column.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:kMargin],
-        [column.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-kMargin],
-        [column.widthAnchor constraintEqualToAnchor:frame.widthAnchor constant:-2 * kMargin],
+        [content.widthAnchor constraintEqualToAnchor:frame.widthAnchor],
         [_logo.leadingAnchor constraintEqualToAnchor:strip.leadingAnchor],
         [_logo.topAnchor constraintEqualToAnchor:strip.topAnchor],
         [_logo.bottomAnchor constraintEqualToAnchor:strip.bottomAnchor],
         [_logo.widthAnchor constraintEqualToConstant:88],
         [_logo.heightAnchor constraintEqualToConstant:88],
-        [_primary.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:kMargin],
-        [_primary.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-kMargin],
         [_primary.bottomAnchor constraintEqualToAnchor:footer.topAnchor constant:-12],
-        [footer.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:kMargin],
-        [footer.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-kMargin],
         [footer.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-8],
     ]];
+    [NSLayoutConstraint activateConstraints:SGOnboardingColumn(column, content, kMargin)];
+    [NSLayoutConstraint activateConstraints:SGOnboardingColumn(_primary, safe, kMargin)];
+    [NSLayoutConstraint activateConstraints:SGOnboardingColumn(footer, safe, kMargin)];
     [self refresh];
 
     // The tour opens on the logo alone; the page waits under it until the reeds land.
