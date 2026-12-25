@@ -101,8 +101,11 @@ UIView *SGRDarkenGlass(UIView *pane, const void *key, CGFloat radius, CGFloat al
 UIView *SGRGlassSheetChrome(UIView *content);
 // Queue only: continuous compensation for the detent dimming transition.
 UIView *SGRGlassQueueSheetChrome(UIView *content);
+// Whether `view` is as tall as its window, as a full screen page is and a sheet is not. Not by the main screen, which on an
+// open iPhone Duo is still the closed one's: 678 pt, where the open screen has 669 or 951.
+BOOL SGRFillsWindow(UIView *view);
 // The pane of the sheet `navigation` is presented in (its view's superview): a card at least 300pt wide with a gap
-// above it, never as tall as the screen. Nil for a navigation controller that is not in such a sheet.
+// above it, never as tall as its window. Nil for a navigation controller that is not in such a sheet.
 UIView *SGRSheetPaneOfNavigation(UINavigationController *navigation);
 // The pane of Navigation's sheet `view` stands in (id=sheet-view), `view` itself included; nil outside one.
 UIView *SGRSheetPaneOf(UIView *view);
