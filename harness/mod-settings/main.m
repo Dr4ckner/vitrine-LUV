@@ -1,7 +1,7 @@
 // Mod Settings' main page as App/ModSettings.x builds it, opened the way holding Home opens it
 // (SGOpenModSettings), with the real App/Pages.m behind its Redesigned UI switch and the real Settings/
 // framework; stubs.m stands in for every page a row opens. The launch line sets the look up and then plays
-// actions, one every 0.9 s from 1 s in; screenshot after.
+// actions, one every 0.9 s once the page is open, and logs done; screenshot after.
 //
 //     THEOS=$HOME/theos ./build.sh && xcrun simctl install <udid> build/ModSettingsHarness.app
 //     xcrun simctl launch <udid> com.vitrine.modsettingsharness [setup...] [action...]
@@ -17,7 +17,7 @@
 // section of twelve rows shown only while the switch is on, and a row that comes by itself), later (that row
 // let come; the page's ticker brings it), top (scrolled to the start), layout (the scroll offset, and each
 // section's rows and heading and note heights, to the log), needs (the Lock screen artwork section below iOS
-// 26), styles (the same section from iOS 26, with Lyrics chosen), tap=<section>.<row> (that row selected, and the alert it brings up logged), rows (the row the mod adds to
+// 26), styles (the same section from iOS 26, with Lyrics chosen), tap=<section>.<row> or tap=<title> (that row selected, and the alert it brings up logged), rows (the row the mod adds to
 // Spotify's settings list and drawer, after each list is emptied of its subviews, counted to the log), ticks (how often
 // the values on screen are read in the next 2.5 s: 0 on a page whose values stand still), minimize and expand (with
 // bars: the player into the minimized tab bar's row and back, where the search field is on the way logged), field (where it is now).
@@ -52,7 +52,7 @@ __attribute__((constructor(101))) static void harnessClasses(void) {
     objc_registerClassPair(objc_allocateClassPair(UIViewController.class, kSettingsClass, 0));
 }
 
-static BOOL sg_later;
+static BOOL sg_later, sg_opened;
 static NSString *const kGate = @"spotifyglass.harness.gate";
 
 static UIViewController *gatedPage(void) {
@@ -227,13 +227,26 @@ static void addBars(UIWindow *window) {
     if (rtl) self.window.traitOverrides.layoutDirection = UITraitEnvironmentLayoutDirectionRightToLeft;
     dispatch_async(dispatch_get_main_queue(), ^{ SGOpenModSettings(home.view); });
 
-    [actions enumerateObjectsUsingBlock:^(NSString *action, NSUInteger i, BOOL *stop) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((1 + 0.9 * i) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            NSLog(@"[harness] %@", action);
-            [self run:action];
-        });
-    }];
+    [self play:actions];
     return YES;
+}
+
+// Each action 0.9 s after the one before has run, and none before the page is in: a slow simulator takes seconds to open it.
+- (void)play:(NSArray<NSString *> *)actions {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.9 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        UIViewController *top = self.nav.topViewController;
+        if (self.nav.viewControllers.count < 2 && !top.presentedViewController && !sg_opened) { [self play:actions]; return; }
+        if (!sg_opened) {
+            // One more turn, for the push to end.
+            sg_opened = YES;
+            [self play:actions];
+            return;
+        }
+        if (!actions.count) { NSLog(@"[harness] done on %@", top.title); return; }
+        NSLog(@"[harness] %@", actions.firstObject);
+        [self run:actions.firstObject];
+        [self play:[actions subarrayWithRange:NSMakeRange(1, actions.count - 1)]];
+    });
 }
 
 - (UITableView *)table {
@@ -242,6 +255,16 @@ static void addBars(UIWindow *window) {
 
 - (NSIndexPath *)pathFrom:(NSString *)text {
     NSArray<NSString *> *at = [text componentsSeparatedByString:@"."];
+    if (at.count < 2) {
+        UITableView *table = self.table;
+        for (NSInteger section = 0; section < table.numberOfSections; section++) for (NSInteger row = 0; row < [table numberOfRowsInSection:section]; row++) {
+            NSIndexPath *path = [NSIndexPath indexPathForRow:row inSection:section];
+            id content = [table.dataSource tableView:table cellForRowAtIndexPath:path].contentConfiguration;
+            if ([content isKindOfClass:UIListContentConfiguration.class] && [[content text] isEqualToString:text]) return path;
+        }
+        NSLog(@"[harness] no row called %@", text);
+        return nil;
+    }
     return [NSIndexPath indexPathForRow:at[1].integerValue inSection:at[0].integerValue];
 }
 
@@ -343,6 +366,7 @@ static void addBars(UIWindow *window) {
         NSLog(@"[harness] styles: the page laid out in %.0f ms", (CACurrentMediaTime() - start) * 1000);
     } else if ([verb isEqualToString:@"tap"]) {
         NSIndexPath *path = [self pathFrom:value];
+        if (!path) return;
         [table.delegate tableView:table didSelectRowAtIndexPath:path];
         UIAlertController *alert = (UIAlertController *)self.nav.presentedViewController;
         if ([alert isKindOfClass:UIAlertController.class]) NSLog(@"[harness] alert \"%@\": %@", alert.title, alert.message);

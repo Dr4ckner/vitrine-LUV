@@ -954,7 +954,7 @@ static void markRestartRows(NSArray<SGModSection *> *sections, BOOL page) {
     NSMutableArray<NSArray<SGModRow *> *> *shown = [NSMutableArray arrayWithCapacity:_sections.count];
     for (SGModSection *s in _sections) {
         NSMutableArray<SGModRow *> *rows = [NSMutableArray arrayWithCapacity:s.rows.count];
-        for (SGModRow *row in s.rows) if (!row.visible || row.visible()) [rows addObject:row];
+        for (SGModRow *row in s.rows) if ((!row.visible || row.visible()) && !(row.folded && row.folded())) [rows addObject:row];
         [shown addObject:rows];
     }
     return shown;

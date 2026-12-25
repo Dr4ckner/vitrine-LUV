@@ -195,7 +195,7 @@ static void collectEntries(NSArray<SGModSection *> *sections, NSArray<NSString *
     if (prefix.count >= 8) return;
     [sections enumerateObjectsUsingBlock:^(SGModSection *section, NSUInteger s, BOOL *stop) {
         [section.rows enumerateObjectsUsingBlock:^(SGModRow *row, NSUInteger r, BOOL *stopRow) {
-            if (!row.title.length || !rowVisible(row)) return;
+            if (!row.title.length || row.skipsSearch || !rowVisible(row)) return;
             SGModSearchStep *step = [SGModSearchStep new];
             step.section = s;
             step.row = r;

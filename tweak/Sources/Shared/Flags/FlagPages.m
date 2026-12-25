@@ -1,4 +1,5 @@
-// Labs: Spotify's flags for features it built and did not ship; every row forces one flag.
+// Labs: Spotify's flags for features it built and did not ship; every row forces one flag. Only those
+// about music and playback are here; the rest (AI chat, podcast comments) are on the All flags page.
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "Flags.h"
@@ -20,32 +21,8 @@ NSArray<SGModSection *> *SGKnownFlags(NSArray<SGModSection *> *sections) {
     return kept;
 }
 
-static UIViewController *martiniPage(void) {
-    return [[SGModPage alloc] initWithTitle:@"AI Chat (Martini)" intro:SGRestartNote sections:SGKnownFlags(@[
-        SGNotedSection(@"On Home", @[
-            SGFlagRow(@"Chat entry point", @"ios-home-evopage-impl.interactive_entrypoint_enabled"),
-            SGFlagRow(@"Martini behind it", @"ios-home-evopage-impl.interactive_entrypoint_martini_enabled"),
-            SGFlagRow(@"Floating chat", @"ios-home-evopage-impl.interactive_entrypoint_floating_chat_enabled"),
-            SGFlagRow(@"Microphone", @"ios-home-evopage-impl.interactive_entrypoint_mic_enabled"),
-            SGFlagRow(@"Glowing pill", @"ios-home-evopage-impl.interactive_entrypoint_pill_glow_enabled"),
-        ], SGRedesignedUIStored() ? @"The chat button on Home is always off in Redesigned UI." : nil),
-        SGSection(@"The chat", @[
-            SGFlagRow(@"Intent pills", @"ios-martini-floatingchat-impl.intent_pills_enabled"),
-            SGFlagRow(@"Thinking states", @"ios-martini-floatingchat-impl.thinking_states_enabled"),
-            SGFlagRow(@"Voice recording", @"ios-martini-floatingchat-impl.voice_recording_enabled"),
-        ]),
-        SGSection(@"In the player", @[
-            SGFlagRow(@"Chat entry point", @"ios-martini-npvcardprovider-impl.floating_chat_entry_point_enabled"),
-            SGFlagRow(@"Agent button", @"ios-martini-npvcardprovider-impl.npv_agent_button_enabled"),
-        ]),
-    ]) footer:nil];
-}
-
 UIViewController *SGLabsPage(void) {
     return [[SGModPage alloc] initWithTitle:@"Labs" intro:@"Unreleased features; some do nothing on your version." sections:SGKnownFlags(@[
-        SGSection(nil, @[
-            SGWithSymbol(SGIndexedPageRow(@"AI Chat (Martini)", ^UIViewController *{ return martiniPage(); }), @"bubble.left.and.bubble.right"),
-        ]),
         SGSection(@"Library", @[
             SGFlagRow(@"Local files from the Files app", @"ios-feature-localfiles.documents_enabled"),
         ]),
@@ -59,11 +36,6 @@ UIViewController *SGLabsPage(void) {
         ], @"Options sheet is always on in Redesigned UI."),
         SGSection(@"Player", @[
             SGFlagRow(@"Snake on the cover art", @"ios-feature-cover-art-snake.enabled"),
-        ]),
-        SGSection(@"Podcast comments", @[
-            SGFlagRow(@"Comments card", @"ios-feature-comments.enable_comments_card"),
-            SGFlagRow(@"Pinned comments", @"ios-feature-comments.enable_pinned_comments"),
-            SGFlagRow(@"Several reactions", @"ios-feature-comments.enable_multi_reactions"),
         ]),
     ]) footer:nil];
 }

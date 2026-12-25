@@ -56,8 +56,6 @@ static NSString *const kPlainRowsKey = @"spotifyglass.redesign.player.menuPlainR
 static NSString *const kSleepTimerItem = @"51";
 
 static char kAnchorKey, kFrontKey, kPlacedKey, kSessionKey, kLitKey, kMoreKey;
-static NSUInteger sg_dropdownMenuDepth;
-BOOL SGRDropdownMenuIsOpenedFromButtonIOS26(void) { return sg_dropdownMenuDepth > 0; }
 
 @class SGR26MenuSession;
 static void pageKinds(UIView *button, SGR26MenuSession *session);
@@ -366,7 +364,6 @@ static void fadeButton(UIView *button, BOOL away) {
     [super contextMenuInteraction:interaction willDisplayMenuForConfiguration:configuration animator:animator];
     SGRGlassGroupMenuTransition(self, YES, animator, NO);
     [self.session shown];
-    sg_dropdownMenuDepth++;
     // The ⋯ this anchor covers: the page's pinned one, or Spotify's for the player's (the mod's button sits inside it).
     fadeButton(self.superview, YES);
     lightRow(self.superview, YES);
@@ -378,7 +375,6 @@ static void fadeButton(UIView *button, BOOL away) {
     SGRGlassGroupMenuTransition(self, NO, animator, NO);
     fadeButton(self.superview, NO);
     lightRow(self.superview, NO);
-    if (sg_dropdownMenuDepth) sg_dropdownMenuDepth--;
     SGR26MenuSession *session = self.session;
     self.session = nil;
     self.userInteractionEnabled = [self isKindOfClass:SGR26MenuFront.class];
