@@ -56,7 +56,7 @@
     [_blur.contentView addSubview:_label];
 
     _actionButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [_actionButton setTitle:buttonTitle ?: @"Action" forState:UIControlStateNormal];
+    [_actionButton setTitle:buttonTitle ?: SGL(@"Action") forState:UIControlStateNormal];
     _actionButton.titleLabel.font = [UIFont systemFontOfSize:textSize weight:UIFontWeightBold];
     UIColor *btnColor = prompt
         ? [UIColor colorWithRed:0.25 green:0.65 blue:1.0 alpha:1.0]

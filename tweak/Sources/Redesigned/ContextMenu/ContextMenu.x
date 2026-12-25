@@ -842,7 +842,7 @@ static void raiseHost(UIWindow *window) {
     }
     if (!rows.count && _failed) rows = [self unavailable];
     if (!rows.count) {
-        UIAction *pending = [UIAction actionWithTitle:@"Loading options…" image:nil identifier:@"Vitrine.Dropdown.DeferredStatus" handler:^(UIAction *action) {}];
+        UIAction *pending = [UIAction actionWithTitle:SGL(@"Loading options…") image:nil identifier:@"Vitrine.Dropdown.DeferredStatus" handler:^(UIAction *action) {}];
         pending.attributes = UIMenuElementAttributesDisabled;
         rows = @[pending];
     }
@@ -876,7 +876,7 @@ static void raiseHost(UIWindow *window) {
     NSArray<UIMenuElement *> *ours = self.items();
     if (ours.count) [children addObject:inlineGroup(ours)];
     if (rows.count) {
-        UIMenu *more = [UIMenu menuWithTitle:@"More" image:[UIImage systemImageNamed:@"ellipsis.circle"]
+        UIMenu *more = [UIMenu menuWithTitle:SGL(@"More") image:[UIImage systemImageNamed:@"ellipsis.circle"]
                               identifier:kMoreMenu options:0 children:rows];
         [children addObject:inlineGroup(@[more])];
     }
@@ -1446,7 +1446,7 @@ static BOOL spotifyTimerRuns(void) {
 - (UIMenu *)livePageMenu {
     __weak SGRMenuSession *weakSelf = self;
     NSString *backID = _djPickerHosted && [self isDJPreviewPage:_pageRow.title] ? SGRDropdownDJBackAction : nil;
-    UIAction *back = [UIAction actionWithTitle:@"Back" image:[UIImage systemImageNamed:@"chevron.backward"] identifier:backID handler:^(UIAction *picked) {
+    UIAction *back = [UIAction actionWithTitle:SGL(@"Back") image:[UIImage systemImageNamed:@"chevron.backward"] identifier:backID handler:^(UIAction *picked) {
         SGRMenuSession *session = weakSelf;
         if (session && session->_djPickerHosted && SGRDropdownReturnHostedRows(session.anchor)) {
             session->_djPickerHosted = NO;
@@ -1657,7 +1657,7 @@ static BOOL spotifyTimerRuns(void) {
 
 // Shown when Spotify's sheet never came, so More is not left loading.
 - (NSArray<UIMenuElement *> *)unavailable {
-    UIAction *none = [UIAction actionWithTitle:@"Spotify's options did not load" image:nil identifier:nil handler:^(UIAction *action) {}];
+    UIAction *none = [UIAction actionWithTitle:SGL(@"Spotify's options did not load") image:nil identifier:nil handler:^(UIAction *action) {}];
     none.attributes = UIMenuElementAttributesDisabled;
     return @[none];
 }
@@ -2458,7 +2458,7 @@ void SGRSystemMenuWatch(UIView *button, SGRMenuItems items, SGRMenuKind kind) {
     // The words are read on every pass: a row's cell is used again for another song.
     if (button.accessibilityLabel.length) front.accessibilityLabel = button.accessibilityLabel;
     if (button.isAccessibilityElement) button.isAccessibilityElement = NO;
-    if (!front.accessibilityLabel.length) front.accessibilityLabel = @"More";
+    if (!front.accessibilityLabel.length) front.accessibilityLabel = SGL(@"More");
     BOOL placed = front.superview != button;
     if (placed) [button addSubview:front];
     else if (button.subviews.lastObject != front) [button bringSubviewToFront:front];
@@ -2532,7 +2532,7 @@ void SGRWatchLegacyLibraryCreateDropdown(UIView *source) {
     SGRSystemMenuWatch(source, nil, nil);
     SGRMenuFront *front = objc_getAssociatedObject(source, &kFrontKey);
     front.libraryCreate = YES;
-    front.accessibilityLabel = source.accessibilityLabel ?: @"Create";
+    front.accessibilityLabel = source.accessibilityLabel ?: SGL(@"Create");
 }
 
 BOOL SGROpenLegacyPlaylistSort(UIView *source, UIView *nativeSource) {

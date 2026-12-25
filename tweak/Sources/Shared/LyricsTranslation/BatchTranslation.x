@@ -358,15 +358,15 @@ static void showBatchErrorAlert(NSString *error) {
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
                                                                        message:error preferredStyle:UIAlertControllerStyleAlert];
         if ([error hasPrefix:@"Download "]) {
-            [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-            UIAlertAction *open = [UIAlertAction actionWithTitle:@"Open Settings" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+            UIAlertAction *open = [UIAlertAction actionWithTitle:SGL(@"Open Settings") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
                 [SGOnDeviceTranslation openTranslateSettings];
             }];
             [alert addAction:open];
             alert.preferredAction = open;
         } else {
-            [alert addAction:[UIAlertAction actionWithTitle:@"Dismiss" style:UIAlertActionStyleCancel handler:nil]];
-            UIAlertAction *open = [UIAlertAction actionWithTitle:@"Open Settings" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Dismiss") style:UIAlertActionStyleCancel handler:nil]];
+            UIAlertAction *open = [UIAlertAction actionWithTitle:SGL(@"Open Settings") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
                 SGOpenModSettings(nil);
             }];
             [alert addAction:open];
@@ -679,19 +679,19 @@ void SGBatchTranslateURI(NSString *uri, SGBatchTranslationEngine engine, UIWindo
     UIWindow *strongWindow = window;
 
     if (onDevice) {
-        UIAction *action = [UIAction actionWithTitle:@"Translate on iPhone" image:[UIImage systemImageNamed:@"translate"] identifier:nil handler:^(UIAction *a) {
+        UIAction *action = [UIAction actionWithTitle:SGL(@"Translate on iPhone") image:[UIImage systemImageNamed:@"translate"] identifier:nil handler:^(UIAction *a) {
             [weakMenu dismissViewControllerAnimated:YES completion:nil];
             SGBatchTranslateURI(uri, SGBatchTranslationEngineOnDevice, strongWindow);
         }];
-        action.subtitle = @"Apple's Translate, on this iPhone";
+        action.subtitle = SGL(@"Apple's Translate, on this iPhone");
         [items addObject:action];
     }
     if (intelligence) {
-        UIAction *action = [UIAction actionWithTitle:@"Translate with Apple Intelligence" image:[UIImage systemImageNamed:@"apple.intelligence"] identifier:nil handler:^(UIAction *a) {
+        UIAction *action = [UIAction actionWithTitle:SGL(@"Translate with Apple Intelligence") image:[UIImage systemImageNamed:@"apple.intelligence"] identifier:nil handler:^(UIAction *a) {
             [weakMenu dismissViewControllerAnimated:YES completion:nil];
             SGBatchTranslateURI(uri, SGBatchTranslationEngineAppleIntelligence, strongWindow);
         }];
-        action.subtitle = @"On this iPhone";
+        action.subtitle = SGL(@"On this iPhone");
         [items addObject:action];
     }
     if (ai) {
@@ -705,9 +705,9 @@ void SGBatchTranslateURI(NSString *uri, SGBatchTranslationEngine engine, UIWindo
         [items addObject:action];
     }
     if (!onDevice && !intelligence && !ai) {
-        UIAction *action = [UIAction actionWithTitle:@"No Translator Configured" image:[UIImage systemImageNamed:@"exclamationmark.circle"] identifier:nil handler:^(UIAction *a) {}];
+        UIAction *action = [UIAction actionWithTitle:SGL(@"No Translator Configured") image:[UIImage systemImageNamed:@"exclamationmark.circle"] identifier:nil handler:^(UIAction *a) {}];
         action.attributes = UIMenuElementAttributesDisabled;
-        action.subtitle = @"Add an API key in Vitrine settings > API keys";
+        action.subtitle = SGL(@"Add an API key in Vitrine settings > API keys");
         [items addObject:action];
     }
     self.menu = [UIMenu menuWithTitle:rowTitle image:[UIImage systemImageNamed:@"translate"] identifier:nil options:0 children:items];

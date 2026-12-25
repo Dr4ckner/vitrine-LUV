@@ -654,8 +654,9 @@ static void logBarOnce(UITabBar *bar) {
 #pragma mark - the fade under the bars
 
 // The pages darken toward the bottom of the screen under the glass bar and the now playing bar, from clear
-// a little above the now playing card to half black at the screen's foot, so a row going under the glass
-// reads as passing behind it. Never darker than half: the glass still has the page to lens. The fade is the
+// a little above the now playing card to three quarters black at the screen's foot, so a row going under the glass
+// reads as passing behind it, and Home's bright tiles do not show between and through the two bars. It is what keeps
+// the bars readable first, before their glass is darkened (SGRBarTint). Never black: the glass still has the page to lens. The fade is the
 // stock bar's own subview, behind the glass, so it slides away with the bar when a page hides it; Spotify's
 // bar does not clip, or the glass bar would not have stood over the now playing bar before the room was made.
 @interface SGRBarFade : UIView
@@ -705,8 +706,8 @@ static void placeFade(UIView *stockBar, CGRect glass, BOOL minimized) {
         fade.userInteractionEnabled = NO;
         CAGradientLayer *layer = (CAGradientLayer *)fade.layer;
         // Eased rather than straight, so the fade has no edge where it starts.
-        layer.colors = @[(id)[UIColor colorWithWhite:0 alpha:0].CGColor, (id)[UIColor colorWithWhite:0 alpha:0.3].CGColor,
-                         (id)[UIColor colorWithWhite:0 alpha:0.5].CGColor];
+        layer.colors = @[(id)[UIColor colorWithWhite:0 alpha:0].CGColor, (id)[UIColor colorWithWhite:0 alpha:0.45].CGColor,
+                         (id)[UIColor colorWithWhite:0 alpha:0.75].CGColor];
         layer.locations = @[@0, @0.5, @1];
         objc_setAssociatedObject(stockBar, &kFadeKey, fade, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }

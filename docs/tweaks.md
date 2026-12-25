@@ -1108,7 +1108,7 @@ Redesigned:
                   TabBarSystem.x does the same on UIKit's own bar, which Spotify 9.2.10 has on an iPhone Duo.
                   Spotify is made to leave the glass bar its height where its own bar is shorter (a phone with a home button,
                   Offline or Private Session under the bar), so the now playing bar and the pages move up with it. Under both
-                  bars the pages fade to half black (SGRBarFade, the stock bar's own subview), unless the Navbar page's Fade under the bar is off (on by default; iOS 26's glass bar only, the capsule bar below iOS 26 keeps SGRLegacyBottomFade; the bar's next layout drops the fade, and Spotify's own stays hidden, so no fade at all). A page scrolled down
+                  bars the pages fade to three quarters black (SGRBarFade, the stock bar's own subview), unless the Navbar page's Fade under the bar is off (on by default; iOS 26's glass bar only, the capsule bar below iOS 26 keeps SGRLegacyBottomFade; the bar's next layout drops the fade, and Spotify's own stays hidden, so no fade at all). A page scrolled down
                   minimizes the bar to two circles, the first or current tab and the last, with the now playing card
                   between them, and a scroll back up, its top or another tab brings it back
                   (TabBarMinimize.x, MinimizeStep.h; the Tab bar & mini player page's Minimize on scroll). It stays minimized while the
@@ -1143,10 +1143,12 @@ Redesigned:
                   glass stays on the track and Spotify's Jam strip gets a pane of the same glass above it, and the fade under
                   the bars reaches above the strip while the card is above the bar; in the minimized row the card docks as it does outside a Jam and the strip
                   rides above it at its width (harness/tabbar/, jam). Another hat on the bar keeps the card above the tab bar.
-                  While something bright is behind a pane, its glass is darkened by SGRBarDim, 45%, so that the artists' line
+                  While something really bright is behind a pane (a white cover, not a list or Home's tiles), its glass is darkened by 35%, or by
+                  SGRBarDim, 45%, below iOS 26, on Clear glass and with Increase Contrast, so that the artists' line
                   reads over a white cover (UIKit's luminance trackers under the pane, for the card a row of them close around its
                   two lines, so one cover there is enough, Kit/SGRBackdropLuma.m; always darkened where UIKit has none): at 82% white
-                  it has 5:1 there, against 1.8:1 at 65% on the system's own glass (9.2.10, iOS 27); with Clear glass or Increase
+                  it had 5:1 there at 45%, against 1.8:1 at 65% on the system's own glass (9.2.10, iOS 27); over anything darker the
+                  glass is the system's own, which follows the iPhone's Liquid Glass setting (no API tells an app what it is set to). With Clear glass or Increase
                   Contrast it is 90% white. From iOS 26 the dark is the
                   glass's own tint (SGRBarTint, Navbar/TabBarColor.m), the same in the card, the Jam strip, the tab bar, the search
                   fields docked beside it, the stand-ins and the player's morph; below it SGRDarkenGlass's layer
@@ -1368,7 +1370,7 @@ Redesigned:
                   (the first shelf, or the one Cards from names, found in Spotify's feed model before its cells are
                   built, moved above the shortcuts and drawn as large cards in their covers' colors with no heading
                   unless Show Top picks heading is on, the page tinted by the first card) and each shortcut tile as
-                  a glass pill in its cover's color with its name in bold on up to two lines (Glass shortcut tiles, off until
+                  a pill in its cover's color with a faint edge and its name in bold on up to two lines, a little smaller before it is cut (Glass shortcut tiles, off until
                   switched on, read at launch, needs the Home look, makes them clear Liquid Glass with no cover color); in FLEX builds a meter
                   of each scroll's frames and the hooks' time (Home.h lists its files). Playing song's color (off until
                   switched on, read at launch, needs the Home look) puts the playing cover's tint (Kit/SGRPlayingColour.h,

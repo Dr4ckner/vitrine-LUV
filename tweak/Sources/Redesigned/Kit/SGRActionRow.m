@@ -734,7 +734,7 @@ static SGRMirrorButton *pinBack(UIView *page, UIView *source) {
         button = [[SGRMirrorButton alloc] initWithFrame:CGRectZero];
         button.fallbackGlyph = [UIImage systemImageNamed:@"chevron.left"];
         button.glyphColor = SGRPrimary();
-        button.accessibilityLabel = source.accessibilityLabel ?: @"Back";
+        button.accessibilityLabel = source.accessibilityLabel ?: SGL(@"Back");
         objc_setAssociatedObject(page, &kBackButtonKey, button, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     keepOnTop(page, button);

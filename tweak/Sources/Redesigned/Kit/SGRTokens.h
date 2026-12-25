@@ -37,7 +37,7 @@ extern const NSTimeInterval SGRCrossfade;   // 0.35, a new image or field color 
 UIColor *SGRPrimary(void);      // white
 UIColor *SGRSecondary(void);    // white 65%, 80% with Increase Contrast
 UIColor *SGRPageSecondary(void);   // white 70%, 80% with Increase Contrast: on a page's field, lighter than the player's
-UIColor *SGRTertiary(void);     // white 40%, 60% with Increase Contrast
+UIColor *SGRTertiary(void);     // white 50%, 60% with Increase Contrast
 UIColor *SGRAccent(void);       // the accent color of Appearance, else Spotify's green
 UIColor *SGRNeutralField(void); // #121212, the field before a color arrives; SGRAmoled.x turns it black
 // Where glass cannot be (Reduce Transparency), the shape it would have had: white 16% over the field.

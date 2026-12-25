@@ -8,6 +8,7 @@
 
 static NSString *const kURI = @"spotify:local:Daft+Punk:Discovery:One+More+Time:320";
 static int sg_failures;
+NSString *SGL(NSString *english) { return english; }   // Core/SGLanguage.m
 
 #define CHECK(what, cond) do { BOOL ok = (cond); if (!ok) sg_failures++; NSLog(@"[harness] %@ %@", ok ? @"PASS" : @"FAIL", what); } while (0)
 

@@ -95,7 +95,7 @@ void SGRHomeMeasureAgain(UIView *view);
 // Styles a shortcut tile (id=Shortcut.Card.Home) and keeps its picture in step with its cover (HomeTiles.m).
 void SGRHomeStyleTile(UIView *tile);
 // Takes a tile's styling off a button Spotify has reused for something else (a shelf card), which would wear the
-// tile's surface and rim otherwise.
+// tile's surface and edge otherwise.
 void SGRHomeUnstyleTile(UIView *button);
 // A tile's corner radius: 14, measured off the reference's 48pt pills (41px at 3px/pt), continuous.
 extern CGFloat SGRHomeTileRadius;   // a look with square tiles takes it to 0 at launch (Theme/LookPages.x)

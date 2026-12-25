@@ -12,6 +12,8 @@
 #import "Settings/SGModPage.h"
 #import "Headers/SPTPlayer.h"
 
+NSString *SGL(NSString *english) { return english; }   // Core/SGLanguage.m
+
 #define CHECK(cond) do { if (!(cond)) { fprintf(stderr, "FAILED line %d: %s\n", __LINE__, #cond); exit(1); } } while (0)
 
 // What the hook, the walk and the pick reach outside themselves for.
