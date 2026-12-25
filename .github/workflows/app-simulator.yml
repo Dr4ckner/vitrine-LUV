@@ -1,19 +1,11 @@
-# The whole app in the iOS Simulator: Spotify with a pull request's tweak, opened on one of GitHub's Apple silicon Macs
-# (scripts/sim-smoke.sh), with its pictures and log as an artifact. A draft is left out, since those Macs are scarce: the
-# test runs once the pull request is ready for review, and on what is pushed after. The app itself is never uploaded.
+# The whole app in the iOS Simulator: Spotify with a branch's tweak, opened on one of GitHub's Apple silicon Macs
+# (scripts/sim-smoke.sh), with its pictures and log as an artifact. Started by hand only: those Macs are so scarce that
+# GitHub gave up on most runs before they began, which would fail every pull request. The app itself is never uploaded.
 # Spotify comes from the newest IPA that build-ipa.yml made in this repository, or from the SPOTIFY_IPA_URL secret when set.
 name: Test the app in the simulator
 
 on:
   workflow_dispatch:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - .github/workflows/app-simulator.yml
-      - plist/**
-      - scripts/insert-dylib.py
-      - scripts/sim-*
-      - tweak/**
 
 permissions:
   contents: read
@@ -25,7 +17,6 @@ concurrency:
 
 jobs:
   simulator:
-    if: ${{ !github.event.pull_request.draft }}
     # Apple silicon: Spotify's binary is arm64 only, which an Intel Mac's simulator cannot run. macos-15 has Xcode 26 and
     # an iOS 26 simulator too, and GitHub gave up on macos-26 for want of a free Mac twice (2026-12-24).
     runs-on: macos-15

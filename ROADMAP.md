@@ -27,7 +27,7 @@ Os dois "saiu" estão na branch `claude/project-thread-k5whuo`, ainda sem compil
 | Ordem | Item | Frente |
 |---|---|---|
 | 1 | Build para o iPhone Duo e telas pequenas | Adaptar o Vitrine a todos os iPhones |
-| 2 | App inteiro abrindo no simulador a cada PR | Analisar e executar o Vitrine |
+| 2 | App inteiro abrindo no simulador, iniciado à mão (faltam Macs no GitHub para rodar a cada PR) | Analisar e executar o Vitrine |
 | 3 | Vidro igual ao do iPhone e Início mais bonita, mantendo as cores da capa | Melhorar a interface do Vitrine |
 | 4 | Português completo e contraste do texto terciário | Melhorar a interface do Vitrine |
 | 5 | Rolagem, memória e abertura mais leves | Deixar o Vitrine mais leve |
@@ -47,7 +47,7 @@ Livre para a rodada das 3h33, de cima para baixo. Não precisa de aprovação: c
 
 Função nova ou mudança estrutural. Em ordem de valor para quem usa.
 
-1. **Ajustes essenciais:** a página principal mostra só o que mais se usa, e o resto fica em Avançado. Nada é removido.
+1. **Ajustes essenciais** (escrito, branch `claude/project-thread-k5whuo-ajustes`, falta compilar e ver rodando): a página principal abre só com o que mais se usa, e "Mostrar todos os ajustes" traz o resto no lugar. A busca acha tudo.
 2. **Modo economia:** um toque desliga fundo animado, visualizador e karaokê.
 3. **Perfis de ajustes:** dirigir, academia e bateria, sobre o exportar e importar que já existe.
 4. **DJ do Spotify em primeiro plano:** a página DJ leva ao DJ em português do Spotify, e o do Vitrine fica como alternativa.

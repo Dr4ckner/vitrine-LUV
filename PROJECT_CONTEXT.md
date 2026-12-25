@@ -41,7 +41,7 @@ Os dois visuais nunca rodam juntos: o escolhido é lido uma vez, na abertura (`C
 | Windows | Edição do código. As checagens precisam de Linux ou WSL |
 | Linux ou WSL | `make check`: regras de código, idiomas e testes em C. Não compila o tweak |
 | GitHub Actions, Mac Intel | "Build IPA from your own Spotify IPA": gera o app para instalar |
-| GitHub Actions, Mac Apple Silicon | Simulador. Proposto: `app-simulator.yml` com o app inteiro (`scripts/sim-smoke.sh`), ainda não executado |
+| GitHub Actions, Mac Apple Silicon | Simulador. `app-simulator.yml` abre o app inteiro (`scripts/sim-smoke.sh`), só quando iniciado à mão; ainda não abriu o app nenhuma vez, por falta de Mac livre no GitHub |
 | iPhone | Teste final: vibração, Live Activity, tela de bloqueio, AirPods, Neural Engine do karaokê, desempenho real |
 
 O IPA nunca entra no repositório. Segredos vão nos Secrets do GitHub ou em `.signing.env` e `.phone.env`, ignorados pelo git.
