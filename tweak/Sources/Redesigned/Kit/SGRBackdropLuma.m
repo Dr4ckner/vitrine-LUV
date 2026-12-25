@@ -12,9 +12,10 @@ typedef struct { double minimum, maximum; } SGRLumaBounds;
 @end
 
 static const NSUInteger kLight = 1, kDark = 2;
-// Of the mean over one tracker's area. A list on black, Home's tiles and most covers stay under both, so the glass over them
-// is the system's own, as clear or as tinted as the user set it in iOS. A white cover that reaches the text does not.
-static const SGRLumaBounds kBounds = {0.16, 0.22};
+// Of the mean over one tracker's area, with the page's fade under the bars. A list on black, Home's tiles and pages up to a
+// middle gray stay under both, so the glass over them is the system's own, as clear or as tinted as the user set it in iOS,
+// and the artists' line keeps 6:1 there (scripts/sim-bars.sh). A white cover that reaches the text does not.
+static const SGRLumaBounds kBounds = {0.30, 0.38};
 // Text takes light from this far around it, as glass blurs what is behind. A tracker tells a mean, in which one cover under
 // a long line would be lost, so a part of a pane has a row of trackers, each about half a small cover wide. On an iPad's
 // long line they are wider, up to 90 pt, and no more than eight.
