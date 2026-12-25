@@ -4,7 +4,8 @@
 // in the native look), Sound & vibrations (Karaoke, Stage, Audio effects, AutoMix, Vibrations), Outside Spotify (Lock
 // screen, Live Activity, AirPods gestures), Premium, ads & privacy on its own, Advanced (API keys, Labs, and All flags, a searchable list
 // of every flag with an override per flag) and More (Listening stats, and About, the build, its updates and links).
-// Warnings lead the page with no heading. A row whose page is mostly one setting reads it out beside its chevron. The
+// Warnings lead the page with no heading. At first the page shows the rows most people come for, and Show all settings brings
+// the others, each in its place; the search finds them all either way. A row whose page is mostly one setting reads it out beside its chevron. The
 // same row leads the side drawer's list (trees/test6.txt), above Your plan, so the page is a tap from
 // Home, and holding Home on the tab bar opens it too. The tweaks read the switches when they run, so a
 // change shows after Spotify restarts; the tab editor on the Tab bar page applies as soon as the bar lays
@@ -70,6 +71,15 @@ static SGModRow *pageRow(NSString *title, NSString *symbol, UIColor *color, UIVi
 static const NSInteger kLookTile = SGLookTile, kScreensTile = 0x0A78F0, kSoundTile = 0xE0305A, kOutsideTile = 0xDB5F00,
                        kPremiumTile = 0x0B7F8A, kGrayTile = 0x636366;
 
+// Whether the main page shows every row, or only those most people come for: a choice of the reader's, kept.
+static NSString *const kShowsAllKey = @"spotifyglass.settings.showsAll";
+
+// A row the main page leaves out until Show all settings is tapped. The search finds it either way.
+static SGModRow *folding(SGModRow *row) {
+    row.folded = ^BOOL { return !SGFlag(kShowsAllKey, NO); };
+    return row;
+}
+
 static NSString *onOrOff(BOOL on) { return on ? @"On" : @"Off"; }
 
 static UIViewController *modSettingsPage(void) {
@@ -87,6 +97,7 @@ static UIViewController *modSettingsPage(void) {
     // The rows of one look are asked again as Redesigned UI is flipped, so the page shows what the restart brings.
     BOOL (^redesigned)(void) = ^BOOL { return SGRedesignedUIStored(); };
     BOOL (^native)(void) = ^BOOL { return !SGRedesignedUIStored(); };
+    __block __weak SGModPage *shownPage;
 
     // A newer Vitrine Addon inside this Vitrine than the one installed: at the top, while it is so. Only the add-on's own
     // answer from SpringBoard makes it so, so only a jailbroken phone with the add-on shows it (SGHapticRelay.h).
@@ -133,18 +144,18 @@ static UIViewController *modSettingsPage(void) {
     [sections addObject:SGSection(@"Screens", @[
         screen(pageRow(@"Home", @"house.fill", SGColorRGB(kScreensTile), ^UIViewController *{ return SGRHomeSettingsPage(); }), redesigned),
         nativeHome,
-        search,
-        screen(pageRow(@"Library", @"books.vertical.fill", SGColorRGB(kScreensTile), ^UIViewController *{ return SGRLibrarySettingsPage(); }), redesigned),
-        screen(pageRow(@"Library", @"books.vertical.fill", SGColorRGB(kScreensTile), ^UIViewController *{ return SGLibrarySettingsPage(); }), native),
-        screen(pageRow(@"Playlists", @"music.note.list", SGColorRGB(kScreensTile), ^UIViewController *{ return SGPlaylistSettingsPage(); }), native),
-        screen(pageRow(@"Albums", @"square.stack.fill", SGColorRGB(kScreensTile), ^UIViewController *{ return SGRAlbumSettingsPage(); }), redesigned),
-        screen(SGFormerly(pageRow(@"Albums", @"square.stack.fill", SGColorRGB(kScreensTile), ^UIViewController *{ return SGAlbumSettingsPage(); }), @"Album"), native),
-        screen(pageRow(@"Artists", @"music.mic", SGColorRGB(kScreensTile), ^UIViewController *{ return SGRArtistSettingsPage(); }), redesigned),
-        screen(SGFormerly(pageRow(@"Artists", @"music.mic", SGColorRGB(kScreensTile), ^UIViewController *{ return SGArtistSettingsPage(); }), @"Artist"), native),
+        folding(search),
+        folding(screen(pageRow(@"Library", @"books.vertical.fill", SGColorRGB(kScreensTile), ^UIViewController *{ return SGRLibrarySettingsPage(); }), redesigned)),
+        folding(screen(pageRow(@"Library", @"books.vertical.fill", SGColorRGB(kScreensTile), ^UIViewController *{ return SGLibrarySettingsPage(); }), native)),
+        folding(screen(pageRow(@"Playlists", @"music.note.list", SGColorRGB(kScreensTile), ^UIViewController *{ return SGPlaylistSettingsPage(); }), native)),
+        folding(screen(pageRow(@"Albums", @"square.stack.fill", SGColorRGB(kScreensTile), ^UIViewController *{ return SGRAlbumSettingsPage(); }), redesigned)),
+        folding(screen(SGFormerly(pageRow(@"Albums", @"square.stack.fill", SGColorRGB(kScreensTile), ^UIViewController *{ return SGAlbumSettingsPage(); }), @"Album"), native)),
+        folding(screen(pageRow(@"Artists", @"music.mic", SGColorRGB(kScreensTile), ^UIViewController *{ return SGRArtistSettingsPage(); }), redesigned)),
+        folding(screen(SGFormerly(pageRow(@"Artists", @"music.mic", SGColorRGB(kScreensTile), ^UIViewController *{ return SGArtistSettingsPage(); }), @"Artist"), native)),
         player,
         lyrics,
-        dj,
-        pageRow(@"Podcasts", @"mic.badge.plus", SGColorRGB(kScreensTile), ^UIViewController *{ return SGPodcastsSettingsPage(); }),
+        folding(dj),
+        folding(pageRow(@"Podcasts", @"mic.badge.plus", SGColorRGB(kScreensTile), ^UIViewController *{ return SGPodcastsSettingsPage(); })),
     ])];
 
     // Sing and the audio effects work on the sound, so both looks have them; Audio effects says how many are on.
@@ -161,7 +172,7 @@ static UIViewController *modSettingsPage(void) {
     // Vibrations hook Spotify's own controls and its audio, so they answer under either look.
     SGModRow *vibrations = pageRow(@"Vibrations", @"waveform", SGColorRGB(kSoundTile), ^UIViewController *{ return SGVibrationsSettingsPage(); });
     vibrations.value = ^NSString *{ return SGVibrationsSummary(); };
-    [sections addObject:SGSection(@"Sound & vibrations", @[sing, stage, audioEffects, autoMix, vibrations])];
+    [sections addObject:SGSection(@"Sound & vibrations", @[sing, folding(stage), audioEffects, folding(autoMix), folding(vibrations)])];
 
     SGModRow *lockScreen = pageRow(@"Lock screen", @"lock.iphone", SGColorRGB(kOutsideTile), ^UIViewController *{ return SGLockScreenWidgetPage(); });
     // Below iOS 26 its page has no artwork to pick.
@@ -171,30 +182,44 @@ static UIViewController *modSettingsPage(void) {
     if (@available(iOS 17.0, *)) {
         SGModRow *liveActivity = pageRow(@"Live Activity", @"iphone", SGColorRGB(kOutsideTile), ^UIViewController *{ return SGLiveActivitySettingsPage(); });
         liveActivity.value = ^NSString *{ return onOrOff(SGFlag(SGKeyLiveActivity, NO)); };
-        [outside addObject:liveActivity];
+        [outside addObject:folding(liveActivity)];
     }
     SGModRow *headGestures = pageRow(@"AirPods gestures", @"airpods", SGColorRGB(kOutsideTile), ^UIViewController *{ return SGHeadGesturesSettingsPage(); });
     headGestures.value = ^NSString *{ return onOrOff(SGFlag(SGKeyHeadGestures, NO)); };
-    [outside addObject:headGestures];
+    [outside addObject:folding(headGestures)];
     if (SGSafariLinksInstalled()) {
         SGSafariLinksSummary();   // Safari answers later, by the time the row is drawn
         SGModRow *safariLinks = pageRow(@"Safari links", @"safari.fill", UIColor.systemBlueColor, ^UIViewController *{ return SGSafariLinksPage(); });
         safariLinks.value = ^NSString *{ return SGSafariLinksSummary() ?: @""; };
-        [outside addObject:safariLinks];
+        [outside addObject:folding(safariLinks)];
     }
     [sections addObject:SGSection(@"Outside Spotify", outside)];
+
+    // Everything but the rows most people come for waits behind one tap, in its own place on this page, and the choice stays.
+    void (^showAll)(BOOL) = ^(BOOL all) {
+        SGSetEnabled(kShowsAllKey, all);
+        [shownPage refreshVisibility];
+    };
+    SGModRow *more = SGWithTile(SGWithStyle(SGActionRow(@"Show all settings", @"Library, DJ, podcasts, vibrations, Live Activity, API keys and more", ^{ showAll(YES); }), SGActionStylePlain),
+                                @"chevron.down", SGColorRGB(kGrayTile));
+    more.visible = ^BOOL { return !SGFlag(kShowsAllKey, NO); };
+    SGModRow *fewer = SGWithTile(SGWithStyle(SGActionRow(@"Show fewer settings", nil, ^{ showAll(NO); }), SGActionStylePlain),
+                                 @"chevron.up", SGColorRGB(kGrayTile));
+    fewer.visible = ^BOOL { return SGFlag(kShowsAllKey, NO); };
+    more.skipsSearch = fewer.skipsSearch = YES;
 
     SGModRow *about = pageRow(@"About", @"info.circle", SGColorRGB(kGrayTile), ^UIViewController *{ return SGAboutPage(); });
     about.value = ^NSString *{ return SGUpdateVersion() ? SGUpdateStatus() : @(SG_VERSION); };
     [sections addObjectsFromArray:@[
         SGSection(nil, @[pageRow(@"Premium, ads & privacy", @"hand.raised.fill", SGColorRGB(kPremiumTile), ^UIViewController *{ return SGAdsSettingsPage(); })]),
         SGSection(@"Advanced", @[
-            pageRow(@"API keys", @"key.fill", SGColorRGB(kGrayTile), ^UIViewController *{ return SGAPIKeysPage(); }),
-            pageRow(@"Labs", @"testtube.2", SGColorRGB(kGrayTile), ^UIViewController *{ return SGLabsPage(); }),
-            pageRow(@"All flags", @"flag.fill", SGColorRGB(kGrayTile), ^UIViewController *{ return SGAllFlagsPage(); }),
+            folding(pageRow(@"API keys", @"key.fill", SGColorRGB(kGrayTile), ^UIViewController *{ return SGAPIKeysPage(); })),
+            folding(pageRow(@"Labs", @"testtube.2", SGColorRGB(kGrayTile), ^UIViewController *{ return SGLabsPage(); })),
+            folding(pageRow(@"All flags", @"flag.fill", SGColorRGB(kGrayTile), ^UIViewController *{ return SGAllFlagsPage(); })),
         ]),
+        SGSection(nil, @[more, fewer]),
         SGSection(@"More", @[
-            pageRow(@"Listening stats", @"chart.bar.fill", SGColorRGB(kGrayTile), ^UIViewController *{ return SGListeningStatsPage(); }),
+            folding(pageRow(@"Listening stats", @"chart.bar.fill", SGColorRGB(kGrayTile), ^UIViewController *{ return SGListeningStatsPage(); })),
             about,
         ]),
     ]];
@@ -219,6 +244,7 @@ static UIViewController *modSettingsPage(void) {
     }
     SGModPage *page = [[SGModSearchPage alloc] initWithTitle:@"Vitrine" intro:nil sections:sections footer:nil];
     page.tiles = YES;
+    shownPage = page;
     return page;
 }
 
