@@ -941,7 +941,7 @@ static SGRQueueBadgeWatcher *sg_badgeWatcher;
     CGFloat queueFrom = SGRPlayerTranslateArranged(arrangedAround(queue, host), queue, CGPointMake(CGRectGetMidX(queue.bounds), CGRectGetMidY(queue.bounds)), host, round(width * (rtl ? kLeading : kTrailing)));
 
     // Lyrics on the line of Spotify's own glyphs, not the unit's middle: with Spotify's AI prompt bar on the player
-    // (Labs > Agent button) the unit is taller than the row and its middle falls on the bar. The queue's arranged view
+    // (the flag npv_agent_button_enabled) the unit is taller than the row and its middle falls on the bar. The queue's arranged view
     // is moved sideways only, so its middle is the row's.
     CGFloat rowY = queue.window ? round([queue convertPoint:CGPointMake(CGRectGetMidX(queue.bounds), CGRectGetMidY(queue.bounds)) toView:host].y) : middleY;
     SGRGlyphButton *lyrics = SGRPlayerLyricsGlyphIn(host);
