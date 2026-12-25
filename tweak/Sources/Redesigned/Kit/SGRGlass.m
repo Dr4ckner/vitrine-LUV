@@ -1032,10 +1032,15 @@ UIView *SGRGlassTitleCapsule(UIView *holder, const void *key, CGFloat content, C
 
 #pragma mark - a sheet's pane
 
+BOOL SGRFillsWindow(UIView *view) {
+    CGFloat height = view.window ? view.window.bounds.size.height : UIScreen.mainScreen.bounds.size.height;
+    return view.bounds.size.height >= height - 1;
+}
+
 UIView *SGRSheetPaneOfNavigation(UINavigationController *navigation) {
     UIView *pane = navigation.view.superview;
     if (!navigation || !pane || pane.bounds.size.width < 300) return nil;
-    if (pane.bounds.size.height >= UIScreen.mainScreen.bounds.size.height - 1) return nil;
+    if (SGRFillsWindow(pane)) return nil;
     return pane;
 }
 

@@ -1,0 +1,59 @@
+# The mod's own pages on the smallest iPhone, a usual one and an iPhone Duo (scripts/sim-iphones.sh), with their pictures
+# as an artifact. No Spotify in it. The Duo's simulator needs Xcode 27.1, so the runner with Xcode 27, which can take hours
+# to get. The Intel one is free sooner: it has no Duo, and lays Share Lyrics out at the Duo's sizes instead.
+name: Test the iPhone sizes in the simulator
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - .github/workflows/iphones-simulator.yml
+      - scripts/sim-iphones.sh
+      - harness/lyrics-share-app/**
+      - harness/onboarding/**
+      - tweak/Sources/App/Onboarding/**
+      - tweak/Sources/Redesigned/Lyrics/LyricsShare*
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphones-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphones:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26-intel, xcode-27]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Pick the newest Xcode 27.1 or later, if there is one
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE="$(ls -d /Applications/Xcode_27.[1-9]*.app 2>/dev/null | grep -vi beta | sort -V | tail -1 || true)"
+          [ -z "$XCODE" ] || sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      # The image can have an Xcode without its simulator.
+      - name: Get its iOS simulator
+        if: matrix.runner == 'xcode-27'
+        continue-on-error: true
+        timeout-minutes: 25
+        run: xcodebuild -downloadPlatform iOS
+
+      - name: Open the pages
+        run: ./scripts/sim-iphones.sh
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: iphones-simulator-${{ matrix.runner }}
+          path: out/sim-iphones/
+          retention-days: 14
