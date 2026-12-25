@@ -1,5 +1,6 @@
 #!/bin/sh
 set -e
+# ARCH is the simulator's, arm64 unless it says x86_64 (an Intel Mac).
 # The sources of the checkout this harness sits in, unless SRC names others (an older tree, to compare).
 SRC=${SRC:-$(cd "$(dirname "$0")/../../tweak/Sources" && pwd)}
 OUT=$(dirname "$0")/build
@@ -11,7 +12,7 @@ for f in Shared/Navigation/Links.x Redesigned/Navbar/TabBar.x Redesigned/Navbar/
 done
 
 SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
-xcrun -sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator -fobjc-arc -g -O0 \
+xcrun -sdk iphonesimulator clang -target "${ARCH:-arm64}-apple-ios17.0-simulator" -fobjc-arc -g -O0 \
     -I"$SRC" -I"$SRC/Redesigned/Navbar" -I"$SRC/Redesigned/NowPlayingBar" -I"$SRC/Shared/Navigation" -I"$OUT/gen" -isysroot "$SDK" \
     -Wno-deprecated-declarations \
     "$(dirname "$0")/../app-stubs.m" "$(dirname "$0")/main.m" "$(dirname "$0")/stubs.m" "$(dirname "$0")/touch.m" "$(dirname "$0")/tiles.m" \

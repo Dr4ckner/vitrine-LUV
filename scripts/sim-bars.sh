@@ -5,7 +5,7 @@
 #   scripts/sim-bars.sh              this checkout
 #   scripts/sim-bars.sh <commit>     that commit as well, to compare; and this checkout with the glass never darkened
 #
-# Needs an Apple silicon Mac with a full Xcode, and THEOS.
+# Needs a Mac with a full Xcode, and THEOS.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=$PWD/out/sim-bars
@@ -35,16 +35,22 @@ done
 { echo "$phone $runtime"; xcodebuild -version; } | tee "$OUT/phone.txt"
 xcrun simctl bootstatus "$udid" -b >/dev/null
 
+ARCH=$(uname -m)
+export ARCH
 for tree in "${trees[@]}"; do
-    folder="$OUT/${tree%%:*}"
-    mkdir -p "$folder"
+    name=${tree%%:*}
+    mkdir -p "$OUT/$name"
     SRC="${tree#*:}" sh harness/tabbar/build.sh
     xcrun simctl install "$udid" harness/tabbar/build/TabBarHarness.app
-    for page in tiles white gray=0 gray=40 gray=80 gray=120 gray=160 gray=200 gray=255; do
+    pages=(tiles white)
+    # What the system's own glass makes of each brightness; the other two darken it.
+    [ "$name" != plain ] || pages+=(gray=0 gray=40 gray=80 gray=120 gray=160 gray=200)
+    for page in "${pages[@]}"; do
         xcrun simctl launch --terminate-running-process "$udid" com.vojta.tabbarharness none "$page" >/dev/null
-        sleep 5
-        xcrun simctl io "$udid" screenshot "$folder/$page.png" 2>/dev/null
+        # An Intel Mac draws the simulator's glass slowly.
+        sleep $([ "$ARCH" = arm64 ] && echo 5 || echo 20)
+        xcrun simctl io "$udid" screenshot "$OUT/$name/$page.png" 2>/dev/null
     done
 done
-xcrun simctl spawn "$udid" log show --last 10m --predicate 'eventMessage CONTAINS "bar glass"' --style compact > "$OUT/log.txt" || true
+xcrun simctl spawn "$udid" log show --last 20m --predicate 'eventMessage CONTAINS "bar glass"' --style compact > "$OUT/log.txt" || true
 ls "$OUT"/*

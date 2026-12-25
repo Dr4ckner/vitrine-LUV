@@ -1,6 +1,6 @@
 # The glass bars and Home's shortcut tiles in a small app of their own on an iPhone simulator (scripts/sim-bars.sh),
-# beside main's, with the pictures as an artifact. No Spotify in it. On the runner with
-# Xcode 27, since the system draws its glass otherwise in iOS 27 than in 26.
+# beside main's, with the pictures as an artifact. No Spotify in it. It is iOS 26's
+# glass: the runner with Xcode 27 can take hours to get.
 name: Test the bars and the Home tiles in the simulator
 
 on:
@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   bars:
-    runs-on: xcode-27
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
       THEOS: ${{ github.workspace }}/theos
@@ -33,11 +33,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      # The image can have an Xcode without its simulator.
-      - name: Get its iOS simulator
-        continue-on-error: true
-        timeout-minutes: 25
-        run: xcodebuild -version && xcodebuild -downloadPlatform iOS
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
 
       # Pinned with checks.yml's.
       - uses: actions/checkout@v5
