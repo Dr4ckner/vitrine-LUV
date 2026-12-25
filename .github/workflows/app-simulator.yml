@@ -17,18 +17,21 @@ concurrency:
 
 jobs:
   simulator:
-    # Apple silicon: Spotify's binary is arm64 only, which an Intel Mac's simulator cannot run. macos-15 has Xcode 26 and
-    # an iOS 26 simulator too, and GitHub gave up on macos-26 for want of a free Mac twice (2026-12-24).
-    runs-on: macos-15
-    timeout-minutes: 60
+    # Apple silicon: Spotify's binary is arm64 only, which an Intel Mac's simulator cannot run. The iPhone Duo's simulator
+    # needs Xcode 27.1.
+    runs-on: xcode-27
+    timeout-minutes: 90
     env:
       THEOS: ${{ github.workspace }}/theos
     steps:
       - uses: actions/checkout@v5
 
-      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
-        with:
-          xcode-version: latest-stable
+      - name: Pick the newest Xcode 27.1 or later
+        run: |
+          XCODE="$(find /Applications -maxdepth 1 -name 'Xcode_27.[1-9]*.app' ! -iname '*beta*' | sort -V | tail -1)"
+          [ -z "$XCODE" ] || sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          xcrun simctl list runtimes
 
       # Pinned with build-ipa.yml's, checks.yml's and release.yml's, and bumped in all of them on purpose.
       - uses: actions/checkout@v5
@@ -61,12 +64,19 @@ jobs:
             mv ipa/vitrine-*.ipa ipa/spotify.ipa
           fi
 
-      - name: Open the app
-        run: ./scripts/sim-smoke.sh ipa/spotify.ipa
+      - name: Open the app on an iPhone Duo and on an iPhone 17
+        run: |
+          status=0
+          for phone in "iPhone Duo" "iPhone 17"; do
+            PHONE="$phone" ./scripts/sim-smoke.sh ipa/spotify.ipa || status=1
+            mkdir -p out/phones && mv out/sim-smoke "out/phones/$phone"
+            xcrun simctl shutdown all
+          done
+          exit $status
 
       - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: app-simulator
-          path: out/sim-smoke/
+          path: out/phones/
           retention-days: 7
