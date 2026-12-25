@@ -64,6 +64,14 @@ SPTPlayerTrack *SGKaraokeTrackFor(NSString *trackID) {
 @end
 
 
+// Tells run.sh that a page is on screen: an Intel Mac can take a minute to open the app, a new one a second.
+static void ready(NSString *page) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        NSString *documents = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+        [NSData.data writeToFile:[documents stringByAppendingPathComponent:[@"pronto-" stringByAppendingString:page]] atomically:YES];
+    });
+}
+
 static void each(UIView *view, void (^visit)(UIView *)) {
     visit(view);
     for (UIView *inner in view.subviews) each(inner, visit);
@@ -173,7 +181,10 @@ static void laySizesFrom(NSUInteger index, NSMutableString *report, BOOL good) {
         }
         SGRShareLyrics(lines, lines[1], @"teste");
         BOOL options = [NSProcessInfo.processInfo.arguments containsObject:@"opcoes"];
-        if (!options && ![NSProcessInfo.processInfo.arguments containsObject:@"editor"]) return;
+        if (!options && ![NSProcessInfo.processInfo.arguments containsObject:@"editor"]) {
+            ready(@"lista");
+            return;
+        }
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
             UINavigationController *nav = (UINavigationController *)root.presentedViewController;
             UIViewController<UITableViewDelegate> *picker = (UIViewController<UITableViewDelegate> *)nav.topViewController;
@@ -182,10 +193,16 @@ static void laySizesFrom(NSUInteger index, NSMutableString *report, BOOL good) {
                 for (NSInteger row = 2; row < (options ? 7 : 4); row++) [picker tableView:(UITableView *)view didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:row inSection:0]];
             }
             [UIApplication.sharedApplication sendAction:NSSelectorFromString(@"next") to:picker from:nil forEvent:nil];
-            if (!options) return;
+            if (!options) {
+                ready(@"editor");
+                return;
+            }
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
                 moveControls(nav.topViewController.view);
-                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ copyCard(nav.topViewController); });
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+                    copyCard(nav.topViewController);
+                    ready(@"opcoes");
+                });
             });
         });
     });

@@ -1,5 +1,5 @@
 # The Share Lyrics pages in a small app of their own on an iPhone simulator (harness/lyrics-share-app), and a picture of
-# each as an artifact. No Spotify in it.
+# each as an artifact. No Spotify in it. On an Intel Mac: the arm64 ones can be hours away.
 name: Testar compartilhar letra no simulador
 
 on:
@@ -16,8 +16,8 @@ permissions:
 
 jobs:
   simulador:
-    runs-on: macos-26
-    timeout-minutes: 30
+    runs-on: macos-26-intel
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
