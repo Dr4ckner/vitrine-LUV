@@ -7,6 +7,7 @@
 #import "Redesigned/Kit/SGRAccentSwatches.h"
 #import "Redesigned/Kit/SGRBackdropLuma.h"
 #import "Redesigned/Kit/SGRGlass.h"
+#import "Redesigned/Kit/SGRGlassLook.h"
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Redesigned/Theme/AppLook.h"
 #import "TabBarColor.h"
@@ -46,6 +47,16 @@ void SGRInkTabBar(UITabBar *bar) {
     if (bar.overrideUserInterfaceStyle != style) bar.overrideUserInterfaceStyle = style;
 }
 
+// How dark: with the page faded under the bars (SGRBarFade) the artists' line keeps 4.5:1 over white with this much. As
+// much as below iOS 26 where more contrast is asked for, and on Clear glass, which shows more of the page. Read at launch,
+// as the glass is.
+static CGFloat barDim(void) {
+    static CGFloat dim;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ dim = SGRIncreaseContrast() || SGRGlassStyle() == 1 ? SGRBarDim : 0.35; });
+    return dim;
+}
+
 UIColor *SGRBarTint(void) {
     static UIColor *tint;
     static dispatch_once_t once;
@@ -53,7 +64,7 @@ UIColor *SGRBarTint(void) {
         if (SGBelowiOS26() || SGRLookNow()) return;
         CGFloat r = 0, g = 0, b = 0, a = 0;
         [(UIColor *)[SGGlassEffect() valueForKey:@"tintColor"] getRed:&r green:&g blue:&b alpha:&a];
-        CGFloat under = a * (1 - SGRBarDim), alpha = SGRBarDim + under;
+        CGFloat dim = barDim(), under = a * (1 - dim), alpha = dim + under;
         tint = [UIColor colorWithRed:r * under / alpha green:g * under / alpha blue:b * under / alpha alpha:alpha];
     });
     return tint;
@@ -81,7 +92,7 @@ UIColor *SGRTabBarGlassTint(UIView *platter) {
     if (picked || !SGRBarTint()) return picked;
     static UIColor *dark;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ dark = [UIColor colorWithWhite:0 alpha:SGRBarDim]; });
+    dispatch_once(&once, ^{ dark = [UIColor colorWithWhite:0 alpha:barDim()]; });
     return SGRBrightBehind(platter, ^(UIView *view) {
         SGRTintTabBarPlatter(view);
         if (SGRPlatterTinted) SGRPlatterTinted();

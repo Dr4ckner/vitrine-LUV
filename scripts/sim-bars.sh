@@ -43,8 +43,8 @@ for tree in "${trees[@]}"; do
     SRC="${tree#*:}" sh harness/tabbar/build.sh
     xcrun simctl install "$udid" harness/tabbar/build/TabBarHarness.app
     pages=(tiles white)
-    # What the system's own glass makes of each brightness; the other two darken it.
-    [ "$name" != plain ] || pages+=(gray=0 gray=40 gray=80 gray=120 gray=160 gray=200)
+    # From which brightness on the bars darken the system's glass, beside that glass alone.
+    [ "$name" = before ] || pages+=(gray=40 gray=80 gray=120 gray=160 gray=200)
     for page in "${pages[@]}"; do
         xcrun simctl launch --terminate-running-process "$udid" com.vojta.tabbarharness none "$page" >/dev/null
         # An Intel Mac draws the simulator's glass slowly.
