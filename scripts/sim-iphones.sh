@@ -34,7 +34,9 @@ for name in "iPhone SE (3rd generation)" "iPhone 17" "iPhone Duo"; do
     xcrun simctl install "$udid" "$TOUR"
     for page in tour whatsnew; do
         xcrun simctl launch --terminate-running-process "$udid" com.vitrine.onboardingharness $page
-        sleep 8
+        ready="$(xcrun simctl get_app_container "$udid" com.vitrine.onboardingharness data)/Documents/ready-$page"
+        for _ in $(seq 180); do [ -f "$ready" ] && break; sleep 1; done
+        [ -f "$ready" ] || { say "failed: $page did not open on $name"; status=1; }
         xcrun simctl io "$udid" screenshot "$folder/$page.png"
     done
     rm -f harness/lyrics-share-app/build/*.png
