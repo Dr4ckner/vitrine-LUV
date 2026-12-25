@@ -18,7 +18,9 @@ xcrun simctl bootstatus "$PHONE"
 xcrun simctl install "$PHONE" "$APP"
 for page in lista editor opcoes; do
     xcrun simctl launch --terminate-running-process "$PHONE" teste.vitrine.letra "$page"
-    sleep 8
+    READY="$(xcrun simctl get_app_container "$PHONE" teste.vitrine.letra data)/Documents/pronto-$page"
+    for _ in $(seq 180); do [ -f "$READY" ] && break; sleep 1; done
+    [ -f "$READY" ] || { echo "$page did not open"; exit 1; }
     xcrun simctl io "$PHONE" screenshot "$HERE/build/$page.png"
 done
 cp "$(xcrun simctl get_app_container "$PHONE" teste.vitrine.letra data)/Documents/copiada.png" "$HERE/build/"
