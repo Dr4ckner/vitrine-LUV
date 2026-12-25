@@ -102,6 +102,7 @@ static BOOL isPlayingColor(UIColor *color) {
     __weak UIView *_tile;
     __weak UIImageView *_source;   // the item's own cover
     BOOL _cut, _round;
+    CGFloat _measuredSide, _textHeight;   // the title's height, and the side it was measured at (0: not yet)
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -167,8 +168,17 @@ static BOOL isPlayingColor(UIColor *color) {
     UIView *name = SGFindRemembered(_tile, &kNameKey, ^BOOL(UIView *view) { return [view isKindOfClass:UILabel.class] && [view.accessibilityIdentifier hasSuffix:@"-internal"]; });
     if (name) markRead(name);
     UIView *playing = SGRFindByIdentifier(_tile, @"Shortcut.Card.Home.Content.playback", &kPlayingKey);
-    _title.text = ((UILabel *)name).text ?: _tile.accessibilityLabel;
-    _title.font = titleFont();
+    // Each pass of the cell comes here, mostly with the same words: only new ones are measured again.
+    NSString *text = ((UILabel *)name).text ?: _tile.accessibilityLabel;
+    UIFont *font = titleFont();
+    if (text != _title.text && ![text isEqualToString:_title.text]) {
+        _title.text = text;
+        _measuredSide = 0;
+    }
+    if (![_title.font isEqual:font]) {
+        _title.font = font;
+        _measuredSide = 0;
+    }
     _title.textColor = (isTile(_tile) ? playing && !playing.hidden : isPlayingColor(((UILabel *)name).textColor)) ? SGColorRGB(SGRAccentRGB()) : SGRPrimary();
     [self setNeedsLayout];
 }
@@ -193,8 +203,11 @@ static BOOL isPlayingColor(UIColor *color) {
     // An app look may have made a circle of any cover (Theme/LookPages.x).
     if (_round || _holder.layer.cornerRadius < side / 2 - 0.5) _holder.layer.cornerRadius = _round ? side / 2 : SGRRadiusCover;
     [self showIcon];
-    CGSize text = [_title sizeThatFits:CGSizeMake(side, CGFLOAT_MAX)];
-    _title.frame = CGRectMake(0, side + kTextGap, side, MIN(text.height, MAX(0, self.bounds.size.height - side - kTextGap)));
+    if (_measuredSide != side) {
+        _textHeight = [_title sizeThatFits:CGSizeMake(side, CGFLOAT_MAX)].height;
+        _measuredSide = side;
+    }
+    _title.frame = CGRectMake(0, side + kTextGap, side, MIN(_textHeight, MAX(0, self.bounds.size.height - side - kTextGap)));
 }
 @end
 
