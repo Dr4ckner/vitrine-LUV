@@ -21,25 +21,21 @@ prelude = r'''
 static NSString *sAccount;
 static NSString *SGAccount(void) { return sAccount; }
 static NSMutableDictionary *sStore;
-@interface Store : NSObject
+@interface Defaults : NSObject
++ (instancetype)standardUserDefaults;
 @end
-@implementation Store
+@implementation Defaults
++ (instancetype)standardUserDefaults {
+    static Defaults *store;
+    if (!store) store = [self new];
+    return store;
+}
 - (NSDictionary *)dictionaryForKey:(NSString *)key {
     id value = sStore[key];
     return [value isKindOfClass:NSDictionary.class] ? value : nil;
 }
 - (void)setObject:(id)value forKey:(NSString *)key { sStore[key] = [value copy]; }
 - (void)removeObjectForKey:(NSString *)key { [sStore removeObjectForKey:key]; }
-@end
-@interface Defaults : NSObject
-+ (Store *)standardUserDefaults;
-@end
-@implementation Defaults
-+ (Store *)standardUserDefaults {
-    static Store *store;
-    if (!store) store = [Store new];
-    return store;
-}
 @end
 #define NSUserDefaults Defaults
 #define SGLog(...) ((void)0)
