@@ -2444,6 +2444,11 @@ and the column's right edge, flat or bent, so neither lies across the fold (`SGP
 closed Duo, whose controls are down one side, they are as wide as the cards. `harness/settings-column`
 checks both at each size. A row that lays itself out uses the left and the right margin: the Duo's safe area has only a right side.
 
+At first the page shows only the rows most people come for: the Look rows, Home, Player, Lyrics, Karaoke, Audio effects,
+Lock screen, Premium, ads & privacy and About. The others are wrapped in `folding()` in App/ModSettings.x, and Show all settings, over More,
+brings them in, each in its place under its heading; Show fewer settings folds them again. The choice is kept (`spotifyglass.settings.showsAll`).
+A folded row (`SGModRow.folded`) is still in the search, unlike one whose `visible` answers NO. A new page's row that few people need is folded too.
+
 A row whose page is mostly one setting shows it beside the chevron: the player's background and the lyrics' look (the
 redesign only), the lock screen's artwork (iOS 26 and later), On or Off for a feature, the language and the version.
 The row's `value` block gives the text (the Player row in App/ModSettings.x is an example). The page runs it every
@@ -2601,7 +2606,7 @@ silence and the time it saved, and Rewind after a pause. Then Premium, ads & pri
 an Ad and offer flags page under them, every switch there but Reduce interventions forcing a flag Spotify ships on to off;
 Spoof Premium; Block telemetry; Clean shared links; then Blocked so far, a page of what the ad
 blocking and the telemetry blocking have stopped) and Labs (features Spotify built and did not ship,
-AI Chat (Martini) first). Last, All flags, Spotify's remote-config flags with a search field and an
+those about music and playback). Last, All flags, Spotify's remote-config flags with a search field and an
 Auto / Off / On control per flag (a text field for the number and text ones), and About: Updates
 (the row reads out where the build stands and opens the changelog of everything newer than it, read
 from the releases Release Please cuts, with Check now, the release to get, all the releases and Tell
