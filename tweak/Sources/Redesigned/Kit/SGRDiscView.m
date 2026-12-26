@@ -201,6 +201,7 @@ static UIMotionEffectGroup *turning(CGFloat most) {
     [self addSubview:_sheen];
     [_sheen addSubview:_rainbow];
     [self addSubview:_shine];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(updateSoon) name:NSProcessInfoPowerStateDidChangeNotification object:nil];
     _shineTilt = turning(kShineTilt);
     _sheenTilt = turning(kSheenTilt);
     self.layer.shadowColor = UIColor.blackColor.CGColor;
@@ -250,9 +251,15 @@ static UIMotionEffectGroup *turning(CGFloat most) {
     [self update];
 }
 
+// The power state is reported off the main thread.
+- (void)updateSoon {
+    dispatch_async(dispatch_get_main_queue(), ^{ [self update]; });
+}
+
+// The tilt reads the phone's motion sensors, so it rests in Low Power Mode.
 - (void)update {
     self.hidden = !_artwork || _covered;
-    BOOL moves = self.window && !self.hidden && !_away && !SGRReduceMotion();
+    BOOL moves = self.window && !self.hidden && !_away && !SGRReduceMotion() && !NSProcessInfo.processInfo.lowPowerModeEnabled;
     _shine.motionEffects = moves ? @[_shineTilt] : @[];
     _sheen.motionEffects = moves ? @[_sheenTilt] : @[];
 }
