@@ -42,9 +42,12 @@ for tree in old new; do xcrun simctl install "$udid" harness/lyrics/build/$tree/
 sleep 60
 
 status=0
-for round in 1 2 3; do
+for round in 1 2 3 4 5 6; do
+    # Each goes first as often as the other, as a Mac is not equally busy throughout.
+    trees=(old new)
+    [ $((round % 2)) = 1 ] || trees=(new old)
     for low in 0 1; do
-        for tree in old new; do
+        for tree in "${trees[@]}"; do
             log=$OUT/$tree-$low-$round.txt
             xcrun simctl launch --terminate-running-process --stderr="$log" "$udid" "com.vojta.lyricsharness.$tree" \
                 -song duet -at 20000 -battery 20 -lowPower $low >/dev/null
@@ -55,6 +58,13 @@ for round in 1 2 3; do
             line=$(grep "^battery:" "$log") || { line="did not finish"; status=1; }
             say "$([ $tree = old ] && echo before || echo after), Low Power Mode $([ $low = 1 ] && echo on || echo off), round $round: ${line#battery: }"
         done
+    done
+done
+for low in 0 1; do
+    for tree in old new; do
+        cat "$OUT/$tree-$low"-*.txt | awk -v what="$([ $tree = old ] && echo before || echo after), Low Power Mode $([ $low = 1 ] && echo on || echo off)" '
+            /^battery:/ { n++; frames += $2; page += $8; main += $14; app += $18 }
+            END { if (n) printf "MEAN %s: %.1f frames a second, page %.2f ms, main thread %.1f ms, whole app %.1f ms a second\n", what, frames / n, page / n, main / n, app / n }' | tee -a "$OUT/result.txt"
     done
 done
 xcrun simctl launch --terminate-running-process "$udid" com.vojta.lyricsharness.new -song duet -at 20000 -lowPower 1 >/dev/null

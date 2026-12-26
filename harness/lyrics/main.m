@@ -267,11 +267,23 @@ static void timedTick(id self, SEL _cmd) {
 
 static IMP sg_arrange;
 static NSUInteger sg_drawn;
+static double sg_ticking;   // seconds of the main thread in the page's own frame work
 
 // Every frame the page draws arranges its lines once.
 static void countedArrange(id self, SEL _cmd, double now, BOOL glide) {
     sg_drawn++;
     ((void (*)(id, SEL, double, BOOL))sg_arrange)(self, _cmd, now, glide);
+}
+
+// The calling thread's processor time.
+static double threadSeconds(void) {
+    return clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) / 1e9;
+}
+
+static void weighedTick(id self, SEL _cmd) {
+    double from = threadSeconds();
+    ((void (*)(id, SEL))sg_tick)(self, _cmd);
+    sg_ticking += threadSeconds() - from;
 }
 
 static BOOL lowPower(id self, SEL _cmd) { return YES; }
@@ -285,14 +297,16 @@ static double processorSeconds(void) {
 static void measureBattery(double seconds) {
     Method arrange = class_getInstanceMethod(SGRKaraokeView.class, NSSelectorFromString(@"arrangeAt:glide:"));
     sg_arrange = method_setImplementation(arrange, (IMP)countedArrange);
+    sg_tick = method_setImplementation(class_getInstanceMethod(SGRKaraokeView.class, NSSelectorFromString(@"tick")), (IMP)weighedTick);
     // Once the lines are measured and the page has settled.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         NSUInteger drawn = sg_drawn;
-        double used = processorSeconds();
+        double used = processorSeconds(), main = threadSeconds(), ticking = sg_ticking;
         CFTimeInterval from = CACurrentMediaTime();
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             double took = CACurrentMediaTime() - from;
-            fprintf(stderr, "battery: %.1f frames a second, processor %.1f%%\n", (sg_drawn - drawn) / took, (processorSeconds() - used) / took * 100);
+            fprintf(stderr, "battery: %.1f frames a second, page's work %.2f ms a second, main thread %.1f ms, whole app %.1f ms\n", (sg_drawn - drawn) / took,
+                    (sg_ticking - ticking) / took * 1000, (threadSeconds() - main) / took * 1000, (processorSeconds() - used) / took * 1000);
             exit(0);
         });
     });
