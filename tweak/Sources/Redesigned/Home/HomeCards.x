@@ -81,7 +81,7 @@ static void sheet(UIView *card, BOOL shown) {
     if (sheet.superview != card) [card insertSubview:sheet atIndex:0];
     CGRect frame = CGRectInset(card.bounds, -kSheetOut, -kSheetOut);
     if (!CGRectEqualToRect(sheet.frame, frame)) sheet.frame = frame;
-    if (card.clipsToBounds) card.clipsToBounds = NO;
+    SGRUnclipUpTo(card, ^BOOL(UIView *v) { return [v isKindOfClass:UICollectionViewCell.class]; });
 }
 
 static void style(UIView *button) {

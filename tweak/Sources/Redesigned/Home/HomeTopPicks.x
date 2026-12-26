@@ -678,14 +678,6 @@ static NSArray<UILabel *> *spotifyLabels(UIView *card, SGRLargeCardParts *parts)
 
 #pragma mark - the cover at the top
 
-// A card's own cell and Spotify's button in it cut to their bounds otherwise.
-static void unclipCard(UIView *card, BOOL open) {
-    for (UIView *v = card; v; v = v.superview) {
-        if (v.clipsToBounds == open) v.clipsToBounds = !open;
-        if ([v isKindOfClass:UICollectionViewCell.class]) return;
-    }
-}
-
 static UIView *cardIn(UICollectionViewCell *cell) {
     static char kCardKey;
     return SGRFindByIdentifier(cell, @"Components.UI.HomeCard", &kCardKey);
@@ -752,7 +744,8 @@ static void styleHero(UIView *card, SGRLargeCardParts *parts, UIImageView *their
         parts.name = element ? [SGRHomeCardAlbum titleIn:element] : nil;
         parts.linkOf = link ? item : nil;   // no model yet: read again on the next pass
     }
-    unclipCard(card, YES);
+    // The card, and what is around it up to its cell, cut to their bounds otherwise.
+    SGRUnclipUpTo(card, ^BOOL(UIView *v) { return [v isKindOfClass:UICollectionViewCell.class]; });
     if (hero.superview != card) [card addSubview:hero];
     // The name leads, whichever line Spotify has it on; without a model of the card, its first line does.
     NSUInteger leads = parts.name ? [texts indexOfObject:parts.name] : NSNotFound;
@@ -784,10 +777,7 @@ static void restore(UIView *card, SGRLargeCardParts *parts) {
     if (holder.alpha == 0) holder.alpha = 1;
     card.layer.cornerRadius = 0;
     card.layer.masksToBounds = NO;
-    if (parts.hero) {
-        unclipCard(card, NO);
-        setActions(card, parts.hero, @[]);
-    }
+    if (parts.hero) setActions(card, parts.hero, @[]);
     [parts.hero removeFromSuperview];
     [parts.cover removeFromSuperview];
     [parts.surface removeFromSuperview];
