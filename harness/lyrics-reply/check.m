@@ -22,7 +22,6 @@ NSString *const SGSpicyLyricsKey = @"spicylyrics";
 NSString *const SGImportedLRCKey = @"importedLRC";
 NSString *SGImportedLyricsLinkFor(NSString *track) { return nil; }
 NSString *SGSpicyLyricsStatus(void) { return nil; }
-NSString *SGL(NSString *english) { return english; }
 BOOL SGLocalFileIs(NSString *uri) { return NO; }
 NSDictionary<NSString *, id> *SGLocalFileInfo(NSString *uri) { return @{@"title": @"a", @"artist": @"b", @"seconds": @200}; }
 SPTPlayerTrack *SGKaraokeTrackFor(NSString *trackID) { return nil; }
