@@ -54,6 +54,7 @@ static _Thread_local CGFloat sg_pageHeight;   // the window's, for the cover at 
 // large one is than it. 0 until a card is made.
 static _Thread_local CGFloat sg_cardWidth, sg_cardGrow;
 static NSInteger sg_topIndex = NSIntegerMax;
+static void followShelf(UICollectionView *shelf);
 // SGRKeyHomeTopPicksHeading, read at launch.
 static BOOL sg_showHeading;
 
@@ -100,6 +101,17 @@ static void headingAside(NSCollectionLayoutSection *made, UICollectionViewLayout
     if (SGRHomeHero()) {
         insets.leading = insets.trailing = 0;
         made.contentInsetsReference = UIContentInsetsReferenceNone;
+        // A section that scrolls on its own rests on pages, which a card is, and tells of its scrolling here only.
+        if (made.orthogonalScrollingBehavior != UICollectionLayoutSectionOrthogonalScrollingBehaviorNone) {
+            made.interGroupSpacing = 0;
+            made.orthogonalScrollingBehavior = UICollectionLayoutSectionOrthogonalScrollingBehaviorPaging;
+            NSCollectionLayoutSectionVisibleItemsInvalidationHandler theirs = made.visibleItemsInvalidationHandler;
+            __weak UICollectionViewLayout *weakLayout = layout;
+            made.visibleItemsInvalidationHandler = ^(NSArray<id<NSCollectionLayoutVisibleItem>> *visible, CGPoint offset, id<NSCollectionLayoutEnvironment> environment) {
+                if (theirs) theirs(visible, offset, environment);
+                followShelf(weakLayout.collectionView);
+            };
+        }
     }
     made.contentInsets = insets;
     if (layout) objc_setAssociatedObject(layout, &kOffsetKey, band > 0 ? @(band) : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -293,7 +305,23 @@ static NSArray<NSNumber *> *stops(UICollectionViewLayout *layout, CGRect around)
     return [stops sortedArrayUsingSelector:@selector(compare:)];
 }
 
+// How many cards a row this wide holds, from the gaps Spotify puts between cards; 0 when none fits.
+static NSInteger cardsIn(CGFloat row, CGFloat card) {
+    for (NSNumber *gap in @[@16, @12, @8, @20, @24, @10, @0]) {
+        CGFloat count = (row + gap.doubleValue) / (card + gap.doubleValue);
+        if (fabs(count - round(count)) < 0.01) return (NSInteger)round(count);
+    }
+    return 0;
+}
+
 %group SGRHeroPaging
+// A card is a page: no gap between two, so that a page's edge is a card's.
+%hook NSCollectionLayoutGroup
+- (void)setInterItemSpacing:(NSCollectionLayoutSpacing *)spacing {
+    %orig(sg_enlarging && spacing ? [NSCollectionLayoutSpacing fixedSpacing:0] : spacing);
+}
+%end
+
 %hook UICollectionViewCompositionalLayout
 // A flick goes to the next card and no further, and a slow drag to the nearer one.
 - (CGPoint)targetContentOffsetForProposedContentOffset:(CGPoint)proposed withScrollingVelocity:(CGPoint)velocity {
@@ -327,7 +355,8 @@ static NSArray<NSNumber *> *stops(UICollectionViewLayout *layout, CGRect around)
     }
     if (!sg_enlarging || !sized || sg_cardGrow <= 0) return %orig;
     CGFloat scale = targetWidth() / sg_cardWidth;
-    NSCollectionLayoutDimension *wider = [NSCollectionLayoutDimension absoluteDimension:round(width.dimension * scale)];
+    NSInteger cards = SGRHomeHero() ? cardsIn(width.dimension, sg_cardWidth) : 0;
+    NSCollectionLayoutDimension *wider = [NSCollectionLayoutDimension absoluteDimension:cards ? cards * targetWidth() : round(width.dimension * scale)];
     NSCollectionLayoutDimension *taller = height.isAbsolute ? [NSCollectionLayoutDimension absoluteDimension:height.dimension + sg_cardGrow]
                                                             : [NSCollectionLayoutDimension estimatedDimension:height.dimension + sg_cardGrow];
     return %orig(wider, taller);
@@ -567,6 +596,7 @@ static void dropLarge(UICollectionView *shelf) {
 %end
 
 static UIView *cardIn(UICollectionViewCell *cell);
+static BOOL isShownCard(UIView *card);
 static void showPage(UIView *card);
 
 // The shelf with the cover at the top: it and what holds it do not cut the cover off at the header, and as it moves the
@@ -579,10 +609,14 @@ static void heroShelf(UICollectionView *shelf, BOOL large) {
         return;
     }
     SGRUnclipUpTo(shelf, ^BOOL(UIView *ancestor) { return ancestor != shelf && [ancestor.superview isKindOfClass:UICollectionView.class]; });
-    CGFloat middle = CGRectGetMidX(shelf.bounds);
+    followShelf(shelf);
+}
+
+static void followShelf(UICollectionView *shelf) {
     for (UICollectionViewCell *cell in shelf.visibleCells) {
-        if (middle < CGRectGetMinX(cell.frame) || middle >= CGRectGetMaxX(cell.frame)) continue;
-        showPage(cardIn(cell));
+        UIView *card = cardIn(cell);
+        if (!card || !isShownCard(card)) continue;
+        showPage(card);
         return;
     }
 }
@@ -744,8 +778,8 @@ static void styleHero(UIView *card, SGRLargeCardParts *parts, UIImageView *their
         parts.name = element ? [SGRHomeCardAlbum titleIn:element] : nil;
         parts.linkOf = link ? item : nil;   // no model yet: read again on the next pass
     }
-    // The card, and what is around it up to its cell, cut to their bounds otherwise.
-    SGRUnclipUpTo(card, ^BOOL(UIView *v) { return [v isKindOfClass:UICollectionViewCell.class]; });
+    // The card and what is around it cut to their bounds otherwise; the shelf's own pass goes on from there.
+    SGRUnclipUpTo(card, ^BOOL(UIView *v) { return v.superview == shelf; });
     if (hero.superview != card) [card addSubview:hero];
     // The name leads, whichever line Spotify has it on; without a model of the card, its first line does.
     NSUInteger leads = parts.name ? [texts indexOfObject:parts.name] : NSNotFound;

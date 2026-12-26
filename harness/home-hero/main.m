@@ -6,6 +6,7 @@
 // Launch words: `duo-closed`, `duo-open` (a window of that size and its safe area, scaled down to this phone's screen),
 // `second` (the next cover, by the shelf's own snap), `down` (scrolled), `rtl`. Settings go in as -key value.
 #import <UIKit/UIKit.h>
+#import <objc/runtime.h>
 #import "Core/SGPrefs.h"
 #import "Headers/SPTPlayer.h"
 #import "Redesigned/Home/Home.h"
@@ -56,6 +57,8 @@ NAMED("_TtC16Home_CarouselKit29TouchCancellingCollectionView") @interface Shelf 
 @end
 NAMED("_TtGC12Element_List18ElementContentViewV16Home_EvoPageImpl13HomeStructure_") @interface Content : UIView @end
 @implementation Content @end
+NAMED("_TtGC12Element_List11ElementViewV16Home_EvoPageImpl13HomeStructure_") @interface Element : UIView @end
+@implementation Element @end
 NAMED("_TtC27Home_AnchorsAndShortcutsKit8Shortcut") @interface ShortcutContent : UIView @end
 @implementation ShortcutContent @end
 NAMED("_TtC19Home_FunkisPageImpl17HomeHeaderElement") @interface HeaderElement : UIView @end
@@ -66,16 +69,20 @@ NAMED("_TtC19Home_FunkisPageImpl14HomeHeaderView") @interface HeaderView : UIVie
 // A section of the page: as tall as the list in it lays out.
 NAMED("_TtC12Element_List18CollectionViewCell") @interface Section : UICollectionViewCell @end
 @implementation Section
-- (UICollectionView *)root { return (UICollectionView *)self.contentView.subviews.firstObject.subviews.firstObject.subviews.firstObject; }
+// Spotify's cell has a content view of its own class, an element in it and the section's list in that.
+- (instancetype)initWithFrame:(CGRect)frame {
+    if ((self = [super initWithFrame:frame])) object_setClass(self.contentView, Content.class);
+    return self;
+}
+- (UICollectionView *)root { return (UICollectionView *)self.contentView.subviews.firstObject.subviews.firstObject; }
 - (void)hold:(UICollectionView *)root {
     [self.contentView.subviews.firstObject removeFromSuperview];
-    UIView *content = [[Content alloc] initWithFrame:self.contentView.bounds], *element = [[UIView alloc] initWithFrame:content.bounds];
+    Element *element = [[Element alloc] initWithFrame:self.contentView.bounds];
     root.frame = element.bounds;
-    for (UIView *v in @[content, element, root]) v.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    content.clipsToBounds = element.clipsToBounds = YES;
+    for (UIView *v in @[element, root]) v.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    element.clipsToBounds = YES;
     [element addSubview:root];
-    [content addSubview:element];
-    [self.contentView addSubview:content];
+    [self.contentView addSubview:element];
 }
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes {
     UICollectionViewLayoutAttributes *fitting = [attributes copy];
@@ -162,7 +169,9 @@ static Label *label(NSString *text, CGFloat size, UIFontWeight weight, UIColor *
     UIView *heading = [[UIView alloc] initWithFrame:self.bounds];
     heading.accessibilityIdentifier = @"Components.UI.SectionHeadingHome";
     HeadingButton *button = [[HeadingButton alloc] initWithFrame:CGRectMake(0, 6, self.bounds.size.width - 80, 22)];
-    [button addSubview:label(text, 17, UIFontWeightBold, UIColor.whiteColor, CGRectMake(0, 0, 300, 21))];
+    Label *title = label(text, 17, UIFontWeightBold, UIColor.whiteColor, CGRectMake(0, 0, 300, 21));
+    [title sizeToFit];
+    [button addSubview:title];
     UIButton *all = [[UIButton alloc] initWithFrame:CGRectMake(self.bounds.size.width - 76, 6, 76, 22)];
     all.accessibilityIdentifier = @"Components.UI.NavigationButtonHome";
     [all setTitle:@"Mostrar tudo" forState:UIControlStateNormal];
@@ -170,6 +179,18 @@ static Label *label(NSString *text, CGFloat size, UIFontWeight weight, UIColor *
     [heading addSubview:button];
     [heading addSubview:all];
     [self addSubview:heading];
+    [self setNeedsLayout];
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    UIView *heading = self.subviews.firstObject;
+    CGFloat width = self.bounds.size.width;
+    BOOL rtl = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    heading.frame = self.bounds;
+    heading.subviews.firstObject.frame = CGRectMake(rtl ? 96 : 16, 6, width - 112, 22);
+    heading.subviews.lastObject.frame = CGRectMake(rtl ? 16 : width - 92, 6, 76, 22);
+    UIView *text = heading.subviews.firstObject.subviews.firstObject;
+    text.frame = CGRectMake(rtl ? width - 112 - text.bounds.size.width : 0, 0, text.bounds.size.width, 21);
 }
 @end
 
@@ -192,10 +213,9 @@ static Label *label(NSString *text, CGFloat size, UIFontWeight weight, UIColor *
 @end
 
 // A shelf as Spotify lays one out: cards of 149 by 195 in one row that holds them all, 16 in from the page's sides, under a
-// heading of 39.
+// heading of 39. How the row scrolls is not known: the list itself does, or with the word `orthogonal` the section alone.
 static UICollectionView *shelfWith(Source *source) {
     UICollectionViewCompositionalLayoutConfiguration *configuration = [UICollectionViewCompositionalLayoutConfiguration new];
-    configuration.scrollDirection = UICollectionViewScrollDirectionHorizontal;
     NSUInteger count = source.albums.count;
     UICollectionViewCompositionalLayout *layout = [[UICollectionViewCompositionalLayout alloc] initWithSectionProvider:^NSCollectionLayoutSection *(NSInteger index, id<NSCollectionLayoutEnvironment> environment) {
         NSCollectionLayoutDimension *tall = [NSCollectionLayoutDimension absoluteDimension:195];
@@ -205,6 +225,7 @@ static UICollectionView *shelfWith(Source *source) {
         row.interItemSpacing = [NSCollectionLayoutSpacing fixedSpacing:16];
         NSCollectionLayoutSection *section = [NSCollectionLayoutSection sectionWithGroup:row];
         section.contentInsets = NSDirectionalEdgeInsetsMake(0, 16, 0, 16);
+        if (word(@"orthogonal")) section.orthogonalScrollingBehavior = UICollectionLayoutSectionOrthogonalScrollingBehaviorContinuous;
         NSCollectionLayoutSize *heading = [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1] heightDimension:[NSCollectionLayoutDimension absoluteDimension:39]];
         section.boundarySupplementaryItems = @[[NSCollectionLayoutBoundarySupplementaryItem boundarySupplementaryItemWithLayoutSize:heading elementKind:UICollectionElementKindSectionHeader alignment:NSRectAlignmentTop]];
         section.boundarySupplementaryItems.firstObject.pinToVisibleBounds = YES;
@@ -394,7 +415,15 @@ NAMED("_TtC19Home_FunkisPageImpl20FunkisViewController") @interface HomeControll
 }
 - (void)act:(HomeController *)home {
     UICollectionView *shelf = home.feed.roots[1], *list = home.feed.list;
-    if (word(@"second")) {
+    if (word(@"second") && word(@"orthogonal")) {
+        for (UIView *sub in shelf.subviews) {
+            if (![sub isKindOfClass:UIScrollView.class]) continue;
+            UIScrollView *row = (UIScrollView *)sub;
+            NSLog(@"[harness] the row scrolls %@ in %@, by pages: %d", NSStringFromCGSize(row.contentSize), NSStringFromCGRect(row.frame), row.pagingEnabled);
+            [row setContentOffset:CGPointMake(row.bounds.size.width, 0) animated:YES];
+        }
+    } else if (word(@"second")) {
+        NSLog(@"[harness] the shelf scrolls %@", NSStringFromCGSize(shelf.contentSize));
         // A flick a third of the way, landed where the shelf's own snap sends it.
         shelf.contentOffset = CGPointMake(shelf.bounds.size.width / 3, 0);
         CGPoint to = [shelf.collectionViewLayout targetContentOffsetForProposedContentOffset:CGPointMake(shelf.bounds.size.width * 3, 0) withScrollingVelocity:CGPointMake(2, 0)];

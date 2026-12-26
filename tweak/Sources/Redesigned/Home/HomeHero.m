@@ -30,7 +30,7 @@ static const CGFloat kTextBottom = 2, kTextGap = 12;
 static const CGFloat kLeastShade = 0.22;          // of black over a dark cover, for the status bar and the filters
 static const CGFloat kTextLight = 0.16;           // the most light under white text: 1.05 / 0.21 is 5:1
 static const CGFloat kPageLight = 0.11;           // under the tiles and cards, whose white film takes it to 4.5:1
-static const NSUInteger kSoft = 12;               // pixels a side the cover is brought down to, to be put out of focus
+enum { kSoft = 12 };               // pixels a side the cover is brought down to, to be put out of focus
 
 BOOL SGRHomeHero(void) {
     static BOOL on;
