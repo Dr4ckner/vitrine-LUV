@@ -1372,6 +1372,7 @@ const char *const SGLanguage_pt_BR[] = {
     "Genius editors", "Editores do Genius",
     "Genius community", "Comunidade do Genius",
     "View on Genius", "Ver no Genius",
+    "Next one", "Próximo",
     "Genius · %lu of %lu", "Genius · %lu de %lu",
     "Karaoke turns the vocals down with a voice model that runs on this iPhone. Download it now (%@)? It is best over Wi-Fi.%@", "O Karaokê abaixa os vocais com um modelo de voz que roda neste iPhone. Baixar agora (%@)? É melhor fazer isso no Wi-Fi.%@",
     "\n\nThe last try failed: %@", "\n\nA última tentativa falhou: %@",

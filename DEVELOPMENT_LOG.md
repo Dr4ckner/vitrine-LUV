@@ -13,7 +13,7 @@ Só o que mudou neste fork. As mudanças do projeto original estão em [CHANGELO
 ## 2026-12-26: rodada da madrugada, textos da letra
 
 - **Corrigido:** dois avisos da tela de letra do visual Redesenhado saíam em inglês em qualquer idioma: a folha com o
-  significado de um verso (autor, contagem, Avançar, Ver no Genius) e a pergunta que o microfone do Karaokê faz antes de
+  significado de um verso (autor, contagem, Próximo, Ver no Genius) e a pergunta que o microfone do Karaokê faz antes de
   baixar o modelo de voz, com os botões de parar o download e de desativar.
 - Continuam em inglês os textos longos sobre o estado do Karaokê, que vêm de `Shared/Sing/Sing.x`.
 

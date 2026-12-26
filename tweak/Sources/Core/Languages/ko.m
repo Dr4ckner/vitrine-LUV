@@ -1372,6 +1372,7 @@ const char *const SGLanguage_ko[] = {
     "Genius editors", "Genius 에디터",
     "Genius community", "Genius 커뮤니티",
     "View on Genius", "Genius에서 보기",
+    "Next one", "다음",
     "Genius · %lu of %lu", "Genius · %lu / %lu",
     "Karaoke turns the vocals down with a voice model that runs on this iPhone. Download it now (%@)? It is best over Wi-Fi.%@", "Karaoke는 이 iPhone에서 실행되는 음성 모델로 보컬을 줄입니다. 지금 다운로드할까요(%@)? Wi-Fi 사용을 권장합니다.%@",
     "\n\nThe last try failed: %@", "\n\n마지막 시도가 실패했어요: %@",

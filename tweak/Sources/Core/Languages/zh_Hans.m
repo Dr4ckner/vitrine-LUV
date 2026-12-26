@@ -1372,6 +1372,7 @@ const char *const SGLanguage_zh_Hans[] = {
     "Genius editors", "Genius 编辑",
     "Genius community", "Genius 社区",
     "View on Genius", "在 Genius 上查看",
+    "Next one", "下一条",
     "Genius · %lu of %lu", "Genius · %lu / %lu",
     "Karaoke turns the vocals down with a voice model that runs on this iPhone. Download it now (%@)? It is best over Wi-Fi.%@", "Karaoke 使用在此 iPhone 上运行的人声模型来降低人声。现在下载（%@）？建议使用 Wi-Fi。%@",
     "\n\nThe last try failed: %@", "\n\n上次尝试失败：%@",
