@@ -198,12 +198,19 @@ static void writeCards(void) {
 }
 
 @interface TestApp : UIResponder <UIApplicationDelegate>
-@property (nonatomic, strong) UIWindow *window;
 @end
 
 @implementation TestApp
-- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
-    self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+@end
+
+// An app built with the iOS 27 SDK opens only through a scene (Info.plist names this one).
+@interface TestScene : UIResponder <UIWindowSceneDelegate>
+@property (nonatomic, strong) UIWindow *window;
+@end
+
+@implementation TestScene
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connection {
+    self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
     root = [UIViewController new];
     root.view.backgroundColor = UIColor.darkGrayColor;
     self.window.rootViewController = root;
@@ -249,7 +256,6 @@ static void writeCards(void) {
             });
         });
     });
-    return YES;
 }
 @end
 
