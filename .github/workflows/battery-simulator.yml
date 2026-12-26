@@ -1,0 +1,55 @@
+# What the lyrics page and the lock screen's lyrics do in a while, before and after a change, counted on a Mac and in an
+# iPhone simulator (scripts/sim-battery.sh), with the numbers as an artifact. No Spotify in it.
+name: Measure what the lyrics take
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - .github/workflows/battery-simulator.yml
+      - scripts/sim-battery.sh
+      - harness/lock-lyrics/**
+      - tweak/Sources/Redesigned/Lyrics/SGRKaraokeView.m
+      - tweak/Sources/Shared/LockScreenLyrics/LyricsArtwork.x
+
+permissions:
+  contents: read
+
+concurrency:
+  group: battery-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  battery:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    env:
+      THEOS: ${{ github.workspace }}/theos
+      BASE: de0c295f0ac4721ae637fd0b2679f57fe8c6f9e8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+
+      # Pinned with checks.yml's.
+      - uses: actions/checkout@v5
+        with:
+          repository: theos/theos
+          ref: cdc3404953920f96877a4701ed083f64616d7d4c
+          path: theos
+          submodules: recursive
+
+      - name: Measure
+        run: ./scripts/sim-battery.sh ${{ env.BASE }}
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: battery-simulator
+          path: out/sim-battery/
+          retention-days: 14

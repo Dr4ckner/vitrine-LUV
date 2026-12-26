@@ -14,6 +14,8 @@
 //   -player 1      the view in a stage the size of the player's instead of the whole lyrics page
 //   -light 1       the window in light mode, for the glass's appearance
 //   -perf LABEL    logs the cost of the view's frames every 240 of them, under LABEL
+//   -battery S     counts the frames drawn and the processor time taken in S seconds, prints them and quits
+//   -lowPower 1    the phone is in Low Power Mode
 //   -dump 1        prints the lines as read, with their pronunciations and translations, and quits
 //   -romanise 1    asserts romanized lyrics' readings (Shared/Lyrics/Romanise.m), prints PASS and FAIL
 //                  lines and quits with the number of failures
@@ -37,6 +39,7 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import <mach/mach_time.h>
+#import <sys/resource.h>
 #import "Redesigned/Lyrics/SGRKaraokeView.h"
 #import "Shared/Lyrics/KaraokeLines.h"
 #import "Redesigned/Lyrics/SGRSingButton.h"
@@ -258,6 +261,41 @@ static void timedTick(id self, SEL _cmd) {
            (long)SGKaraokePositionMs(), sum / 240, sorted[120], sorted[228], sorted[239]);
     fflush(stdout);
     sg_sampleCount = 0;
+}
+
+#pragma mark - what the page takes in a while
+
+static IMP sg_arrange;
+static NSUInteger sg_drawn;
+
+// Every frame the page draws arranges its lines once.
+static void countedArrange(id self, SEL _cmd, double now, BOOL glide) {
+    sg_drawn++;
+    ((void (*)(id, SEL, double, BOOL))sg_arrange)(self, _cmd, now, glide);
+}
+
+static BOOL lowPower(id self, SEL _cmd) { return YES; }
+
+static double processorSeconds(void) {
+    struct rusage used;
+    getrusage(RUSAGE_SELF, &used);
+    return used.ru_utime.tv_sec + used.ru_stime.tv_sec + (used.ru_utime.tv_usec + used.ru_stime.tv_usec) / 1e6;
+}
+
+static void measureBattery(double seconds) {
+    Method arrange = class_getInstanceMethod(SGRKaraokeView.class, NSSelectorFromString(@"arrangeAt:glide:"));
+    sg_arrange = method_setImplementation(arrange, (IMP)countedArrange);
+    // Once the lines are measured and the page has settled.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        NSUInteger drawn = sg_drawn;
+        double used = processorSeconds();
+        CFTimeInterval from = CACurrentMediaTime();
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            double took = CACurrentMediaTime() - from;
+            fprintf(stderr, "battery: %.1f frames a second, processor %.1f%%\n", (sg_drawn - drawn) / took, (processorSeconds() - used) / took * 100);
+            exit(0);
+        });
+    });
 }
 
 #pragma mark - the checks
@@ -858,6 +896,10 @@ static void runChecks(SGRKaraokeView *karaoke, UIView *host) {
         dump(SGKaraokeLinesForTrack(@"harness"));
         exit(0);
     }
+    if ([args boolForKey:@"lowPower"]) {
+        class_replaceMethod(object_getClass(NSProcessInfo.processInfo), @selector(isLowPowerModeEnabled), (IMP)lowPower, "B@:");
+    }
+    if ([args doubleForKey:@"battery"] > 0) measureBattery([args doubleForKey:@"battery"]);
     SGHarnessStartClock([args doubleForKey:@"at"], [args objectForKey:@"rate"] ? [args doubleForKey:@"rate"] : 1,
                         [args objectForKey:@"pauseAt"] ? [args doubleForKey:@"pauseAt"] : -1, [args doubleForKey:@"holdFor"]);
     if ((sg_perfLabel = [args stringForKey:@"perf"])) {
