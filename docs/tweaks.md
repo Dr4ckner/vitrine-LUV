@@ -1481,8 +1481,9 @@ Redesigned:
                   opens a menu with Copy (the translation too while it shows), Share Lyrics and, when Genius has one,
                   Show Meaning; VoiceOver has the same three as the line's actions. Share Lyrics (LyricsShare.m) is a list
                   of the song's lines to choose up to five of, starting on the held or the sung one, and shares a picture of
-                  them with the cover, title and artist. Its editor has the picture over the controls, or beside them where the page is
-                  short and wide (LyricsShareLayout.h, checked for every size of iPhone by harness/lyrics-share-layout, and
+                  them with the cover, title and artist. Its editor has a row of looks (LyricsCards.m: Spotify's own first, then the cover over the whole card, the
+                  cover out of focus, a poster and a vinyl record), and the picture over the controls, or beside them where it comes
+                  out larger there, as on an open iPhone Duo (LyricsShareLayout.h, checked for every size of iPhone by harness/lyrics-share-layout, and
                   laid out at each by harness/lyrics-share-app). On Spotify's full screen lyrics page Share Lyrics presses
                   Spotify's own share button, which is still there under the karaoke view, so its picker and cards open; the
                   mod's list is for a page without that button, or a press that opens nothing (KaraokePage.x; not yet seen on a phone). With the Lyrics page's Romanized lyrics on, a line in another alphabet has the same

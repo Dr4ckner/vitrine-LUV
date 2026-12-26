@@ -1,22 +1,26 @@
 // Share Lyrics' editor (LyricsShareLayout.h) on every size of iPhone that runs Spotify 9.2.10: the picture and the controls
-// both have room, and the two are beside each other only where the page is short. The page is a sheet, so its height here is
+// both have room, and the two are beside each other where the picture comes out larger so. The page is a sheet, so its height here is
 // the screen's less the gap above it and the navigation bar; on an iPhone Duo with its bars at the side, less the gap alone.
 #include <assert.h>
 #include <stdio.h>
 #include "LyricsShareLayout.h"
 
-// What the four rows take: 34 + 36 + 38 + 72 and three gaps of 16.
-static const double kControls = 228;
+// What the five rows take: 82 + 34 + 36 + 38 with gaps of 14, and 72 under them after one of 16.
+static const double kControls = 320;
+// The last row, which does not scroll, and as much of the others as shows two of them.
+static const double kControlsLeast = 72 + 16 + 100;
 
 static void page(const char *phone, double width, double height, bool beside) {
     bool two = SGRShareBeside(width, height, kControls);
-    double pictureHeight = two ? height - 2 * SGRShareTop : height - SGRShareTop - SGRShareGap - kControls - SGRShareFoot;
-    double side = two ? (width - 2 * SGRShareSide - SGRShareGap) / 2 : width - 2 * SGRShareSide;
-    printf("%-34s %4.0f x %3.0f  %s, picture %3.0f x %3.0f\n", phone, width, height, two ? "beside" : "above ", side, pictureHeight);
+    double most = two ? height - 2 * SGRShareTop : height - SGRShareTop - SGRShareGap - SGRShareFoot - SGRShareLeastPicture;
+    double controls = kControls < most ? kControls : most;
+    double pictureHeight = two ? height - 2 * SGRShareTop : height - SGRShareTop - SGRShareGap - controls - SGRShareFoot;
+    double aside = SGRShareControlsAside(width), side = two ? width - 2 * SGRShareSide - SGRShareGap - aside : width - 2 * SGRShareSide;
+    printf("%-34s %4.0f x %3.0f  %s, picture %3.0f x %3.0f, controls %3.0f\n", phone, width, height, two ? "beside" : "above ", side, pictureHeight, controls);
     assert(two == beside);
     assert(pictureHeight >= 190);
-    assert(side >= SGRShareLeastSide);
-    assert(!two || height >= kControls);   // the controls fit in their side
+    assert(side >= SGRShareLeastSide && (!two || aside >= SGRShareLeastSide));
+    assert(controls >= kControlsLeast);
 }
 
 // `top` is the gap over the sheet, `foot` the home indicator's.
@@ -40,7 +44,7 @@ int main(void) {
     phone("iPhone 17 Pro Max", 440, 956, 72, 34, 62);
     page("iPhone Duo closed", 466 - 84, 678 - 20 - 34, false);
     page("iPhone Duo closed, on its side", 678 - 84, 466 - 20 - 34, true);
-    page("iPhone Duo open", 951 - 84, 669 - 14 - 34, false);
+    page("iPhone Duo open", 951 - 84, 669 - 14 - 34, true);
     page("iPhone Duo open, upright", 669, 951 - 82 - 56 - 34, false);
     page("iPhone Duo, half of the screen", 475 - 84, 669 - 14 - 34, false);
     puts("lyrics share layout: every size has room for the picture and the controls");

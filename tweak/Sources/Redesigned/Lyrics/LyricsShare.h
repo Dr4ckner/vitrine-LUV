@@ -17,5 +17,3 @@ void SGRShareLyrics(NSArray<SGKaraokeLine *> *lines, SGKaraokeLine *chosen, NSSt
 NSString *SGRLyricsCopyText(SGKaraokeLine *line, BOOL translated);
 // Takes `row` into the choice or out of it. NO, and no change, for one more than a picture takes.
 BOOL SGRLyricsShareToggle(NSMutableIndexSet *chosen, NSUInteger row);
-// The picture. `cover` may be nil; `ground` is dark enough for white text.
-UIImage *SGRLyricsCard(NSArray<NSString *> *lines, NSString *title, NSString *artist, UIImage *cover, UIColor *ground);
