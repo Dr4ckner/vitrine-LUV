@@ -15,6 +15,12 @@ Make a simulator of your own (`xcrun simctl create`) and address it by UDID. `ma
 (`redesign`, `warning`, `keep`, `bars`, `rtl`, `legacy`) and the actions: `toggle=<section>.<row>` flips a switch the way a tap does,
 `cancel` closes the alert it brings up, `bottom` scrolls to the end, and `dump` logs the rows of every section.
 
+`pixie` and `clover` load that extra as a dylib, in the order they are named: Pixie's settings pages as
+`harness/pixie-settings` builds them, and Clover's `Host.m`, which adds its row. `more=<titles>` logs `more ok` when the last
+section is More with exactly these rows:
+
+    xcrun simctl launch --console-pty <udid> com.vitrine.modsettingsharness redesign clover pixie more="Listening stats,About,Pixie Download Manager,Clover"
+
 `sampler` pushes a page with one of every kind of row under a pinned preview, `scroll=<points>` scrolls it, `search`
 opens the settings search (the real `App/ModSearchPage.m`) and `type=<text>` types into it. `bars` adds stand-ins for the
 tab bar and the now playing bar:
@@ -32,6 +38,9 @@ list's inset stays:
 when a result was opened in between:
 
     xcrun simctl launch --console-pty <udid> com.vitrine.modsettingsharness redesign search type=player tap=0.0 back close scroll=500 ticks
+
+`rainbow` checks the colors round Redesigned UI's switch: one turn as the page opens and one as it is switched on, each ending
+where it began, none for a reload or for off. It ends 13 s later. `endless` checks Keep the rainbow turning and Keep moving in Low Power Mode, on and off, in 7 s.
 
 `gated` pushes a page of `SGModPage` itself: a switch over ten rows, then a section with a heading and a note
 whose twelve rows show only while the switch is on, then a row that `later` lets come by itself. `layout` logs

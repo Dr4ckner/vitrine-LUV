@@ -18,7 +18,10 @@ UIImage *SGStandInCover(void) {
 UIImage *SGLyricsClipPicture(NSInteger style, CGSize size) {
     CGSize clip = SGLyricsClipSize(384);
     CGImageRef backdrop = SGLyricsClipBackdrop(SGStandInCover().CGImage, clip, (SGLyricsClipStyle)style);
-    CGImageRef frame = SGLyricsClipFrame(backdrop, SGL(@"The city sings at night"), SGL(@"and we sing along"), clip, (SGLyricsClipStyle)style);
+    NSString *next = SGL(@"and we sing along");
+    // Music shows more of the song; the two lines take turns.
+    if (style == SGLyricsClipMusic) next = [@[next, SGL(@"The city sings at night")] componentsJoinedByString:@"\n"];
+    CGImageRef frame = SGLyricsClipFrame(backdrop, SGL(@"The city sings at night"), next, clip, (SGLyricsClipStyle)style);
     UIImage *whole = [UIImage imageWithCGImage:frame];
     CGImageRelease(frame);
     CGImageRelease(backdrop);

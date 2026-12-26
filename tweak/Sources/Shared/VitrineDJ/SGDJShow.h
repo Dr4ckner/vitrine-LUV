@@ -54,6 +54,9 @@ NSData *SGDJResampled(NSData *samples, double from, double to);
 @property (nonatomic) BOOL mine;                  // a session that this phone started
 @property (nonatomic) BOOL queued;                // the song is not one of the session's: the listener queued it
 @property (nonatomic) BOOL plays, paused;         // a paused song plays too
+@property (nonatomic) BOOL refused;               // the X was tapped on the song before: that it was left is no skip
+@property (nonatomic) BOOL undone;                // and then the X was taken back: this is that song again, and that the one between was left is no skip either
+@property (nonatomic) double from;                // where the listener had left it, in seconds
 @property (nonatomic) BOOL loads;                 // it is to play and has no sound yet, or no more
 @property (nonatomic) double position, duration;  // seconds
 @property (nonatomic) double reported;            // when the player reported the position
@@ -77,6 +80,7 @@ typedef NS_ENUM(NSInteger, SGDJTalks) {
 @property (nonatomic, readonly) NSString *speech;           // the language that is spoken
 @property (nonatomic, readonly) double speed;               // the song's
 @property (nonatomic, readonly) double position;            // where the song is now, in seconds
+@property (nonatomic, readonly) BOOL elsewhere;              // another device plays, and nothing is heard here
 @property (nonatomic, readonly) double said;                // how much of the last clip was heard, -1 before its first word
 - (void)after:(double)seconds do:(dispatch_block_t)block;
 - (void)pick:(void (^)(SGDJSet *set))done;                  // nil when there are no songs; never answers once it is called again
@@ -139,5 +143,6 @@ typedef NS_ENUM(NSInteger, SGDJTalks) {
 // Where the song is, ten times a second while something is said.
 - (void)position:(SGDJNow *)now;
 @property (nonatomic, readonly) BOOL talks;
+@property (nonatomic, readonly) BOOL speaks;      // words, with the song silent under them: until it is heard, the player shows the DJ in its place
 - (double)heard:(double)position;                 // of the song that plays, which can have started near its singing
 @end

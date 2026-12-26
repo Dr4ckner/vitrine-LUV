@@ -37,10 +37,12 @@ for name in "iPhone SE (3rd generation)" "iPhone 17" "iPhone Duo"; do
         ready="$(xcrun simctl get_app_container "$udid" com.vitrine.onboardingharness data)/Documents/ready-$page"
         for _ in $(seq 180); do [ -f "$ready" ] && break; sleep 1; done
         [ -f "$ready" ] || { say "failed: $page did not open on $name"; status=1; }
-        xcrun simctl io "$udid" screenshot "$folder/$page.png"
+        scripts/sim-shot.sh "$udid" "$folder/$page.png" || { say "failed: no picture of $page on $name"; status=1; }
     done
     rm -f harness/lyrics-share-app/build/*.png
-    if UDID="$udid" sh harness/lyrics-share-app/run.sh > "$folder/share-lyrics.txt" 2>&1; then say "passed: $name ($runtime)"; tail -20 "$folder/share-lyrics.txt"
+    # A Duo cannot stand in for the other phones (main.m), which the two before it have laid out.
+    own=0; [ "$name" != "iPhone Duo" ] || own=1
+    if UDID="$udid" OWN_SIZE=$own sh harness/lyrics-share-app/run.sh > "$folder/share-lyrics.txt" 2>&1; then say "passed: $name ($runtime)"; tail -20 "$folder/share-lyrics.txt"
     else say "failed: Share Lyrics on $name, see share-lyrics.txt"; tail -20 "$folder/share-lyrics.txt"; status=1; fi
     cp harness/lyrics-share-app/build/*.png "$folder/" || true
     xcrun simctl shutdown "$udid" || true

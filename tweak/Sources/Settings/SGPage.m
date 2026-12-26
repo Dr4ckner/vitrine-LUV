@@ -13,15 +13,79 @@
 // rather than pushed, so a rename in some later Spotify costs the push, not the app.
 static BOOL sg_pagesConform;
 
+static char kPageKey;   // on a page of another library's
+
+BOOL SGIsPage(id object) {
+    return [object isKindOfClass:SGPage.class] || objc_getAssociatedObject(object, &kPageKey) != nil;
+}
+
+void SGPageLoads(UITableViewController *page) {
+    if (![page isKindOfClass:SGPage.class]) objc_setAssociatedObject(page, &kPageKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    page.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    SGDressTable(page.tableView);
+}
+
+void SGPageAppears(UITableViewController *page) { SGShowRestartBar(page, YES); }
+
+void SGPageGoes(UITableViewController *page) {
+    // Still on top, it is its tab that goes: Spotify may empty the stack of a hidden tab, which calls no page.
+    UIViewController *next = page.navigationController.topViewController;
+    if (next == page || !SGIsPage(next)) SGShowRestartBar(page, NO);
+}
+
+// A page's name in the bar, its type shrunk to fit: UIKit's own title cuts a long one ("Заблокированные исполнители и
+// треки", or many at the large text sizes). A title view gets the room the bar's buttons leave.
+@interface SGPageTitle : UILabel
+- (void)shrinkToFit;
+@end
+
+@implementation SGPageTitle
+
+// As far as 11 pt: at the largest text sizes the bar's type is over twice its usual one.
+- (void)shrinkToFit {
+    [super setAdjustsFontSizeToFitWidth:YES];
+    [super setMinimumScaleFactor:MIN(1, 11 / self.font.pointSize)];
+}
+
+// UIKit turns both off as the bar takes the label for its title.
+- (void)setAdjustsFontSizeToFitWidth:(BOOL)adjusts { [self shrinkToFit]; }
+- (void)setMinimumScaleFactor:(CGFloat)factor { [self shrinkToFit]; }
+
+@end
+
 @implementation SGPage
 
-// Inset grouped cards on black, the way Settings draws them, a hairline between the rows of a card.
+- (void)fitTitle {
+    // Below iOS 26 the redesign puts its capsule on UIKit's own title (Redesigned/Pages/ModPageBar.x).
+    if (SGRedesignedUI() && SGBelowiOS26()) return;
+    UINavigationItem *item = self.navigationItem;
+    UINavigationBar *bar = self.navigationController.navigationBar;
+    // A page with a title view of its own keeps it.
+    if (!bar || (item.titleView && ![item.titleView isKindOfClass:SGPageTitle.class])) return;
+    SGPageTitle *label = (SGPageTitle *)item.titleView;
+    if (!label) {
+        if (!self.title.length) return;
+        label = [SGPageTitle new];
+        label.textAlignment = NSTextAlignmentCenter;
+        label.accessibilityTraits = UIAccessibilityTraitHeader;
+    }
+    NSDictionary *look = (item.standardAppearance ?: bar.standardAppearance).titleTextAttributes;
+    label.font = look[NSFontAttributeName] ?: [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+    label.textColor = look[NSForegroundColorAttributeName] ?: UIColor.whiteColor;
+    [label shrinkToFit];
+    label.text = self.title;
+    [label sizeToFit];
+    item.titleView = label;
+}
+
+- (void)setTitle:(NSString *)title {
+    [super setTitle:title];
+    [self fitTitle];
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    self.tableView.backgroundColor = SGPageBackground();
-    self.tableView.separatorColor = [UIColor colorWithWhite:1 alpha:0.1];
-    self.tableView.sectionHeaderTopPadding = 0;
+    SGPageLoads(self);
 }
 
 // Every pushed settings page shares the same navigation chrome, not only
@@ -30,7 +94,8 @@ static BOOL sg_pagesConform;
     [super viewWillAppear:animated];
     if (SGOnGlassSheet(self)) self.tableView.backgroundColor = UIColor.clearColor;
     SGDressPageBar(self);
-    SGShowRestartBar(self, YES);
+    [self fitTitle];
+    SGPageAppears(self);
 }
 
 - (void)viewWillLayoutSubviews {
@@ -51,9 +116,7 @@ static BOOL sg_pagesConform;
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
     SGUndressPageBar(self);
-    // Still on top, it is its tab that goes: Spotify may empty the stack of a hidden tab, which calls no page.
-    UIViewController *next = self.navigationController.topViewController;
-    if (next == self || ![next isKindOfClass:SGPage.class]) SGShowRestartBar(self, NO);
+    SGPageGoes(self);
 }
 
 // The cards let the sheet's glass through.
@@ -80,8 +143,10 @@ static BOOL sg_pagesConform;
 
 - (void)traitCollectionDidChange:(UITraitCollection *)previous {
     [super traitCollectionDidChange:previous];
-    if (![previous.preferredContentSizeCategory isEqualToString:self.traitCollection.preferredContentSizeCategory])
+    if (![previous.preferredContentSizeCategory isEqualToString:self.traitCollection.preferredContentSizeCategory]) {
         [self.tableView reloadData];
+        [self fitTitle];
+    }
 }
 
 - (NSString *)spt_pageIdentifier {

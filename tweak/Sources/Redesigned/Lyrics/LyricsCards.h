@@ -1,0 +1,32 @@
+// The share cards of Share Lyrics (LyricsShare.m): Spotify's own look, and four made around the song's cover. A picture
+// is 1080 pixels wide with round corners on nothing, so a story it is put on shows its own ground around it. Any thread.
+#import <UIKit/UIKit.h>
+
+typedef NS_ENUM(NSInteger, SGRCardLook) {
+    SGRCardLookOriginal,   // the lines on one color, as Spotify's card: the first, and what the editor opens with
+    SGRCardLookCover,      // the cover over the whole card, the lines at its foot
+    SGRCardLookBlur,       // the lines on the cover out of focus
+    SGRCardLookPoster,     // the lines in capitals, as large as they go
+    SGRCardLookVinyl,      // the cover as a sleeve with its record half out
+    SGRCardLookCount,
+};
+
+// How the words are set.
+typedef struct {
+    CGFloat size;          // in points of a card 360 wide; the four of one height draw them smaller when they do not fit
+    UIFontWeight weight;
+    NSTextAlignment alignment;
+    CGFloat shape;         // how tall one of the four is for its width, 0 for SGRCardShape
+} SGRCardType;
+
+// How tall the four are for their width; the original is as tall as its lines.
+static const CGFloat SGRCardShape = 1.25;
+
+// The cover's average color, nil for no cover.
+UIColor *SGRCardColorOf(UIImage *cover);
+UIColor *SGRCardShade(UIColor *color, CGFloat brightness, CGFloat saturation);
+// The cover out of focus, and dark enough that white words read on all of it; nil for no cover. Worth keeping: it is the
+// slow part of a card.
+UIImage *SGRCardBackdrop(UIImage *cover);
+// `cover` and `backdrop` may be nil; a look that shows the cover then stands on `ground`.
+UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *title, NSString *artist, UIImage *cover, UIImage *backdrop, UIColor *ground, SGRCardType type);

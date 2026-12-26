@@ -10,6 +10,7 @@ on:
     paths:
       - .github/workflows/iphones-simulator.yml
       - scripts/sim-iphones.sh
+      - scripts/sim-shot.sh
       - harness/lyrics-share-app/**
       - harness/onboarding/**
       - tweak/Sources/App/Onboarding/**

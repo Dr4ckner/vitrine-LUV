@@ -14,6 +14,8 @@
 //   -player 1      the view in a stage the size of the player's instead of the whole lyrics page
 //   -light 1       the window in light mode, for the glass's appearance
 //   -perf LABEL    logs the cost of the view's frames every 240 of them, under LABEL
+//   -battery S     counts the frames drawn and the processor time taken in S seconds, prints them and quits
+//   -lowPower 1    the phone is in Low Power Mode
 //   -dump 1        prints the lines as read, with their pronunciations and translations, and quits
 //   -romanise 1    asserts romanized lyrics' readings (Shared/Lyrics/Romanise.m), prints PASS and FAIL
 //                  lines and quits with the number of failures
@@ -37,6 +39,7 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import <mach/mach_time.h>
+#import <sys/resource.h>
 #import "Redesigned/Lyrics/SGRKaraokeView.h"
 #import "Shared/Lyrics/KaraokeLines.h"
 #import "Redesigned/Lyrics/SGRSingButton.h"
@@ -260,6 +263,55 @@ static void timedTick(id self, SEL _cmd) {
     sg_sampleCount = 0;
 }
 
+#pragma mark - what the page takes in a while
+
+static IMP sg_arrange;
+static NSUInteger sg_drawn;
+static double sg_ticking;   // seconds of the main thread in the page's own frame work
+
+// Every frame the page draws arranges its lines once.
+static void countedArrange(id self, SEL _cmd, double now, BOOL glide) {
+    sg_drawn++;
+    ((void (*)(id, SEL, double, BOOL))sg_arrange)(self, _cmd, now, glide);
+}
+
+// The calling thread's processor time.
+static double threadSeconds(void) {
+    return clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) / 1e9;
+}
+
+static void weighedTick(id self, SEL _cmd) {
+    double from = threadSeconds();
+    ((void (*)(id, SEL))sg_tick)(self, _cmd);
+    sg_ticking += threadSeconds() - from;
+}
+
+static BOOL lowPower(id self, SEL _cmd) { return YES; }
+
+static double processorSeconds(void) {
+    struct rusage used;
+    getrusage(RUSAGE_SELF, &used);
+    return used.ru_utime.tv_sec + used.ru_stime.tv_sec + (used.ru_utime.tv_usec + used.ru_stime.tv_usec) / 1e6;
+}
+
+static void measureBattery(double seconds) {
+    Method arrange = class_getInstanceMethod(SGRKaraokeView.class, NSSelectorFromString(@"arrangeAt:glide:"));
+    sg_arrange = method_setImplementation(arrange, (IMP)countedArrange);
+    sg_tick = method_setImplementation(class_getInstanceMethod(SGRKaraokeView.class, NSSelectorFromString(@"tick")), (IMP)weighedTick);
+    // Once the lines are measured and the page has settled.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        NSUInteger drawn = sg_drawn;
+        double used = processorSeconds(), main = threadSeconds(), ticking = sg_ticking;
+        CFTimeInterval from = CACurrentMediaTime();
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            double took = CACurrentMediaTime() - from;
+            fprintf(stderr, "battery: %.1f frames a second, page's work %.2f ms a second, main thread %.1f ms, whole app %.1f ms\n", (sg_drawn - drawn) / took,
+                    (sg_ticking - ticking) / took * 1000, (threadSeconds() - main) / took * 1000, (processorSeconds() - used) / took * 1000);
+            exit(0);
+        });
+    });
+}
+
 #pragma mark - the checks
 
 static int sg_failures;
@@ -440,6 +492,70 @@ static void checkBrowse(SGRKaraokeView *karaoke, UIView *host, dispatch_block_t 
         after(1.6, ^{
             expectEarlier(karaoke, NO, @"back at the song");
             then();
+        });
+    });
+}
+
+#pragma mark better lines
+
+// Every two lines as one, timed by the line or, with `words`, by the word: what another source has of the song.
+static NSArray<SGKaraokeLine *> *joinedInTwos(NSArray<SGKaraokeLine *> *lines, BOOL words) {
+    NSMutableArray<SGKaraokeLine *> *twos = [NSMutableArray array];
+    NSMutableArray<NSNumber *> *starts = [NSMutableArray array];
+    NSMutableArray<NSString *> *texts = [NSMutableArray array];
+    for (NSUInteger i = 0; i < lines.count; i += 2) {
+        SGKaraokeLine *one = [lines[i] copy], *next = i + 1 < lines.count ? lines[i + 1] : nil;
+        if (next) one.words = [one.words arrayByAddingObjectsFromArray:next.words];
+        one.end = MAX(one.end, next.end);
+        [twos addObject:one];
+        [starts addObject:@(one.start)];
+        [texts addObject:SGKaraokeLineText(one)];
+    }
+    return words ? twos : SGKaraokeEstimatedLines(starts, texts);
+}
+
+// The song starts with the first lines there were. Better ones take their place where the song is, not under a finger, and
+// once more when the page has gone back to the song.
+static void checkBetter(SGRKaraokeView *karaoke, dispatch_block_t then) {
+    NSArray<SGKaraokeLine *> *words = SGKaraokeLinesForTrack(@"harness"), *first = joinedInTwos(words, NO), *twos = joinedInTwos(words, YES);
+    SGKaraokeKeepLines(@"harness", first);
+    ((void (*)(id, SEL))objc_msgSend)(karaoke, NSSelectorFromString(@"dropLines"));
+    after(1, ^{
+        expect([karaoke valueForKey:@"lines"] == first && anchorMiss(karaoke) < 2, @"the first lines are up, timed by the line");
+        SGKaraokeKeepLines(@"harness", words);
+        after(0.4, ^{
+            BOOL moving = NO;
+            for (UIView *view in [[karaoke valueForKey:@"shown"] allValues]) moving |= [view.layer animationForKey:@"position"] != nil;
+            expect([karaoke valueForKey:@"lines"] == words && shownLines(karaoke).count && !moving && anchorMiss(karaoke) < 2,
+                   [NSString stringWithFormat:@"better ones take their place, the sung line at the anchor (off by %.1f), nothing moving", anchorMiss(karaoke)]);
+            // A finger on the list: the next ones wait, and come once it is back at the song.
+            UIScrollView *scroll = [karaoke valueForKey:@"scroll"];
+            [(id<UIScrollViewDelegate>)karaoke scrollViewWillBeginDragging:scroll];
+            scroll.contentOffset = CGPointMake(0, -120);
+            SGKaraokeKeepLines(@"harness", twos);
+            after(0.6, ^{
+                expect([karaoke valueForKey:@"lines"] == words && scroll.contentOffset.y == -120, @"scrolled by hand, the lines stay and so does the page");
+                ((void (*)(id, SEL))objc_msgSend)(karaoke, NSSelectorFromString(@"followSong"));
+                after(1.8, ^{
+                    expect([karaoke valueForKey:@"lines"] == twos && anchorMiss(karaoke) < 2, @"back at the song, the better ones are up");
+                    // A line just tapped holds the clock at it, and the lines with it.
+                    ((void (*)(id, SEL, NSInteger))objc_msgSend)(karaoke, NSSelectorFromString(@"glideTo:"), SGKaraokePositionMs() + 60000);
+                    SGKaraokeKeepLines(@"harness", words);
+                    after(0.5, ^{
+                        expect([karaoke valueForKey:@"lines"] == twos, @"a line just tapped is not taken from under the tap");
+                        after(2, ^{
+                            expect([karaoke valueForKey:@"lines"] == words && anchorMiss(karaoke) < 2, @"they come once the tap is over");
+                            // Lines timed more coarsely, or the same from someone else, change nothing.
+                            SGKaraokeKeepLines(@"harness", first);
+                            after(0.4, ^{
+                                expect([karaoke valueForKey:@"lines"] == words, @"lines timed by the line do not replace ones timed by the word");
+                                SGKaraokeKeepLines(@"harness", words);
+                                then();
+                            });
+                        });
+                    });
+                });
+            });
         });
     });
 }
@@ -747,9 +863,11 @@ static void runChecks(SGRKaraokeView *karaoke, UIView *host) {
                                                         checkBrowse(karaoke, host, ^{
                                                             checkGlide(karaoke, ^{
                                                                 checkDelay(karaoke, ^{
-                                                                    printf("%d failed\n", sg_failures);
-                                                                    fflush(stdout);
-                                                                    exit(sg_failures);
+                                                                    checkBetter(karaoke, ^{
+                                                                        printf("%d failed\n", sg_failures);
+                                                                        fflush(stdout);
+                                                                        exit(sg_failures);
+                                                                    });
                                                                 });
                                                             });
                                                         });
@@ -792,6 +910,10 @@ static void runChecks(SGRKaraokeView *karaoke, UIView *host) {
         dump(SGKaraokeLinesForTrack(@"harness"));
         exit(0);
     }
+    if ([args boolForKey:@"lowPower"]) {
+        class_replaceMethod(object_getClass(NSProcessInfo.processInfo), @selector(isLowPowerModeEnabled), (IMP)lowPower, "B@:");
+    }
+    if ([args doubleForKey:@"battery"] > 0) measureBattery([args doubleForKey:@"battery"]);
     SGHarnessStartClock([args doubleForKey:@"at"], [args objectForKey:@"rate"] ? [args doubleForKey:@"rate"] : 1,
                         [args objectForKey:@"pauseAt"] ? [args doubleForKey:@"pauseAt"] : -1, [args doubleForKey:@"holdFor"]);
     if ((sg_perfLabel = [args stringForKey:@"perf"])) {

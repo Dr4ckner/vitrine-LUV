@@ -16,6 +16,7 @@
 //     HomeTiles.m      a shortcut tile's picture run across the tile, blurred behind its title
 //     HomeTopPicks.x   Top picks: the shelf nearest the top drawn large and moved above the shortcuts, each card
 //                      the cover over a footer in its color
+//     HomeHero.m       the cover at the top: what a large card draws from edge to edge, and the page in its colors
 //     MadeForYouCovers.x  Made For You, a Hub page opened from Home: its cards' covers at Home's radius
 //     HomeMovingCovers.m  the album cards whose covers move while Home rests, each read by HomeCardAlbum.swift
 //     HomePerf.x       FLEX builds: the frames of each scroll of Home and the time the hooks above took
@@ -46,9 +47,16 @@ BOOL SGRHomeFollowingFeed(UIView *view);
 // Top picks keeps Spotify's heading over its cards (drawn at the size of the other shelves' headings, HomeHeadings.x)
 // when set; unset, the heading and the band it takes go. Read at launch.
 #define SGRKeyHomeTopPicksHeading @"spotifyglass.redesign.home.topPicksHeading"
+// Top picks one at a time, the cover from the top of the screen to both sides under Spotify's filters, and the page in its
+// colors (HomeHero.m). On until switched off; read at launch. Needs Top picks, iOS 26, a phone, and no app look.
+#define SGRKeyHomeHero @"spotifyglass.redesign.home.hero"
+BOOL SGRHomeHero(void);
 // The title row stays where it is as the feed scrolls under it, over the feed's hard top edge shaped to the row
 // (HomeHeader.x), rather than rising and fading away. Off until switched on; read at launch.
 #define SGRKeyHomeKeepTitle @"spotifyglass.redesign.home.keepTitle"
+// The New Music Friday ring turns without end when set, as it did before it turned once as a greeting (HomeHeader.x). Off
+// until switched on; a change posts SGMotionChangedNotification and applies at once.
+#define SGRKeyHomeFridayRing @"spotifyglass.redesign.home.fridayRing"
 // The shortcut tiles are clear Liquid Glass when set, with no fill or cover color (HomeTiles.m). Needs the Home look.
 // Off until switched on; read at launch.
 #define SGRKeyHomeGlassTiles @"spotifyglass.redesign.home.glassTiles"

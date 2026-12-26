@@ -28,7 +28,7 @@
 //     SGRDrawnCover.h covers drawn here for Liked Songs and Local Files
 //     SGRMovingCover.h  Apple Music's animated cover over a small still one, once through (the mini player, Home, Search)
 //     SGRRestingCovers.h  which album on a page that rests has its cover move, and when
-//     SGRDiscView.h  a CD with a picture printed on it, the album page's CD cover
+//     SGRDiscView.h  a CD with a picture printed on it, the CD cover of an album and a playlist
 //     Settings/SGMarquee.h  a title that glides when it is too long, every layer's, imported here for the screens
 //
 // Every hook file of the redesign starts its %ctor with `if (!SGRedesignedUI()) return;` and every one
@@ -61,3 +61,7 @@
 #import "SGRDrawnCover.h"
 #import "SGRDiscView.h"
 #import "Settings/SGMarquee.h"
+
+// The accessibility identifier of a view behind a row that is drawn without a card (Search's first result): the row's
+// ⋯ menu lights nothing there (ContextMenu/ContextMenuNative26.x).
+#define SGRUnlitRowIdentifier @"spotifyglass.unlitRow"

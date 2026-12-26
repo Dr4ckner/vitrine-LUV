@@ -6,6 +6,7 @@
 #import "Redesigned/Kit/SGRTokens.h"
 
 BOOL SGRHomeLook(void) { return YES; }                        // HomeShelves.m
+BOOL SGRHomeHero(void) { return NO; }                         // HomeHero.m
 CFTimeInterval SGRHomeProbeBegin(void) { return 0; }          // HomePerf.x
 void SGRHomeProbeEnd(SGRHomeProbe probe, CFTimeInterval began) {}
 BOOL SGRAccentSwap(CGFloat *r, CGFloat *g, CGFloat *b) { return NO; }   // SGRAccent.x

@@ -1,0 +1,52 @@
+# Home with the cover at the top in a small app of its own on an iPhone simulator (scripts/sim-home.sh), its pictures as an
+# artifact. Stand-ins for Spotify's views, no Spotify in it. It is iOS 26's glass: the runner with Xcode 27 can take hours
+# to get.
+name: Test Home in the simulator
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - .github/workflows/home-simulator.yml
+      - scripts/sim-home.sh
+      - harness/home-hero/**
+      - tweak/Sources/Redesigned/Home/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: home-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  home:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    env:
+      THEOS: ${{ github.workspace }}/theos
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+
+      # Pinned with checks.yml's.
+      - uses: actions/checkout@v5
+        with:
+          repository: theos/theos
+          ref: cdc3404953920f96877a4701ed083f64616d7d4c
+          path: theos
+          submodules: recursive
+
+      - name: Take the pictures
+        run: ./scripts/sim-home.sh
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: home-simulator
+          path: out/sim-home/
+          retention-days: 14

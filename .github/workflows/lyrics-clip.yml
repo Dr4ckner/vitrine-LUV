@@ -1,0 +1,31 @@
+# The lock screen's lyrics clips, drawn and checked by harness/lyrics-clip on a Mac, with a picture of each as an artifact.
+name: Test the lock screen's lyrics clips
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - .github/workflows/lyrics-clip.yml
+      - harness/lyrics-clip/**
+      - tweak/Sources/Shared/LockScreenLyrics/SGLyricsClip.*
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lyrics-clip-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  clips:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: ./harness/lyrics-clip/build.sh
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: lyrics-clips
+          path: harness/lyrics-clip/build/clips/*.png

@@ -25,6 +25,9 @@
 @property (nonatomic) BOOL keepsSing;
 // Pauses the display link whenever the Now Playing player is minimized (PlayerLyrics.x sets YES on its view).
 @property (nonatomic) BOOL pausesWhenPlayerClosed;
+// Share Lyrics through the host: YES when it opened a picker of its own, `otherwise` for when that comes to nothing
+// after all. Without it, or on NO, the mod's picker opens (LyricsShare.h).
+@property (nonatomic, copy) BOOL (^shareElsewhere)(void (^otherwise)(void));
 // Where the sung line rests, from the view's top; 0 is SGKaraokeAnchorIn its height. A host that moves or resizes the
 // view sets it with the new frame, so the sung line keeps its place on screen.
 @property (nonatomic) CGFloat anchor;

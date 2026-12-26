@@ -2,10 +2,14 @@
 //
 // The lyrics do not wait for them: the walk's answer goes out as it is, and only when it has a starred word are the
 // other sources asked, one after another in the user's order until every word is filled, those the walk or the
-// player's ⋯ already asked not again. The one thing that waits, and not for long, is the text of Spotify's own page,
+// player's ⋯ already asked not again. The source of the lines is asked too when it holds several copies of a song
+// (LRCLIB), for one with the words. The one thing that waits, and not for long, is the text of Spotify's own page,
 // which Spotify reads once (SGLyricsWaitForWords). The result keeps the lines as the source gave them beside the
 // filled ones, so the switch goes both ways at once, and both go into the saved lyrics with the date the sources may
 // be asked about the stars again. The credit stays: the timing is still the first source's.
+//
+// A track that is not explicit has its stars filled from Spotify's own words alone, once those are known: another source could have
+// the explicit version's.
 //
 // Main queue only, but for the matching.
 #import "Core/SGCore.h"
@@ -24,7 +28,9 @@ static const NSTimeInterval kAskAgain = 30 * 24 * 3600, kAskAgainUnsure = 24 * 3
 // What the sources asked already said, by key, NSNull for nothing.
 @property (nonatomic, copy) NSDictionary<NSString *, id> *answers;
 @property (nonatomic, strong) NSMutableArray<NSString *> *order;   // the sources not looked at yet
+@property (nonatomic, copy) NSString *own;   // the key of the source of the lines, asked for its other copies
 @property (nonatomic) BOOL unsure;
+@property (nonatomic) BOOL clean;   // from Spotify's words alone (SGLyricsSpotifyCleanWords)
 @property (nonatomic, strong) NSMutableArray<void (^)(void)> *waiting;
 @end
 
@@ -59,9 +65,9 @@ static void finish(SGWordFill *fill) {
 }
 
 // Whether the words are still wanted: the switch is on, and the track's answer has not become another (a pick, Fetch
-// Lyrics Again).
+// Lyrics Again), nor have its words changed meanwhile (SGLyricsTakeClean).
 static BOOL wanted(SGWordFill *fill) {
-    return SGEnabled(SGKeyLyricsFillWords) && SGLyricsKeptAnswer(fill.trackID) == fill.result;
+    return SGEnabled(SGKeyLyricsFillWords) && SGLyricsKeptAnswer(fill.trackID) == fill.result && sg_fills[fill.trackID] == fill;
 }
 
 static void next(SGWordFill *fill);
@@ -90,6 +96,11 @@ static void take(SGWordFill *fill, id answer) {
                 end(fill);
                 return;
             }
+            // Their lost spaces were put back meanwhile.
+            if (result.karaokeLines != lines) {
+                take(fill, answer);
+                return;
+            }
             if (fullLines != lines || fullTexts != texts) {
                 if (!result.givenLines && !result.givenTexts) {
                     result.givenLines = lines;
@@ -116,7 +127,8 @@ static void next(SGWordFill *fill) {
         return;
     }
     [fill.order removeObjectAtIndex:0];
-    id known = fill.answers[key] ?: SGLyricsOffersSoFar(fill.trackID, NULL)[key];
+    BOOL own = [key isEqualToString:fill.own];   // what it said is the lines themselves
+    id known = own ? nil : fill.answers[key] ?: SGLyricsOffersSoFar(fill.trackID, NULL)[key];
     if (known) {
         take(fill, known);
         return;
@@ -129,7 +141,7 @@ static void next(SGWordFill *fill) {
     }
     SGLog(@"lyrics: asking %@ for the starred words of %@", key, fill.trackID);
     NSUInteger failures = SGLyricsFailures(key);
-    provider.ask(fill.query, ^(SGLyricsResult *fresh) {
+    (own ? provider.askCopies : provider.ask)(fill.query, ^(SGLyricsResult *fresh) {
         if (!fresh.karaokeLines.count && !fresh.texts.count && SGLyricsFailures(key) != failures) fill.unsure = YES;
         take(fill, fresh);
     });
@@ -148,13 +160,49 @@ void SGLyricsFillWords(NSString *trackID, SGLyricsResult *result, SGLyricsQuery 
     fill.answers = answers;
     fill.waiting = [NSMutableArray array];
     fill.order = [SGLyricsOrder() mutableCopy];
-    // The source of the lines has the same stars again.
+    // The source of the lines has the same stars again, but for another copy of the song.
     for (SGLyricsProvider *provider in SGLyricsAllProviders()) {
-        if ([provider.name isEqualToString:result.provider]) [fill.order removeObject:provider.key];
+        // Of two joined, the one that timed the lines, named last (join() in LyricsSources.m): its starred words are still in them.
+        if (![provider.name isEqualToString:result.provider] && ![result.provider hasSuffix:[@" + " stringByAppendingString:provider.name]]) continue;
+        if (provider.askCopies) fill.own = provider.key;
+        else [fill.order removeObject:provider.key];
     }
     if (!sg_fills) sg_fills = [NSMutableDictionary dictionary];
     sg_fills[trackID] = fill;
-    next(fill);
+    SGLyricsResult *spotify = SGLyricsSpotifyCleanWords(trackID);
+    if (!spotify) {
+        next(fill);
+        return;
+    }
+    [fill.order removeAllObjects];
+    fill.clean = YES;
+    take(fill, spotify);
+}
+
+BOOL SGLyricsTakeClean(NSString *trackID, SGLyricsResult *result) {
+    SGLyricsResult *clean = result.clean;
+    NSArray<SGKaraokeLine *> *given = result.givenLines ?: result.karaokeLines, *shown = result.karaokeLines;
+    NSArray<NSString *> *texts = result.givenTexts ?: result.texts;
+    SGWordFill *fill = sg_fills[trackID];
+    BOOL filling = fill.result == result && !fill.clean;   // from the other sources, which can have the strong word
+    BOOL refill = !clean && (filling || result.fullLines || result.fullTexts) && SGLyricsSpotifyCleanWords(trackID)
+        && (filling || SGLyricsStrongWords(SGLyricsTextsOf(result.fullLines)) > SGLyricsStrongWords(SGLyricsTextsOf(given))
+            || SGLyricsStrongWords(result.fullTexts) > SGLyricsStrongWords(texts));
+    if (!clean && !refill) return NO;
+    result.karaokeLines = clean ? clean.karaokeLines : given;
+    result.texts = clean ? clean.texts : texts;
+    if (clean) {
+        result.starts = clean.starts;
+        result.wordSets = clean.wordSets;
+    }
+    result.clean = nil;
+    result.givenLines = result.fullLines = nil;
+    result.givenTexts = result.fullTexts = nil;
+    result.starsAskAgain = nil;
+    SGLyricsCacheSaveClean(trackID, given, result);
+    if (result.karaokeLines != shown) SGKaraokeTakeWords(trackID, shown, result.karaokeLines);
+    if (fill.result == result) end(fill);
+    return YES;
 }
 
 void SGLyricsFetchFilled(NSString *trackID, void (^done)(SGLyricsResult *result)) {

@@ -15,6 +15,11 @@
 //
 // With Glass shortcut tiles on (SGRKeyHomeGlassTiles), the surface is clear and holds a pane of the Kit's glass, and
 // Spotify's fill goes transparent under it. The glass has its own rim, so no edge is drawn and no tint is worked out.
+//
+// Under the cover at the top (HomeHero.m) the page is that cover out of focus, and a tile is clear and lets it through, with no
+// color of its own: a little white, and the rim of glass. No pane and no blur: over a page with nothing sharp in it glass
+// would show the same, at the price of an offscreen pass for each of eight tiles on every frame. Under Reduce Transparency
+// the tiles are solid, in their covers' colors.
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Home.h"
@@ -27,6 +32,8 @@ CGFloat SGRHomeTileRadius = 14;
 // The tile's edge: one pixel of faint white, only enough to part a dark cover's tile from the black page. The cover's
 // color is what tells the tiles apart; a bright outline round every one of them drew the eye before the names did.
 static const CGFloat kEdgeAlpha = 0.10, kEdgeAlphaContrast = 0.5;   // Contrast: with Increase Contrast on.
+
+static const CGFloat kHeroFill = 0.12, kHeroEdgeAlpha = 0.28;
 
 static char kGlassKey, kGlassSizeKey, kSurfaceKey, kImageKey, kShownKey, kTitleKey, kMineKey, kPlayingKey;
 static void edge(UIView *surface);
@@ -79,6 +86,11 @@ static BOOL glassTiles(void) {
     return on;
 }
 
+// Clear over the page's own color.
+static BOOL clearTiles(void) {
+    return SGRHomeHero() && !UIAccessibilityIsReduceTransparencyEnabled();
+}
+
 // The pane inside `surface`, at the tile's corners: the Kit makes a capsule, shaped again as its size changes.
 static void glass(UIView *surface) {
     CGSize size = surface.bounds.size;
@@ -107,6 +119,8 @@ static UIView *surfaceIn(UIView *tile, UIView *fill) {
         if (fill && fill.alpha != 0) fill.alpha = 0;
         glass(surface);
     } else if (SGRHomeLook()) {
+        // Spotify's gray under a tile that lets the page through would dull it.
+        if (SGRHomeHero() && fill && fill.alpha != 0) fill.alpha = 0;
         edge(surface);
     }
     return surface;
@@ -116,7 +130,7 @@ static void edge(UIView *surface) {
     CALayer *layer = surface.layer;
     CGFloat width = 1 / MAX(1, surface.traitCollection.displayScale);
     if (layer.borderWidth != width) layer.borderWidth = width;
-    UIColor *color = [UIColor colorWithWhite:1 alpha:SGRIncreaseContrast() ? kEdgeAlphaContrast : kEdgeAlpha];
+    UIColor *color = [UIColor colorWithWhite:1 alpha:SGRIncreaseContrast() ? kEdgeAlphaContrast : SGRHomeHero() ? kHeroEdgeAlpha : kEdgeAlpha];
     if (!CGColorEqualToColor(layer.borderColor, color.CGColor)) layer.borderColor = color.CGColor;
     if (layer.cornerRadius != SGRHomeTileRadius) layer.cornerRadius = SGRHomeTileRadius;
     if (layer.cornerCurve != kCACornerCurveContinuous) layer.cornerCurve = kCACornerCurveContinuous;
@@ -213,7 +227,7 @@ void SGRHomeUnstyleTile(UIView *button) {
     UIView *theirs = SGRFindByIdentifier(button, @"Shortcut.Card.Home.Content.title-internal", &kTitleKey);
     if (theirs.alpha == 0) theirs.alpha = 1;
     SGRTileParts *parts = partsOf(button);
-    if (glassTiles() && parts.fill.alpha == 0) parts.fill.alpha = 1;
+    if ((glassTiles() || SGRHomeHero()) && parts.fill.alpha == 0) parts.fill.alpha = 1;
     UIView *square = parts.square;
     for (UIView *sibling in square.superview.subviews) {
         if (!CGAffineTransformIsIdentity(sibling.transform)) sibling.transform = CGAffineTransformIdentity;
@@ -240,6 +254,12 @@ static void refresh(UIView *tile) {
     inset(square);
     if (SGRHomeLook()) retitle(tile);
     if (glassTiles()) return;
+    if (clearTiles()) {
+        objc_setAssociatedObject(tile, &kShownKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        UIColor *clear = [UIColor colorWithWhite:1 alpha:kHeroFill];
+        if (![surface.backgroundColor isEqual:clear]) surface.backgroundColor = clear;
+        return;
+    }
 
     UIImage *image = cover.image;
     if (!image) {

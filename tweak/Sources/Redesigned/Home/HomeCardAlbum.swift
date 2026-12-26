@@ -16,9 +16,21 @@ final class SGRHomeCardAlbum: NSObject {
 
     // [link, title] of the album on the card in `element`; nil for a card of anything else.
     @objc(albumIn:) static func album(in element: UIView) -> [String]? {
-        guard let runtime = child(element, "runtime"), let props = child(runtime, "props"),
-              let link = (child(props, "uri") as? URL)?.absoluteString, link.hasPrefix("spotify:album:"),
+        guard let link = link(in: element), link.hasPrefix("spotify:album:"),
+              let runtime = child(element, "runtime"), let props = child(runtime, "props"),
               let title = child(props, "title").flatMap({ child($0, "text") }) as? String else { return nil }
         return [link, title]
+    }
+
+    // The link of whatever the card shows.
+    @objc(linkIn:) static func link(in element: UIView) -> String? {
+        guard let runtime = child(element, "runtime"), let props = child(runtime, "props") else { return nil }
+        return (child(props, "uri") as? URL)?.absoluteString
+    }
+
+    // Its name, which on some cards is the first line and on others the second.
+    @objc(titleIn:) static func title(in element: UIView) -> String? {
+        guard let runtime = child(element, "runtime"), let props = child(runtime, "props") else { return nil }
+        return child(props, "title").flatMap({ child($0, "text") }) as? String
     }
 }

@@ -40,6 +40,9 @@ Run it on an iOS 26 or later simulator, by UDID. `-dumpTo PATH` writes the dump 
 
 A real file goes in with `-file /path/song.ttml`: the simulator reads the Mac's paths.
 
+`-battery 20` counts the frames the page draws and the processor time it takes in 20 s, with `-lowPower 1` as in Low Power
+Mode; `scripts/sim-battery.sh` compares two commits with it.
+
 `-perf LABEL` logs the view's per frame cost (its display link's `tick`) every 240 frames; run with
 `simctl launch --console` to read it. `-dump 1` prints the lines as read, with their pronunciations,
 translations and romanized readings, and quits. `-romanise 1` asserts the romanized readings
@@ -50,4 +53,4 @@ A screen recording catches the motion: `simctl io <udid> recordVideo -f run.mp4`
 `ffmpeg -i run.mp4 -vf "fps=10,crop=1206:520:0:560,scale=233:-1,tile=12x1" -frames:v 1 strip.png`.
 
 What it does not cover: Spotify's pages around the view (the player's stage is only its size, `-player 1`),
-the lyrics arriving late or changing track, and the device's frame pacing.
+changing track, and the device's frame pacing.

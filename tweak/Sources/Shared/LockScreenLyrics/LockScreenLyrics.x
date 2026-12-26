@@ -9,7 +9,7 @@
 //
 // While the large cover shows the song's whole lyrics over its Canvas (Vitrine Addon below iOS 26, which says so in the
 // state of kSGRelayLockGestureArea), the line is there already, larger: the player's row shows the artist again until
-// the lyrics go.
+// the lyrics go. So it does on iOS 26 while the lyrics are up as the full-screen artwork (SGLockLyricsSetLarge).
 #import <MediaPlayer/MediaPlayer.h>
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
@@ -19,6 +19,7 @@
 #import "Headers/SPTPlayer.h"
 #import "Shared/Haptics/SGHapticRelay.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
+#import "Shared/Player/PlayerVoice.h"
 #import <notify.h>
 
 // How often to look while the player's track lags behind the info.
@@ -42,6 +43,8 @@ static BOOL sg_translation;
 static BOOL sg_artistInTitle;
 // The large cover's lyrics are up (Vitrine Addon): the artist stays.
 static BOOL sg_coverLyrics;
+// The lyrics as the full-screen artwork are up (LyricsArtwork.x): the artist stays.
+static BOOL sg_largeLyrics;
 
 static NSString *textOf(NSArray<SGKaraokeWord *> *words) {
     SGKaraokeLine *line = [SGKaraokeLine new];
@@ -107,6 +110,15 @@ static NSString *lineFor(NSDictionary *info, double elapsed, NSTimeInterval *wai
     // state set, which its next start clears.
     if (sg_coverLyrics && SGLockCoverLyricsWanted() && SGLockCoverLyricsPicked()) {
         *wait = -1;   // looked at again as the lyrics go
+        return nil;
+    }
+    if (sg_largeLyrics) {
+        *wait = -1;   // looked at again as they go
+        return nil;
+    }
+    // The info is the DJ's, and Spotify sends the song's when that is heard.
+    if (SGPlayerVoice()) {
+        *wait = -1;
         return nil;
     }
     SPTPlayerState *state = [(id<SPTPlayer>)SGKaraokePlayer() state];
@@ -261,6 +273,13 @@ static void lookNow(void) {
     if (playingBy(info) && info[MPNowPlayingInfoPropertyElapsedPlaybackTime]) lookIn(0, info);
 }
 
+void SGLockLyricsSetLarge(BOOL shown) {
+    if (shown == sg_largeLyrics) return;
+    sg_largeLyrics = shown;
+    // Lock screen lyrics off: nothing is written.
+    if (sg_lock) tick();
+}
+
 %hook MPNowPlayingInfoCenter
 - (void)setNowPlayingInfo:(NSDictionary *)info {
     // The timer's own write, on main. Spotify can set the info from another thread in that moment.
@@ -314,15 +333,15 @@ static void lookNow(void) {
     // compared on the writing thread and handed to main without waiting only when it moved (AGENTS.md).
     static NSInteger delay;
     delay = SGKaraokeDelayMs();
-    void (^compare)(NSNotification *) = ^(NSNotification *note) {
-        SGPrefsChanged();
+    void (^compare)(void) = ^{
         NSInteger now = SGKaraokeDelayMs();
         if (now == delay) return;
         delay = now;
         dispatch_async(dispatch_get_main_queue(), ^{ lookNow(); });
     };
-    for (NSNotificationName name in @[NSUserDefaultsDidChangeNotification, SGLyricsDelayDidChangeNotification])
-        [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:nil usingBlock:compare];
+    SGObservePrefs(compare);
+    [NSNotificationCenter.defaultCenter addObserverForName:SGLyricsDelayDidChangeNotification object:nil queue:nil
+                                                usingBlock:^(NSNotification *note) { compare(); }];
     // The large cover's lyrics coming or going: the artist back at once, or the line.
     static int areaToken;
     notify_register_dispatch(kSGRelayLockGestureArea, &areaToken, dispatch_get_main_queue(), ^(int t) {

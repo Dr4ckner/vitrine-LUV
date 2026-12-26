@@ -38,8 +38,8 @@ static NSArray<SGModRow *> *atOnce(NSArray<SGModRow *> *rows) {
 NSArray *SGLockScreenMotionRows(void) {
     if (@available(iOS 26.0, *)) {
         SGLockScreenArtwork();   // moves the old switch over before the row reads the new key
-        SGModRow *style = SGPictureRow(@"Lyrics style", @[@"Still", @"Animated", @"Poster", @"Record", @"Chat"],
-                                       ^NSInteger { return SGInt(SGKeyLockScreenLyricsStyle, 0); },
+        SGModRow *style = SGPictureRow(@"Lyrics style", @[@"Still", @"Animated", @"Poster", @"Record", @"Chat", @"Apple Music"],
+                                       ^NSInteger { return SGLockLyricsStyle(); },
                                        ^(NSInteger index) { SGSetInt(SGKeyLockScreenLyricsStyle, index); },
                                        ^UIImage *(NSInteger index, CGSize size) { return SGLyricsClipPicture(index, size); });
         style.slowPicture = YES;   // a blur and laid out text each

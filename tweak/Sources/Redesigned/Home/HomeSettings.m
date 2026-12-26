@@ -3,6 +3,8 @@
 // change needs a restart (SGRestartNote).
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
+#import "Settings/SGMotion.h"
+#import "Redesigned/Theme/AppLook.h"
 #import "Home.h"
 
 static NSString *const kFirstShelf = @"First shelf";
@@ -20,6 +22,9 @@ UIViewController *SGRHomeSettingsPage(void) {
     SGModRow *topPicks = SGRHomeTopPicksRow();
     topPicks.waitsOn = SGRKeyHomeLook;
     from.waitsOn = SGRKeyHomeTopPicks;
+    SGModRow *hero = SGSwitchRow(@"Cover at the top", @"One large cover to the edges of the screen, with the page in its colors", SGRKeyHomeHero);
+    hero.info = @"Swipe the cover for the next one. When this is off, Home has its large title and Top picks is a row of cards.";
+    hero.waitsOn = SGRKeyHomeTopPicks;
     SGModRow *colour = SGSwitchRow(@"Color behind Top picks", nil, SGRKeyHomeTopPicksColour);
     colour.waitsOn = SGRKeyHomeTopPicks;
     SGModRow *heading = SGOptionRow(@"Show Top picks heading", @"The shelf's own heading over its cards", SGRKeyHomeTopPicksHeading);
@@ -34,16 +39,29 @@ UIViewController *SGRHomeSettingsPage(void) {
     for (NSString *identity in shelves) [rows addObject:SGShownRow(identity, nil, SGRHomeShelfHideKey(identity))];
     if (!rows.count) [rows addObject:SGStatRow(@"None seen yet", ^NSString *{ return @""; })];
 
-    NSMutableArray<SGModRow *> *onHome = [NSMutableArray arrayWithObjects:playing, SGShownRow(@"Shortcuts", nil, SGRKeyHomeHideShortcuts), nil];
+    // What the cover at the top takes the place of is not offered with it: the shelf's heading, and the playing song's color.
+    BOOL covered = SGRHomeHero();
+    NSMutableArray<SGModRow *> *lookRows = [NSMutableArray arrayWithObjects:look, glass, topPicks, from, nil];
+    if (SGRedesignAvailable() && UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone && !SGRLookNow()) [lookRows insertObject:hero atIndex:1];
+    [lookRows addObject:colour];
+    if (!covered) [lookRows addObject:heading];
+    NSMutableArray<SGModRow *> *onHome = [NSMutableArray array];
+    if (!covered) [onHome addObject:playing];
+    [onHome addObject:SGShownRow(@"Shortcuts", nil, SGRKeyHomeHideShortcuts)];
     // The title keeps its place with iOS 26's own edge effect (keepTitle, HomeHeader.x).
     if (SGRedesignAvailable()) [onHome addObject:SGOptionRow(@"Title stays on scroll", @"The title, the avatar and the pill stay at the top as Home scrolls under them", SGRKeyHomeKeepTitle)];
+    SGModRow *ring = SGOptionRow(@"Keep the Friday ring turning", @"Around the pill at the top, on New Music Friday. Uses more battery", SGRKeyHomeFridayRing);
+    ring.info = @"When this is off, the ring turns once when you open Spotify, and again after half an hour away.";
+    ring.searchTerms = @[@"New Music Friday", @"Ring", @"Pill", @"Animation", @"Battery"];
+    ring.waitsOn = SGRKeyHomeLook;
+    [onHome addObject:SGMotionRow(ring)];
     [onHome addObjectsFromArray:@[
         SGOptionRow(@"Song suggestions", @"Spotify's carousel of songs to try, when Home offers one", SGRKeyHomeSongSuggestions),
         SGOptionRow(@"Video and playlist previews", @"The cards that play as Home scrolls", SGRKeyHomePreviews),
     ]];
 
     return [[SGModPage alloc] initWithTitle:@"Home" intro:SGRestartNote sections:@[
-        SGNotedSection(nil, @[look, glass, topPicks, from, colour, heading],
+        SGNotedSection(nil, lookRows,
                        @"A shelf Home does not show today leaves Top picks off until it is back."),
         SGSection(@"On Home", onHome),
         SGNotedSection(@"Shelves", rows, @"The shelves Home has shown in the last 30 days. A shelf is known by its heading, so one "

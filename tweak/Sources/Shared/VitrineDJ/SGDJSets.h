@@ -63,6 +63,7 @@ typedef NS_ENUM(NSInteger, SGDJCause) { SGDJCauseNone, SGDJCauseQueued, SGDJCaus
 @property (nonatomic) NSInteger leaning;   // or more: 0 for one that is not meant, and else the higher the better it fits
 @property (nonatomic) SGDJCause cause;
 @property (nonatomic, copy) NSArray<NSString *> *following;   // of a request: what goes with it once its songs have played, the closest first
+@property (nonatomic, copy) NSArray<NSString *> *named;   // of a request: the songs that were asked for by their name or their album's
 @property (nonatomic) BOOL near;   // of a request: a radio that goes with it, and not songs that were asked for
 @end
 
@@ -118,8 +119,6 @@ SGDJSource *SGDJRadio(SGDJSource *known, NSSet<NSString *> *recent, NSString *he
 // songs make it likelier, and one song is not enough. `draw` says how much likelier what is known of the artist makes it. Nil when none but `last`,
 // whose radio came before, is left.
 SGDJSource *SGDJArtistRadio(NSCountedSet<NSString *> *artists, NSString *last, double (^draw)(NSString *artist), double (^random)(void));
-// The address of the artist with the 16 byte id of Spotify's metadata, nil for another length.
-NSString *SGDJArtistURI(NSData *identifier);
 // What plays next, with the DJ's songs before the listener's own queue. `next` is the queue and `added` the DJ's new set, as
 // objects with a UID. The DJ's songs have a uid that starts with `mark`; those of the session `context` stay and those of
 // an earlier one go. A song that is not in `waiting` (SGDJWaiting) was queued since and stays where Spotify put it. A nil
