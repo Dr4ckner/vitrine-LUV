@@ -6,6 +6,10 @@
 // screen off cost nothing. It rides on Spotify's now playing info as an extra (NowPlayingExtras.h), like
 // the moving artwork it takes the place of.
 //
+// The lock screen is not on screen while the app is in front, so no line is offered then: the lyrics are still asked
+// for, so they are in by the time the phone is locked, and the line being sung is offered as the app stops being
+// active, which comes before the lock screen or Notification Center covers it.
+//
 // Moving artwork with lyrics draws the lines over the track's moving artwork instead, which
 // LockScreenMotion.x finds and hands over (SGLyricsArtworkSetMotion): each line's clip is the stretch of it
 // the song is at while the line shows, taken round its length, with the line sung last dimmed above. Until the
@@ -50,6 +54,9 @@ static double sg_armedSpeed;
 static CFAbsoluteTime sg_armedAt;
 // Lyrics are picked and the player is not paused: only then does the timer run.
 static BOOL sg_running;
+// The app's scene on the phone's own screen while it is active, nil while the lock screen can be seen. Not the app's
+// state: a car's scene (CarPlay) can keep the app active with the phone locked. Main queue.
+static __weak UIScene *sg_front;
 static void tick(void);
 
 // Looks again on main, while the timer runs, for something other than the clock that changes the artwork.
@@ -359,6 +366,12 @@ static NSTimeInterval update(void) {
             // A look that ends posts SGKaraokeLinesKeptNotification; a lost one is asked again after a pause that posts nothing.
             return (lines || SGKaraokeLooking(trackID)) ? -1 : kAskAgain;
         }
+        // Nobody sees the lock screen: the last song's artwork goes, as another song can have its title, and
+        // the app going offers the line then sung.
+        if (sg_front) {
+            if (![sg_shownID hasPrefix:[trackID stringByAppendingString:@"-"]]) clear();
+            return -1;
+        }
         // The saved translations reach the lines here too, so the lock screen has them without the lyrics page opened.
         BOOL translated = SGFlag(SGKeyLockScreenLyricsTranslation, NO), romanised = romanisedInPlace();
         if (translated) SGLyricsSyncSavedTranslationOnce(trackID, lines);
@@ -479,7 +492,7 @@ static void tick(void) {
 }
 // A seek, or a new speed, moves the next change; a report where the song is where it was headed does not.
 - (void)playerStateDidReport:(SPTPlayerState *)state {
-    if (!sg_running) return;
+    if (!sg_running || (sg_front && !sg_timer)) return;
     double speed = sg_armedSpeed > 0 ? sg_armedSpeed : 1;
     double expected = sg_armedMs + (CFAbsoluteTimeGetCurrent() - sg_armedAt) * 1000 * speed;
     // As SGKaraokePositionMs reads it, from the state reported.
@@ -512,6 +525,20 @@ static void tick(void) {
         static SGLyricsArtwork *observer;
         observer = [SGLyricsArtwork new];
         SGAddPlayerStateObserver(observer);
+        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+        // UIKit posts both on main. The timer stops itself at its next look, and the large lyrics are not up.
+        [center addObserverForName:UISceneDidActivateNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+            UIScene *scene = note.object;
+            if (![scene.session.role isEqualToString:UIWindowSceneSessionRoleApplication]) return;
+            sg_front = scene;
+            setViewed(NO);
+        }];
+        [center addObserverForName:UISceneWillDeactivateNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+            if (note.object != sg_front) return;
+            sg_front = nil;
+            // A paused song too: it can have been moved since its line was offered.
+            [observer playerStateDidChange:SGPlayerState()];
+        }];
         // Every write in the app posts this, so the settings are compared on the writing thread and handed to main
         // without waiting only when one moved (AGENTS.md).
         static SGLockArtwork choice;

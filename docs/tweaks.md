@@ -450,7 +450,8 @@ Shared:
     LockScreenLyrics/ the line being sung in the system's now playing (Lock screen translation, SGKeyLockScreenTranslation,
                   off: a translation the line has in its place, its words timed over the line's and cut in pieces
                   by its own length), and on iOS 26 the lyrics as the lock screen's
-                  full-screen artwork (LyricsArtwork.x). Mod Settings > Lock screen > Lyrics style picks one of six
+                  full-screen artwork (LyricsArtwork.x), offered only while the app's scene is not active on the
+                    phone's own screen (harness/lock-lyrics/). Mod Settings > Lock screen > Lyrics style picks one of six
                   styles from picture cards (SGKeyLockScreenLyricsStyle, default Apple Music; the row shows while Full-screen artwork shows lyrics).
                   Still: the words over the blurred cover. Animated: Still, with the cover slowly breathing behind the
                   words. Poster: large bold words on a flat color, the hue the cover has most of (gray for a cover without
