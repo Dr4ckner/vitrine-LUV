@@ -10,6 +10,13 @@ Só o que mudou neste fork. As mudanças do projeto original estão em [CHANGELO
 - O que foi guardado antes desta versão continua valendo para a primeira conta que entrar.
 - Teste novo: `harness/account/`. Falha com o código antigo e passa com o novo. Falta ver a troca de conta dentro do Spotify.
 
+## 2026-12-26: rodada da madrugada, textos da letra
+
+- **Corrigido:** dois avisos da tela de letra do visual Redesenhado saíam em inglês em qualquer idioma: a folha com o
+  significado de um verso (autor, contagem, Próximo, Ver no Genius) e a pergunta que o microfone do Karaokê faz antes de
+  baixar o modelo de voz, com os botões de parar o download e de desativar.
+- Continuam em inglês os textos longos sobre o estado do Karaokê, que vêm de `Shared/Sing/Sing.x`.
+
 ## 2026-12-24: análise inicial
 
 - Linha de base: `4d92063`. O build do IPA passou no GitHub Actions e o pacote gerado foi inspecionado: Spotify 9.2.10,
