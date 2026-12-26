@@ -1486,7 +1486,8 @@ Redesigned:
                   out larger there, as on an open iPhone Duo (LyricsShareLayout.h, checked for every size of iPhone by harness/lyrics-share-layout, and
                   laid out at each by harness/lyrics-share-app). On Spotify's full screen lyrics page Share Lyrics presses
                   Spotify's own share button, which is still there under the karaoke view, so its picker and cards open; the
-                  mod's list is for a page without that button, or a press that opens nothing (KaraokePage.x; not yet seen on a phone). With the Lyrics page's Romanized lyrics on, a line in another alphabet has the same
+                  mod's list is for a page without that button, or a press that opens nothing (KaraokePage.x). A Style button on Spotify's share screen lays the mod's looks
+                  over its card, whose own look stays the first (SpotifyShareCards.x). Neither has been seen on a phone yet. With the Lyrics page's Romanized lyrics on, a line in another alphabet has the same
                   again in Latin letters right under its words (the source's own pronunciation where it is hidden, none
                   where it shows), before the translation, at the pronunciation's size, lit with its line but never swept.
                   With the Lyrics page's Furigana on (`spotifyglass.lyricsFurigana`, off by default), small hiragana sit

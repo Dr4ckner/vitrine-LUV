@@ -16,6 +16,7 @@ typedef struct {
     CGFloat size;          // in points of a card 360 wide; the four of one height draw them smaller when they do not fit
     UIFontWeight weight;
     NSTextAlignment alignment;
+    CGFloat shape;         // how tall one of the four is for its width, 0 for SGRCardShape
 } SGRCardType;
 
 // How tall the four are for their width; the original is as tall as its lines.

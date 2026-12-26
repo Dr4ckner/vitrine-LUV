@@ -265,7 +265,7 @@ static void drawRecord(CGContextRef context, UIImage *cover, CGPoint middle, CGF
 #pragma mark - the cards
 
 UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *title, NSString *artist, UIImage *cover, UIImage *backdrop, UIColor *ground, SGRCardType type) {
-    const CGFloat inside = kWide - 2 * kSide, tall = kWide * SGRCardShape, foot = tall - kSide - 42;
+    const CGFloat inside = kWide - 2 * kSide, tall = round(kWide * (type.shape > 0 ? type.shape : SGRCardShape)), foot = tall - kSide - 42;
     // What the cover's looks put under white words: the chosen color, dark.
     UIColor *deep = SGRCardShade(ground, 0.13, 1.1);
     BOOL light = isLight(ground);
