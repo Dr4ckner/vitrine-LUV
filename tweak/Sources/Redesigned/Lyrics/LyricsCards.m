@@ -66,7 +66,7 @@ UIColor *SGRCardColorOf(UIImage *cover) {
 
 UIImage *SGRCardBackdrop(UIImage *cover) {
     static const size_t kPixels = 128;
-    static const CGFloat kRadius = 14, kVivid = 1.25, kBrightest = 0.10;
+    static const CGFloat kRadius = 14, kVivid = 1.45, kBrightest = 0.16;
     CGContextRef small = cover ? bitmapOf(cover, kPixels) : NULL;
     if (!small) return nil;
     CGImageRef sharp = CGBitmapContextCreateImage(small);
@@ -85,7 +85,7 @@ UIImage *SGRCardBackdrop(UIImage *cover) {
     CGImageRelease(blurred);
     if (!bitmap) return nil;
 
-    // All of it darkened alike, until its brightest spot keeps white words at 7:1.
+    // All of it darkened alike, until its brightest spot keeps white words at 5:1.
     uint8_t *pixels = CGBitmapContextGetData(bitmap);
     size_t row = CGBitmapContextGetBytesPerRow(bitmap);
     CGFloat most = -1, red = 0, green = 0, blue = 0;
@@ -100,7 +100,7 @@ UIImage *SGRCardBackdrop(UIImage *cover) {
             blue = pixel[2] / 255.0;
         }
     }
-    CGFloat keep = 0.8;
+    CGFloat keep = 0.9;
     while (keep > 0.05 && luminance(red * keep, green * keep, blue * keep) > kBrightest) keep -= 0.02;
     for (size_t y = 0; y < kPixels; y++) {
         for (size_t x = 0; x < kPixels; x++) {
@@ -234,6 +234,26 @@ static void drawFade(CGContextRef context, UIColor *color, CGFloat from, CGFloat
     CGColorSpaceRelease(space);
 }
 
+// How much of `veil` has to lie over the cover for white words to read at 4.5:1 on its brightest part.
+static CGFloat veilOver(UIImage *cover, UIColor *veil) {
+    static const size_t kPixels = 24;
+    CGContextRef context = cover ? bitmapOf(cover, kPixels) : NULL;
+    if (!context) return 0;
+    const uint8_t *pixels = CGBitmapContextGetData(context);
+    size_t row = CGBitmapContextGetBytesPerRow(context);
+    CGFloat red = 0, green = 0, blue = 0, alpha = 0, need = 0.35;
+    [veil getRed:&red green:&green blue:&blue alpha:&alpha];
+    for (size_t y = 0; y < kPixels; y++) {
+        for (size_t x = 0; x < kPixels; x++) {
+            const uint8_t *pixel = pixels + y * row + x * 4;
+            while (need < 0.9 && luminance(pixel[0] / 255.0 * (1 - need) + red * need, pixel[1] / 255.0 * (1 - need) + green * need,
+                                           pixel[2] / 255.0 * (1 - need) + blue * need) > 0.183) need += 0.02;
+        }
+    }
+    CGContextRelease(context);
+    return need;
+}
+
 static void drawRecord(CGContextRef context, UIImage *cover, CGPoint middle, CGFloat radius) {
     CGContextSaveGState(context);
     CGContextSetShadowWithColor(context, CGSizeMake(0, 4), 16, [UIColor colorWithWhite:0 alpha:0.5].CGColor);
@@ -275,12 +295,15 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
 
     switch (look) {
         case SGRCardLookCover: {
+            type.size *= 0.92;
             NSAttributedString *words = fitted(lines, white, nil, type, 1, CGSizeMake(inside, foot - 20 - kSide), &wordsTall);
+            CGFloat veil = veilOver(cover, deep);
             CGFloat top = foot - 20 - wordsTall;
             return drawCard(tall, deep, ^(CGContextRef context, CGRect card) {
                 drawFilling(cover, card);
-                drawFade(context, [deep colorWithAlphaComponent:0.78], top - 90, top + 10, card);
-                drawFade(context, [deep colorWithAlphaComponent:0.7], top + wordsTall * 0.4, tall, card);
+                // No darker than the words need, so the cover stays the picture; the foot goes on into the color.
+                drawFade(context, [deep colorWithAlphaComponent:veil], top - 110, top, card);
+                drawFade(context, [deep colorWithAlphaComponent:0.75], top + wordsTall * 0.6, tall, card);
                 drawWords(words, CGRectMake(kSide, top, inside, wordsTall));
                 drawFoot(title, artist, kSide, tall, white, deep);
             });
@@ -290,7 +313,7 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
             NSAttributedString *words = fitted(lines, white, nil, type, 1, CGSizeMake(inside, room), &wordsTall);
             return drawCard(tall, deep, ^(CGContextRef context, CGRect card) {
                 drawFilling(backdrop, card);
-                [[deep colorWithAlphaComponent:0.35] setFill];
+                [[deep colorWithAlphaComponent:0.12] setFill];
                 UIRectFillUsingBlendMode(card, kCGBlendModeNormal);
                 if (cover) drawClipped(cover, thumbAt(kSide));
                 drawSong(title, artist, side, kSide + 7, kWide - kSide - side, white);
@@ -321,7 +344,7 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
             NSAttributedString *words = fitted(lines, white, nil, type, 1, CGSizeMake(inside, foot - 16 - top), &wordsTall);
             return drawCard(tall, deep, ^(CGContextRef context, CGRect card) {
                 drawFilling(backdrop, card);
-                [[deep colorWithAlphaComponent:0.45] setFill];
+                [[deep colorWithAlphaComponent:0.25] setFill];
                 UIRectFillUsingBlendMode(card, kCGBlendModeNormal);
                 CGRect box = CGRectMake(kSide, kSide, sleeve, sleeve);
                 drawRecord(context, cover, CGPointMake(CGRectGetMaxX(box) + 36, CGRectGetMidY(box)), sleeve / 2 - 4);
