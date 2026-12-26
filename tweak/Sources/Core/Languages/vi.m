@@ -1372,6 +1372,7 @@ const char *const SGLanguage_vi[] = {
     "Genius editors", "Biên tập viên Genius",
     "Genius community", "Cộng đồng Genius",
     "View on Genius", "Xem trên Genius",
+    "Next one", "Tiếp theo",
     "Genius · %lu of %lu", "Genius · %lu / %lu",
     "Karaoke turns the vocals down with a voice model that runs on this iPhone. Download it now (%@)? It is best over Wi-Fi.%@", "Karaoke giảm giọng hát bằng một mô hình giọng chạy trên iPhone này. Tải về ngay (%@)? Tốt nhất là dùng Wi-Fi.%@",
     "\n\nThe last try failed: %@", "\n\nLần thử trước thất bại: %@",

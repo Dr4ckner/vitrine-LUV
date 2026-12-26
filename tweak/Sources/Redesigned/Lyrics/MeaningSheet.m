@@ -140,7 +140,7 @@ static NSAttributedString *linkedBody(NSString *body) {
     [_scroll addSubview:_body];
     _count = [self labelWithColor:SGRTertiary()];
     _count.numberOfLines = 1;
-    _next = [self buttonWithTitle:SGL(@"Next") action:@selector(showNext)];
+    _next = [self buttonWithTitle:SGL(@"Next one") action:@selector(showNext)];
     _open = [self buttonWithTitle:SGL(@"View on Genius") action:@selector(openGenius)];
     [self takeFonts];
     [self show];
