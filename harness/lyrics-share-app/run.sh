@@ -24,7 +24,7 @@ for page in lista editor cartoes opcoes; do
     READY="$(xcrun simctl get_app_container "$PHONE" teste.vitrine.letra data)/Documents/pronto-$page"
     for _ in $(seq 180); do [ -f "$READY" ] && break; sleep 1; done
     [ -f "$READY" ] || { echo "$page did not open"; exit 1; }
-    xcrun simctl io "$PHONE" screenshot "$HERE/build/$page.png"
+    "$HERE/../../scripts/sim-shot.sh" "$PHONE" "$HERE/build/$page.png"
 done
 DATA="$(xcrun simctl get_app_container "$PHONE" teste.vitrine.letra data)/Documents"
 # Written once the page is open and has its controls moved, which a slow Mac takes longer over.
