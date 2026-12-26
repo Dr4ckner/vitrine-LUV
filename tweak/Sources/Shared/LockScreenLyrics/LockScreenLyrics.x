@@ -9,7 +9,7 @@
 //
 // While the large cover shows the song's whole lyrics over its Canvas (Vitrine Addon below iOS 26, which says so in the
 // state of kSGRelayLockGestureArea), the line is there already, larger: the player's row shows the artist again until
-// the lyrics go.
+// the lyrics go. So it does on iOS 26 while the lyrics are up as the full-screen artwork (SGLockLyricsSetLarge).
 #import <MediaPlayer/MediaPlayer.h>
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
@@ -43,6 +43,8 @@ static BOOL sg_translation;
 static BOOL sg_artistInTitle;
 // The large cover's lyrics are up (Vitrine Addon): the artist stays.
 static BOOL sg_coverLyrics;
+// The lyrics as the full-screen artwork are up (LyricsArtwork.x): the artist stays.
+static BOOL sg_largeLyrics;
 
 static NSString *textOf(NSArray<SGKaraokeWord *> *words) {
     SGKaraokeLine *line = [SGKaraokeLine new];
@@ -108,6 +110,10 @@ static NSString *lineFor(NSDictionary *info, double elapsed, NSTimeInterval *wai
     // state set, which its next start clears.
     if (sg_coverLyrics && SGLockCoverLyricsWanted() && SGLockCoverLyricsPicked()) {
         *wait = -1;   // looked at again as the lyrics go
+        return nil;
+    }
+    if (sg_largeLyrics) {
+        *wait = -1;   // looked at again as they go
         return nil;
     }
     // The info is the DJ's, and Spotify sends the song's when that is heard.
@@ -265,6 +271,13 @@ static void lookNow(void) {
         info = sg_spotifyInfo;
     }
     if (playingBy(info) && info[MPNowPlayingInfoPropertyElapsedPlaybackTime]) lookIn(0, info);
+}
+
+void SGLockLyricsSetLarge(BOOL shown) {
+    if (shown == sg_largeLyrics) return;
+    sg_largeLyrics = shown;
+    // Lock screen lyrics off: nothing is written.
+    if (sg_lock) tick();
 }
 
 %hook MPNowPlayingInfoCenter
