@@ -458,6 +458,10 @@ NAMED("_TtC19Home_FunkisPageImpl20FunkisViewController") @interface HomeControll
         NSString *text = [sub isKindOfClass:UILabel.class] ? ((UILabel *)sub).text : [sub isKindOfClass:UIButton.class] ? ((UIButton *)sub).currentTitle : nil;
         NSLog(@"[harness]   %@ %@ %@%@", NSStringFromClass(sub.class), NSStringFromCGRect(sub.frame), text ?: @"", sub.hidden ? @" hidden" : @"");
     }
+    for (UIView *sub in hero.subviews) {
+        UILabel *name = [sub isKindOfClass:UIButton.class] ? ((UIButton *)sub).titleLabel : nil;
+        if (name.text.length && name.alpha < 1) NSLog(@"[harness] WRONG: the shelf's name \"%@\" does not show", name.text);
+    }
     BOOL top = word(@"down") || (hero && fabs(CGRectGetMinY(at)) < 1), sides = word(@"down") || (hero && fabs(CGRectGetMinX(at)) < 1 && fabs(CGRectGetMaxX(at) - view.bounds.size.width) < 1);
     NSLog(@"[harness] %@", !SGRHomeHero() ? @"done, without the cover" : top && sides ? @"done, the cover is at the edges" : @"done, WRONG: the cover is not at the edges");
 }

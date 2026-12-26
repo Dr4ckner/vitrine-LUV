@@ -716,7 +716,7 @@ static UILabel *footerLabel(UIColor *color) {
 static NSArray<UILabel *> *spotifyLabels(UIView *card, SGRLargeCardParts *parts) {
     NSMutableArray<UILabel *> *labels = [NSMutableArray array];
     SGForEachView(card, ^(UIView *v) {
-        if (![v isKindOfClass:UILabel.class] || v == parts.lead || v == parts.second || v.superview == parts.hero) return;
+        if (![v isKindOfClass:UILabel.class] || v == parts.lead || v == parts.second || (parts.hero && [v isDescendantOfView:parts.hero])) return;
         if (((UILabel *)v).text.length && SGShownUnder(v, card)) [labels addObject:(UILabel *)v];
     });
     return [labels sortedArrayUsingComparator:^NSComparisonResult(UILabel *a, UILabel *b) {
