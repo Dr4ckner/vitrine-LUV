@@ -126,10 +126,12 @@ static double wordsIn(CGImageRef image, CGImageRef backdrop, CGFloat fromY, CGFl
 
 // What differs from the backdrop outside the box every design keeps to: the lock screen cuts the clip's sides
 // off (a phone shows about the middle 0.61), and the clock and the player's controls take the top and bottom.
-static double outside(CGImageRef image, CGImageRef backdrop) {
+// Music goes by what a lock screen was measured to show, about the middle 0.92.
+static double outside(CGImageRef image, CGImageRef backdrop, SGLyricsClipStyle style) {
+    CGFloat edge = style == SGLyricsClipMusic ? 0.08 : 0.2;
     size_t width = CGImageGetWidth(image), height = CGImageGetHeight(image);
-    CGRect left = CGRectMake(0, 0, round(width * 0.2), height), right = CGRectMake(round(width * 0.8), 0, width - round(width * 0.8), height);
-    double most = MAX(wordsIn(image, backdrop, 0, 0.17), wordsIn(image, backdrop, 0.8, 1));
+    CGRect left = CGRectMake(0, 0, round(width * edge), height), right = CGRectMake(round(width * (1 - edge)), 0, width - round(width * (1 - edge)), height);
+    double most = MAX(wordsIn(image, backdrop, 0, 0.17), wordsIn(image, backdrop, style == SGLyricsClipMusic ? 0.82 : 0.8, 1));
     for (int i = 0; i < 2; i++) {
         CGRect side = i ? right : left;
         CGImageRef a = CGImageCreateWithImageInRect(image, side), b = CGImageCreateWithImageInRect(backdrop, side);
@@ -183,7 +185,7 @@ static void verify(NSURL *url, CGImageRef backdrop, CGSize size, SGLyricsClipSty
             check(white > 0.002, [NSString stringWithFormat:@"the line is white (%.2f%%)", white * 100]);
         }
         check(top < 0.001 && bottom < 0.001, @"nothing white under the clock or the controls");
-        double out = outside(first, backdrop);
+        double out = outside(first, backdrop, style);
         check(out < 0.0005, [NSString stringWithFormat:@"nothing drawn outside the screen's safe box (%.3f%%)", out * 100]);
     }
     if (first && late) {
@@ -210,7 +212,7 @@ int main(int argc, char **argv) {
         CGImageRef cover = argc > 1 ? newImageAt([NSString stringWithUTF8String:argv[1]]) : newCover();
         // 1206 pixels wide, an iPhone 17 Pro, at SGMotionPixels' three quarters.
         CGSize size = SGLyricsClipSize(round(1206 * 0.75));
-        NSArray<NSString *> *styles = @[@"still", @"animated", @"poster", @"record", @"chat"];
+        NSArray<NSString *> *styles = @[@"still", @"animated", @"poster", @"record", @"chat", @"music"];
         NSArray *cases = @[
             @[@"short", @"Hold on", @"we're almost there"],
             @[@"long", @"And every word I never said keeps ringing out across the quiet of the night", @"until the morning finds us"],
@@ -218,12 +220,13 @@ int main(int argc, char **argv) {
             @[@"arabic", @"أحبك أكثر من كل الكلمات التي قلتها", @"حتى يأتي الصباح"],
             @[@"word", @"Unforgettable supercalifragilisticexpialidocious", @"Extraordinarily"],
             @[@"break", @"", @"The first line, coming up"],
+            @[@"song", @"She said, \"Nice to meet ya, nice to know ya\"", @"And left me at the station\nWaiting for the morning train\nWith nothing but your name"],
             @[@"last", @"The very last line", @""],
             @[@"empty", @"", @""],
             @[@"nocover", @"Hold on", @"we're almost there"],
         ];
         for (NSArray *c in cases) {
-            for (SGLyricsClipStyle style = SGLyricsClipStill; style <= SGLyricsClipChat; style++) @autoreleasepool {
+            for (SGLyricsClipStyle style = SGLyricsClipStill; style <= SGLyricsClipMusic; style++) @autoreleasepool {
                 CGImageRef backdrop = SGLyricsClipBackdrop([c[0] isEqual:@"empty"] || [c[0] isEqual:@"nocover"] ? NULL : cover, size, style);
                 NSString *name = [NSString stringWithFormat:@"%@-%@.mp4", c[0], styles[style]];
                 NSURL *url = [out URLByAppendingPathComponent:name];
@@ -243,7 +246,7 @@ int main(int argc, char **argv) {
         }
         checkPosterColor(size);
         // No design drops the end of a long line: with another last word of the same shape the picture is another one.
-        for (SGLyricsClipStyle style = SGLyricsClipStill; style <= SGLyricsClipChat; style++) @autoreleasepool {
+        for (SGLyricsClipStyle style = SGLyricsClipStill; style <= SGLyricsClipMusic; style++) @autoreleasepool {
             CGImageRef under = SGLyricsClipBackdrop(cover, size, style);
             CGImageRef whole = SGLyricsClipFrame(under, cases[1][1], cases[1][2], size, style);
             CGImageRef other = SGLyricsClipFrame(under, [cases[1][1] stringByReplacingOccurrencesOfString:@"night" withString:@"sight"], cases[1][2], size, style);
@@ -256,7 +259,7 @@ int main(int argc, char **argv) {
         }
         // A clip kept under one style's ID is never taken for another's.
         NSMutableSet *looks = [NSMutableSet set];
-        for (SGLyricsClipStyle style = SGLyricsClipStill; style <= SGLyricsClipChat; style++) [looks addObject:SGLyricsClipLook(nil, style)];
+        for (SGLyricsClipStyle style = SGLyricsClipStill; style <= SGLyricsClipMusic; style++) [looks addObject:SGLyricsClipLook(nil, style)];
         check(looks.count == styles.count, @"each style has its own artwork ID ending");
         CGImageRef backdrop = SGLyricsClipBackdrop(cover, size, SGLyricsClipStill);
         CGImageRef preview = SGLyricsClipFrame(backdrop, @"Hold on", @"we're almost there", size, SGLyricsClipStill);
@@ -266,7 +269,7 @@ int main(int argc, char **argv) {
         CGImageRelease(backdrop);
         // What a track's first line costs in each style: the backdrop, made once a track, and one clip. The median of 7.
         printf("time, median of 7: backdrop / clip\n");
-        for (SGLyricsClipStyle style = SGLyricsClipStill; style <= SGLyricsClipChat; style++) @autoreleasepool {
+        for (SGLyricsClipStyle style = SGLyricsClipStill; style <= SGLyricsClipMusic; style++) @autoreleasepool {
             NSMutableArray<NSNumber *> *backdrops = [NSMutableArray array], *clips = [NSMutableArray array];
             for (int i = 0; i < 7; i++) {
                 CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();

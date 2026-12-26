@@ -3,6 +3,7 @@
 // SGMotionCatalog.m looks covers and logos up in Apple Music's catalog. SGMotionStore.m keeps every video
 // as a local file, the form the system's lock screen takes.
 #import <UIKit/UIKit.h>
+#import "Core/SGPrefs.h"
 
 // What the lock screen fills the screen with, stored as the index of SGLockArtwork. It took over from the
 // Moving artwork switch, whose key is moved onto it once: on is Moving artwork, off is Off.
@@ -40,8 +41,11 @@ void SGLockMotionShowPlain(BOOL plain);
 static inline BOOL SGLockArtworkShowsLyrics(SGLockArtwork artwork) {
     return artwork == SGLockArtworkLyrics || artwork == SGLockArtworkMotionLyrics;
 }
-// How the lyrics are drawn, stored as the index of SGLyricsClipStyle (Still unless changed).
+// How the lyrics are drawn, stored as the index of SGLyricsClipStyle (Music, 5, unless changed).
 #define SGKeyLockScreenLyricsStyle @"spotifyglass.lockscreen.lyricsStyle"
+static inline NSInteger SGLockLyricsStyle(void) {
+    return SGInt(SGKeyLockScreenLyricsStyle, 5);
+}
 // Off until switched on: a line with a translation shows it dimmed under it, in the next line's place.
 #define SGKeyLockScreenLyricsTranslation @"spotifyglass.lockscreen.lyricsTranslation"
 // Off until switched on: the lock screen widget's star switches the choice between a choice with lyrics and

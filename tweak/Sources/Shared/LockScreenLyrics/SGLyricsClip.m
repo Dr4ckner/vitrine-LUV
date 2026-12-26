@@ -20,6 +20,16 @@ static const CGFloat kTallest = 0.4;
 static const CGFloat kNextAlpha = 0.4;
 // The record: its width as a share of the clip's, its top and the words' top as shares of the height.
 static const CGFloat kDisc = 0.4, kDiscTop = 0.21, kRecordWordsTop = 0.545;
+// Music. On a lock screen the clip stands at about 1.09 of the screen's width (measured on a picture of an iPhone's on
+// iOS 26, by the row height of Still's words), so 0.8 of the clip's width leaves a margin of about 25 pt a side. The
+// words start at kMusicTop, under the clock, and end above kMusicBottom, where the player begins to cover the clip.
+static const CGFloat kMusicFont = 0.078, kMusicColumn = 0.8, kMusicTop = 0.36, kMusicBottom = 0.8;
+static const CGFloat kMusicSmallest = 0.5, kMusicGap = 0.5;   // of the font's size: the least it shrinks to, the room between lines
+// The lines to come: their white, and how far out of focus they are as a share of the font's size.
+const NSInteger SGLyricsClipMusicComing = 3;
+static const CGFloat kMusicAlpha[] = {0.5, 0.4, 0.3}, kMusicSoft[] = {0.05, 0.1, 0.15};
+// How much richer the blurred cover's colors are made, and the lightest it may be left (sRGB): white on it is 4.8:1.
+static const CGFloat kMusicSaturation = 1.5, kMusicLightest = 0.45, kMusicVeil = 0.25;
 // A still is one frame held this long; an animated clip breathes once over kLoopSeconds, which is all it
 // plays before the lock screen loops it.
 static const int32_t kStillSeconds = 2;
@@ -142,6 +152,21 @@ static void drawRecord(CGContextRef context, CGImageRef cover, CGSize size) {
     CGContextFillEllipseInRect(context, circle(centre, radius * 0.05));
 }
 
+// The lightest `image` gets, 0 to 1, as the eye weighs its channels.
+static CGFloat lightestOf(CGImageRef image) {
+    CGSize size = CGSizeMake(16, 16);
+    CGContextRef context = newContext(size, NULL, 0);
+    CGContextDrawImage(context, (CGRect){CGPointZero, size}, image);
+    const uint8_t *data = CGBitmapContextGetData(context);
+    CGFloat most = 0;
+    for (size_t y = 0; y < 16; y++) {
+        const uint8_t *p = data + y * CGBitmapContextGetBytesPerRow(context);
+        for (size_t x = 0; x < 16; x++, p += 4) most = MAX(most, (0.0722 * p[0] + 0.7152 * p[1] + 0.2126 * p[2]) / 255);   // BGRA
+    }
+    CGContextRelease(context);
+    return most;
+}
+
 CGImageRef SGLyricsClipBackdrop(CGImageRef cover, CGSize size, SGLyricsClipStyle style) {
     CGContextRef context = newContext(size, NULL, 0);
     CGRect bounds = {CGPointZero, size};
@@ -169,13 +194,17 @@ CGImageRef SGLyricsClipBackdrop(CGImageRef cover, CGSize size, SGLyricsClipStyle
         image = [image imageByApplyingTransform:CGAffineTransformMakeTranslation((small.width - image.extent.size.width) / 2,
                                                                                  (small.height - image.extent.size.height) / 2)];
         // Clamped first, so the blur does not pull the dark in from past the edges.
-        image = [[image imageByClampingToExtent] imageByApplyingGaussianBlurWithSigma:small.width * 0.05];
+        BOOL music = style == SGLyricsClipMusic;
+        // Music's is only the cover's colors: no shape of it is left to stand behind the words.
+        image = [[image imageByClampingToExtent] imageByApplyingGaussianBlurWithSigma:small.width * (music ? 0.12 : 0.05)];
+        if (music) image = [image imageByApplyingFilter:@"CIColorControls" withInputParameters:@{kCIInputSaturationKey: @(kMusicSaturation)}];
         CGImageRef blurred = [renderer createCGImage:image fromRect:(CGRect){CGPointZero, small}];
         CGContextSetInterpolationQuality(context, kCGInterpolationHigh);
         if (blurred) CGContextDrawImage(context, bounds, blurred);
+        // Darkened, so white words read over a light cover: Music only as far as its cover needs, the rest by the same.
+        CGFloat veil = music && blurred ? MAX(kMusicVeil, 1 - kMusicLightest / MAX(lightestOf(blurred), 0.01)) : 0.45;
         CGImageRelease(blurred);
-        // Darkened, so white words read over a light cover.
-        CGContextSetRGBFillColor(context, 0, 0, 0, 0.45);
+        CGContextSetRGBFillColor(context, 0, 0, 0, veil);
         CGContextFillRect(context, bounds);
     }
     CGImageRef backdrop = CGBitmapContextCreateImage(context);
@@ -325,12 +354,74 @@ static CGImageRef newChat(NSString *line, NSString *next, CGSize size) CF_RETURN
     return words;
 }
 
+// Music: the line from kMusicTop down, and under it as many of the lines to come (`next`, one a row) as fit whole. The
+// line's place is the same for every line, so only the words change. Resting, the lines to come start there, dimmed.
+static CGImageRef newMusic(NSString *line, NSString *next, CGSize size) CF_RETURNS_RETAINED {
+    NSArray<NSString *> *coming = next.length ? [next componentsSeparatedByString:@"\n"] : @[];
+    if (!line.length && !coming.count) return NULL;
+    CGFloat width = round(size.width * kMusicColumn), left = round((size.width - width) / 2);
+    CGFloat room = size.height * (kMusicBottom - kMusicTop), top = size.height * (1 - kMusicTop), fontSize = size.width * kMusicFont;
+    NSString *first = line.length ? line : coming.firstObject;
+    // Set smaller until the first line fits whole with no word of it broken.
+    for (CGFloat scale = 1; scale >= kMusicSmallest - 0.01; scale -= 0.1) {
+        fontSize = size.width * kMusicFont * scale;
+        NSDictionary *attributes = attributesFor(SGLyricsClipMusic, YES, fontSize, 1);
+        CTFramesetterRef setter = CTFramesetterCreateWithAttributedString((__bridge CFAttributedStringRef)
+            [[NSAttributedString alloc] initWithString:first attributes:attributes]);
+        CGFloat height = CTFramesetterSuggestFrameSizeWithConstraints(setter, CFRangeMake(0, 0), NULL, CGSizeMake(width, CGFLOAT_MAX), NULL).height;
+        CFRelease(setter);
+        if (height <= room && !breaksAWord(first, attributes, width)) break;
+    }
+    CGContextRef context = newContext(size, NULL, 0);
+    CGFloat used = 0;
+    NSInteger lines = (line.length ? 1 : 0) + (NSInteger)coming.count;
+    for (NSInteger i = 0; i < lines; i++) {
+        BOOL sung = line.length && i == 0;
+        NSInteger away = line.length ? i - 1 : i;
+        if (!sung && away >= SGLyricsClipMusicComing) break;
+        NSString *text = sung ? line : coming[away];
+        if (!text.length) continue;
+        CTFramesetterRef setter = CTFramesetterCreateWithAttributedString((__bridge CFAttributedStringRef)
+            [[NSAttributedString alloc] initWithString:text attributes:attributesFor(SGLyricsClipMusic, YES, fontSize, 1)]);
+        CGSize fits = CTFramesetterSuggestFrameSizeWithConstraints(setter, CFRangeMake(0, 0), NULL, CGSizeMake(width, CGFLOAT_MAX), NULL);
+        CGFloat height = ceil(fits.height) + 1;
+        if (used && used + height > room) {
+            CFRelease(setter);
+            break;
+        }
+        CGContextSaveGState(context);
+        // Out of focus by a shadow alone, its words off the picture: Core Graphics blurs a shadow on the CPU, which a
+        // clip made in the background has to stay on.
+        CGFloat off = sung ? 0 : size.width * 2;
+        if (!sung) {
+            CGColorRef color = CGColorCreateSRGB(1, 1, 1, kMusicAlpha[away]);
+            CGContextSetShadowWithColor(context, CGSizeMake(off, 0), 2 * fontSize * kMusicSoft[away], color);
+            CGColorRelease(color);
+        }
+        CGPathRef path = CGPathCreateWithRect(CGRectMake(left - off, round(top - used - height), width, height), NULL);
+        CTFrameRef frame = CTFramesetterCreateFrame(setter, CFRangeMake(0, 0), path, NULL);
+        // One layer, so letters that touch are not each shadowed over the next.
+        CGContextBeginTransparencyLayer(context, NULL);
+        CTFrameDraw(frame, context);
+        CGContextEndTransparencyLayer(context);
+        CFRelease(frame);
+        CGPathRelease(path);
+        CFRelease(setter);
+        CGContextRestoreGState(context);
+        used += height + fontSize * kMusicGap;
+    }
+    CGImageRef words = CGBitmapContextCreateImage(context);
+    CGContextRelease(context);
+    return words;
+}
+
 // The words alone on a clear image the size of the clip, nil when there are none. Over moving artwork (`drawn`
 // set, always in Still's design) they carry a shadow, the dimmed lines are less dim, and the image is only the
 // words' box, which `drawn` gets the place of in the clip.
 static CGImageRef newWords(NSString *previous, NSString *line, NSString *next, CGSize size, CGRect *drawn,
                            SGLyricsClipStyle style) CF_RETURNS_RETAINED {
     if (style == SGLyricsClipChat) return newChat(line, next, size);
+    if (style == SGLyricsClipMusic) return newMusic(line, next, size);
     if (!previous.length && !line.length && !next.length) return NULL;
     Layout layout = layoutFor(style);
     CGFloat width = round(size.width * layout.column);

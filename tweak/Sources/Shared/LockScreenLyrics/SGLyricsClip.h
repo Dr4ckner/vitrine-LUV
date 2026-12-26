@@ -11,6 +11,8 @@ typedef NS_ENUM(NSInteger, SGLyricsClipStyle) {
     SGLyricsClipPoster,      // large bold words on a flat color of the cover
     SGLyricsClipRecord,      // the cover as a record above serif words, on a near-black field
     SGLyricsClipChat,        // the line a sent message, the next one a received one
+    SGLyricsClipMusic,       // the way the Music app sets lyrics: large bold words from a fixed place down, the lines
+                             // after it dimmed and more out of focus the further they are, on the cover's own colors
 };
 
 // The 3:4 size of a clip `pixels` wide, both sides a multiple of 16 for the encoder.
@@ -18,7 +20,10 @@ CGSize SGLyricsClipSize(CGFloat pixels);
 // What `style` puts behind the words, made once per track: the cover blurred and darkened for Still and
 // Animated, the design's own field for the others. A NULL cover leaves a plain one.
 CGImageRef SGLyricsClipBackdrop(CGImageRef cover, CGSize size, SGLyricsClipStyle style) CF_RETURNS_RETAINED;
-// The clip's first frame, for the lock screen's preview image. `line` or `next` may be nil.
+// How many of the lines to come Music has room for at most.
+extern const NSInteger SGLyricsClipMusicComing;
+// The clip's first frame, for the lock screen's preview image. `line` or `next` may be nil. For Music, `next` is the
+// lines to come, one a row (SGLyricsClipMusicComing of them); the ones that do not fit are left out.
 CGImageRef SGLyricsClipFrame(CGImageRef backdrop, NSString *line, NSString *next, CGSize size, SGLyricsClipStyle style) CF_RETURNS_RETAINED;
 // Writes the clip as H.264 to `file`, replacing it, and returns once it is written; NO if it was not.
 BOOL SGLyricsClipWrite(NSURL *file, CGImageRef backdrop, NSString *line, NSString *next, CGSize size, SGLyricsClipStyle style);
