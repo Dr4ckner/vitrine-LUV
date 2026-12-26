@@ -15,7 +15,7 @@
 #import "Home.h"
 
 // Below this a card's picture is a glyph or a placeholder, not a cover.
-static const CGFloat kCoverMinWidth = 80;
+static const CGFloat kCoverMinWidth = 80, kSheetRadius = 14;
 
 static char kImageKey;
 
@@ -25,12 +25,15 @@ static void roundCorners(UIView *view, CGFloat radius) {
     if (layer.cornerCurve != kCACornerCurveContinuous) layer.cornerCurve = kCACornerCurveContinuous;
 }
 
-static void roundCover(UIView *card) {
+static void roundCover(UIView *card, BOOL onSheet) {
     UIView *holder = SGRFindByIdentifier(card, @"Encore.ImageView", &kImageKey);
     if (holder.bounds.size.width < kCoverMinWidth) return;
     for (UIView *sub in holder.subviews) {
         if (![sub isKindOfClass:UIImageView.class]) continue;
-        roundCorners(sub, SGRRadiusCover);
+        roundCorners(sub, onSheet ? kSheetRadius : SGRRadiusCover);
+        // On a sheet its foot meets the text, with only the corners Spotify's picture has.
+        CACornerMask top = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner, corners = onSheet ? top : top | kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
+        if (sub.layer.maskedCorners != corners) sub.layer.maskedCorners = corners;
         if (!sub.layer.masksToBounds) sub.layer.masksToBounds = YES;
     }
 }
@@ -55,21 +58,75 @@ static void settle(UIView *button) {
     for (UIView *sub in button.subviews) [sub layoutIfNeeded];
 }
 
-// With the cover at the top (HomeHero.m) a shelf's card stands on a sheet of the page's own color, lighter, with the rim glass
-// has: a plain fill, as HomeTiles.m says of its tiles. A little larger than the card, which Spotify sizes to its cover.
-static const CGFloat kSheetOut = 6, kSheetRadius = 18, kSheetFill = 0.10, kSheetEdge = 0.16;
+// With the cover at the top (HomeHero.m) a shelf's card is a sheet of the page's own color, lighter, with the rim glass has: a
+// plain fill, as HomeTiles.m says of its tiles. The cover fills its top to the sides, and the card's lines stand in from
+// the sides under it. Spotify has them flush with the cover's edge, which on a sheet is the sheet's edge, so they are drawn
+// again here, as wide as the sheet has room for, over Spotify's, which go transparent and keep their place and height.
+static const CGFloat kSheetFill = 0.12, kSheetEdge = 0.18, kSheetText = 10;
 static char kSheetKey;
 
+@interface SGRCardSheet : UIView
+@property (nonatomic, copy) NSArray<UILabel *> *theirs;
+@property (nonatomic, strong) NSMutableArray<UILabel *> *mine;   // in the card, above Spotify's views, not in the sheet
+@end
+@implementation SGRCardSheet
+@end
+
+static void sheetLines(UIView *card, SGRCardSheet *sheet) {
+    NSMutableArray<UILabel *> *theirs = [NSMutableArray array];
+    SGForEachView(card, ^(UIView *v) {
+        if (![v isKindOfClass:UILabel.class] || [sheet.mine containsObject:(UILabel *)v]) return;
+        if (((UILabel *)v).text.length && SGShownUnder(v, card)) [theirs addObject:(UILabel *)v];
+    });
+    for (UILabel *label in sheet.theirs) if (![theirs containsObject:label]) label.alpha = 1;
+    sheet.theirs = theirs;
+    while (sheet.mine.count > theirs.count) {
+        [sheet.mine.lastObject removeFromSuperview];
+        [sheet.mine removeLastObject];
+    }
+    CGFloat width = card.bounds.size.width, top = CGFLOAT_MAX;
+    BOOL rtl = card.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    for (UILabel *label in theirs) top = MIN(top, [label convertRect:label.bounds toView:card].origin.y);
+    for (NSUInteger i = 0; i < theirs.count; i++) {
+        UILabel *label = theirs[i];
+        if (i == sheet.mine.count) {
+            UILabel *made = [UILabel new];
+            made.userInteractionEnabled = NO;
+            made.accessibilityElementsHidden = YES;   // the button reads the whole card out already
+            made.lineBreakMode = NSLineBreakByTruncatingTail;
+            [sheet.mine addObject:made];
+        }
+        UILabel *mine = sheet.mine[i];
+        if (mine.superview != card) [card addSubview:mine];
+        if (label.alpha != 0) label.alpha = 0;
+        CGRect at = [label convertRect:label.bounds toView:card];
+        CGFloat lead = MAX(0, rtl ? width - CGRectGetMaxX(at) : CGRectGetMinX(at)), room = MAX(0, width - lead - 2 * kSheetText);
+        CGRect frame = CGRectMake(rtl ? kSheetText : lead + kSheetText, at.origin.y, room, at.size.height);
+        if (!CGRectEqualToRect(mine.frame, frame)) mine.frame = frame;
+        if (![mine.text isEqualToString:label.text]) mine.text = label.text;
+        if (![mine.font isEqual:label.font]) mine.font = label.font;
+        if (mine.numberOfLines != label.numberOfLines) mine.numberOfLines = label.numberOfLines;
+        NSTextAlignment side = rtl ? NSTextAlignmentRight : NSTextAlignmentLeft;
+        if (mine.textAlignment != side) mine.textAlignment = side;
+        // Spotify's gray under the name is for black.
+        UIColor *color = at.origin.y > top + 1 ? [UIColor colorWithWhite:1 alpha:0.85] : SGRPrimary();
+        if (![mine.textColor isEqual:color]) mine.textColor = color;
+    }
+}
+
 static void sheet(UIView *card, BOOL shown) {
-    UIView *sheet = objc_getAssociatedObject(card, &kSheetKey);
+    SGRCardSheet *sheet = objc_getAssociatedObject(card, &kSheetKey);
     if (!shown) {
         if (!sheet) return;
+        for (UILabel *label in sheet.theirs) label.alpha = 1;
+        for (UILabel *label in sheet.mine) [label removeFromSuperview];
         [sheet removeFromSuperview];
         objc_setAssociatedObject(card, &kSheetKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return;
     }
     if (!sheet) {
-        sheet = [UIView new];
+        sheet = [SGRCardSheet new];
+        sheet.mine = [NSMutableArray array];
         sheet.userInteractionEnabled = NO;
         sheet.accessibilityElementsHidden = YES;
         sheet.backgroundColor = [UIColor colorWithWhite:1 alpha:kSheetFill];
@@ -79,10 +136,8 @@ static void sheet(UIView *card, BOOL shown) {
         objc_setAssociatedObject(card, &kSheetKey, sheet, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     if (sheet.superview != card) [card insertSubview:sheet atIndex:0];
-    // Not past the card's foot, where the shelf ends and cuts it off.
-    CGRect frame = CGRectMake(-kSheetOut, -kSheetOut, card.bounds.size.width + 2 * kSheetOut, card.bounds.size.height + kSheetOut);
-    if (!CGRectEqualToRect(sheet.frame, frame)) sheet.frame = frame;
-    SGRUnclipUpTo(card, ^BOOL(UIView *v) { return [v isKindOfClass:UICollectionViewCell.class]; });
+    if (!CGRectEqualToRect(sheet.frame, card.bounds)) sheet.frame = card.bounds;
+    sheetLines(card, sheet);
 }
 
 static void style(UIView *button) {
@@ -102,9 +157,10 @@ static void style(UIView *button) {
     if ([identifier isEqualToString:@"Components.UI.HomeCard"]) {
         settle(button);
         SGRHomeUnstyleTile(button);
-        BOOL large = SGRHomeStyleLargeCard(button);
-        if (!large) roundCover(button);
-        if (SGRHomeHero()) sheet(button, !large && button.bounds.size.width >= kCoverMinWidth);
+        BOOL onSheet = SGRHomeHero() && !SGRHomeInTopPicks(button) && button.bounds.size.width >= kCoverMinWidth;
+        if (!onSheet) sheet(button, NO);   // before the large card reads the labels
+        if (!SGRHomeStyleLargeCard(button)) roundCover(button, onSheet);
+        if (onSheet) sheet(button, YES);
         SGRHomeNoteMovingCard(button, NO);
         return;
     }

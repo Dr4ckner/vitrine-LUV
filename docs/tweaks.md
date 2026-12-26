@@ -1548,7 +1548,7 @@ Redesigned:
                   as the page scrolls, with the shelf's name (a tap is its Show all), the item's name and a glass Play on it. The
                   page behind everything is the shown cover out of focus: 12 by 12 pixels drawn up once into a still
                   picture, not a blur, darkened by the cover's own light so that white text keeps 4.5:1. The shortcuts are clear
-                  over it and a shelf's cards stand on sheets of the same, plain fills with a rim. The title, the pill and its menu are not there;
+                  over it and a shelf's cards are sheets of the same, plain fills with a rim: the cover across the top, Spotify's lines drawn again in from the sides. The title, the pill and its menu are not there;
                   Devices is on the now playing bar. The shelf rests on one card (targetContentOffset of its layout), and
                   the card's height goes by the page's width and height, for a closed iPhone Duo. A page wider than tall (an
                   open one) has the cover in its leading half and the text past the fold. The larger picture and what Play plays come from
