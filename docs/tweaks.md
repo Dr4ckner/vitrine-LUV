@@ -1483,8 +1483,9 @@ Redesigned:
                   of the song's lines to choose up to five of, starting on the held or the sung one, and shares a picture of
                   them with the cover, title and artist. Its editor has the picture over the controls, or beside them where the page is
                   short and wide (LyricsShareLayout.h, checked for every size of iPhone by harness/lyrics-share-layout, and
-                  laid out at each by harness/lyrics-share-app). Spotify's own line picker is not used: it has no way in from
-                  Objective-C and knows only Spotify's lines, and these can come from another source. With the Lyrics page's Romanized lyrics on, a line in another alphabet has the same
+                  laid out at each by harness/lyrics-share-app). On Spotify's full screen lyrics page Share Lyrics presses
+                  Spotify's own share button, which is still there under the karaoke view, so its picker and cards open; the
+                  mod's list is for a page without that button, or a press that opens nothing (KaraokePage.x; not yet seen on a phone). With the Lyrics page's Romanized lyrics on, a line in another alphabet has the same
                   again in Latin letters right under its words (the source's own pronunciation where it is hidden, none
                   where it shows), before the translation, at the pronunciation's size, lit with its line but never swept.
                   With the Lyrics page's Furigana on (`spotifyglass.lyricsFurigana`, off by default), small hiragana sit

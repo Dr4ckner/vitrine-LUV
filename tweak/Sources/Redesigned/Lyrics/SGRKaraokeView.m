@@ -585,11 +585,14 @@ static void moveLines(NSTimeInterval delay, void (^place)(void), void (^done)(vo
     [self followSongSoon];
 }
 
-// The picker, with `line` chosen; none is when it is nil or has no words.
+// Spotify's own picker where the page can open it, else the mod's, with `line` chosen; none is when it is nil or has
+// no words.
 - (void)shareFrom:(SGKaraokeLine *)line {
     NSMutableArray<SGKaraokeLine *> *lines = [NSMutableArray array];
     for (SGKaraokeLine *each in _lines) if (hasWords(each)) [lines addObject:each];
-    SGRShareLyrics(lines, line, _track);
+    NSString *track = _track;
+    void (^own)(void) = ^{ SGRShareLyrics(lines, line, track); };
+    if (!self.shareElsewhere || !self.shareElsewhere(own)) own();
 }
 
 - (void)shareSung {
