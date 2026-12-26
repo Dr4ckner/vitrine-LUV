@@ -322,6 +322,20 @@ static NSInteger cardsIn(CGFloat row, CGFloat card) {
 }
 %end
 
+// The page puts the shelf above the shortcuts after its cards were first placed: they reach the top from where it is now.
+%hook _TtC12Element_List18CollectionViewCell
+- (void)applyLayoutAttributes:(UICollectionViewLayoutAttributes *)attributes {
+    %orig;
+    UICollectionView *shelf = sg_largeShelf;
+    static CGFloat placed = -1;
+    static __weak UICollectionView *of;
+    if (!shelf || (of == shelf && attributes.frame.origin.y == placed) || ![shelf isDescendantOfView:(UIView *)self]) return;
+    of = shelf;
+    placed = attributes.frame.origin.y;
+    SGRHomeHeroPlaced();
+}
+%end
+
 %hook UICollectionViewCompositionalLayout
 // A flick goes to the next card and no further, and a slow drag to the nearer one.
 - (CGPoint)targetContentOffsetForProposedContentOffset:(CGPoint)proposed withScrollingVelocity:(CGPoint)velocity {
