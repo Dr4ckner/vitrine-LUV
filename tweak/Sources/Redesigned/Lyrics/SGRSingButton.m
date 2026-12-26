@@ -240,19 +240,19 @@ static void tell(NSString *message, NSString *action, void (^then)(void)) {
             tell(SGSingMissing(), nil, nil);
             return;
         case SGSingStateNoModel:
-            tell([NSString stringWithFormat:@"Karaoke turns the vocals down with a voice model that runs on this iPhone. Download it now (%@)? It is best over Wi-Fi.%@",
-                  SGSingModelSizeText(), SGSingModelError() ? [NSString stringWithFormat:@"\n\nThe last try failed: %@", SGSingModelError()] : @""],
-                 @"Download", ^{
+            tell([NSString stringWithFormat:SGL(@"Karaoke turns the vocals down with a voice model that runs on this iPhone. Download it now (%@)? It is best over Wi-Fi.%@"),
+                  SGSingModelSizeText(), SGSingModelError() ? [NSString stringWithFormat:SGL(@"\n\nThe last try failed: %@"), SGSingModelError()] : @""],
+                 SGL(@"Download"), ^{
                      SGSingDownloadModel();
                      // Downloaded for the mic, so the mic is on once it is in.
                      SGSetSingOn(YES);
                  });
             return;
         case SGSingStateDownloading:
-            tell(SGSingStatusDetail(), @"Stop the download", ^{ SGSingCancelModelDownload(); });
+            tell(SGSingStatusDetail(), SGL(@"Stop the download"), ^{ SGSingCancelModelDownload(); });
             return;
         case SGSingStateFailed:
-            tell(SGSingStatusDetail(), @"Turn Karaoke off", ^{ SGSetSingOn(NO); });
+            tell(SGSingStatusDetail(), SGL(@"Turn Karaoke off"), ^{ SGSetSingOn(NO); });
             return;
         default:
             SGSetSingOn(!SGSingOn());
