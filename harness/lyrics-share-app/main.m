@@ -105,10 +105,18 @@ static void moveControls(UIView *page) {
     });
 }
 
-static void copyCard(UIViewController *page) {
+// Copies again until a picture has arrived: a slow Mac can still be drawing it, or starting the pasteboard, when the
+// page is up. run.sh waits for the file and fails without it.
+static void copyCard(UIViewController *page, NSInteger triesLeft) {
     [UIApplication.sharedApplication sendAction:NSSelectorFromString(@"copyPicture") to:page from:nil forEvent:nil];
-    NSString *documents = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
-    [UIImagePNGRepresentation(UIPasteboard.generalPasteboard.image) writeToFile:[documents stringByAppendingPathComponent:@"copiada.png"] atomically:YES];
+    NSData *png = UIImagePNGRepresentation(UIPasteboard.generalPasteboard.image);
+    if (png) {
+        NSString *documents = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+        [png writeToFile:[documents stringByAppendingPathComponent:@"copiada.png"] atomically:YES];
+        return;
+    }
+    NSLog(@"copy: no picture yet, %ld tries left", (long)triesLeft);
+    if (triesLeft > 0) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ copyCard(page, triesLeft - 1); });
 }
 
 #pragma mark - every size
@@ -250,7 +258,7 @@ static void writeCards(void) {
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
                 moveControls(nav.topViewController.view);
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-                    copyCard(nav.topViewController);
+                    copyCard(nav.topViewController, 40);
                     ready(@"opcoes");
                 });
             });
