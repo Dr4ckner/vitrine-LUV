@@ -1179,6 +1179,7 @@ static void followHero(UIScrollView *scroll) {
         BOOL hidden = scrolled < kCoverGone;
         if (scroll.topEdgeEffect.hidden != hidden) scroll.topEdgeEffect.hidden = hidden;
     }
+    SGRHomeHeroScrim(scroll, scrolled);
     if (keepTitle() || !sg_stack) return;
     CGFloat risen = MIN(scrolled, kChipsFade);
     rise(sg_stack, CGAffineTransformMakeTranslation(0, -risen), 1 - risen / kChipsFade);

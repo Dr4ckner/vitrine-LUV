@@ -14,6 +14,7 @@
 // the picture's address for any album, artist or playlist, once per item; Low Data Mode keeps Spotify's.
 //
 // Threading: main thread only; the backdrop is drawn on a utility queue.
+#import <objc/runtime.h>
 #import "Core/SGCore.h"
 #import "Core/SGAsked.h"
 #import "Redesigned/Kit/SGRKit.h"
@@ -30,6 +31,8 @@ static const CGFloat kTextBottom = 2, kTextGap = 12;
 static const CGFloat kLeastShade = 0.22;          // of black over a dark cover, for the status bar and the filters
 static const CGFloat kTextLight = 0.16;           // the most light under white text: 1.05 / 0.21 is 5:1
 static const CGFloat kPageLight = 0.11;           // under the tiles and cards, whose white film takes it to 4.5:1
+// The dark under the clock: how far the page scrolls before it comes, over how much more, and how far below the clock it goes.
+static const CGFloat kScrimFrom = 80, kScrimOver = 160, kScrimBelow = 28;
 enum { kSoft = 12 };               // pixels a side the cover is brought down to, to be put out of focus
 
 BOOL SGRHomeHero(void) {
@@ -234,6 +237,35 @@ static BOOL plays(NSString *link) {
     return NO;
 }
 
+#pragma mark - under the clock
+
+@interface SGRHeroScrim : UIView
+@end
+@implementation SGRHeroScrim
++ (Class)layerClass { return CAGradientLayer.class; }
+@end
+
+// What scrolls up past the top goes dark there, so the clock reads over it. At rest the cover has its own dark.
+void SGRHomeHeroScrim(UIScrollView *page, CGFloat scrolled) {
+    static char kScrimKey;
+    SGRHeroScrim *scrim = objc_getAssociatedObject(page, &kScrimKey);
+    CGFloat alpha = round(MAX(0, MIN(1, (scrolled - kScrimFrom) / kScrimOver)) * 20) / 20;
+    if (!scrim && alpha <= 0) return;
+    if (!scrim) {
+        scrim = [SGRHeroScrim new];
+        scrim.userInteractionEnabled = NO;
+        scrim.accessibilityElementsHidden = YES;
+        CAGradientLayer *layer = (CAGradientLayer *)scrim.layer;
+        layer.colors = @[(id)[UIColor colorWithWhite:0 alpha:0.85].CGColor, (id)[UIColor colorWithWhite:0 alpha:0.7].CGColor, (id)[UIColor colorWithWhite:0 alpha:0].CGColor];
+        layer.locations = @[@0, @0.55, @1];
+        objc_setAssociatedObject(page, &kScrimKey, scrim, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (scrim.superview != page.superview) [page.superview insertSubview:scrim aboveSubview:page];
+    CGRect frame = CGRectMake(page.frame.origin.x, page.frame.origin.y, page.frame.size.width, page.window.safeAreaInsets.top + kScrimBelow);
+    if (!CGRectEqualToRect(scrim.frame, frame)) scrim.frame = frame;
+    if (scrim.alpha != alpha) scrim.alpha = alpha;
+}
+
 #pragma mark - the card
 
 @interface SGRHomeHeroView ()
@@ -379,9 +411,11 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
     if (opens != _opens || (kind != _name && ![kind isEqualToString:_name])) {
         _name = [kind copy];
         _opens = opens;
-        [_kind setTitle:kind forState:UIControlStateNormal];
+        [_kind setTitle:opens ? [kind stringByAppendingString:@"\u00a0"] : kind forState:UIControlStateNormal];
+        // By side, not `chevron.forward`: the button is turned round to have it after the name (placeOver).
+        BOOL rtl = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
         UIImageSymbolConfiguration *size = [UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightBold];
-        [_kind setImage:opens ? [UIImage systemImageNamed:@"chevron.forward" withConfiguration:size] : nil forState:UIControlStateNormal];
+        [_kind setImage:opens ? [UIImage systemImageNamed:rtl ? @"chevron.left" : @"chevron.right" withConfiguration:size] : nil forState:UIControlStateNormal];
     }
     if (title != _title.text && ![title isEqualToString:_title.text]) _title.text = title;
     if (line != _line.text && ![line isEqualToString:_line.text]) _line.text = line;

@@ -79,7 +79,8 @@ static void sheet(UIView *card, BOOL shown) {
         objc_setAssociatedObject(card, &kSheetKey, sheet, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     if (sheet.superview != card) [card insertSubview:sheet atIndex:0];
-    CGRect frame = CGRectInset(card.bounds, -kSheetOut, -kSheetOut);
+    // Not past the card's foot, where the shelf ends and cuts it off.
+    CGRect frame = CGRectMake(-kSheetOut, -kSheetOut, card.bounds.size.width + 2 * kSheetOut, card.bounds.size.height + kSheetOut);
     if (!CGRectEqualToRect(sheet.frame, frame)) sheet.frame = frame;
     SGRUnclipUpTo(card, ^BOOL(UIView *v) { return [v isKindOfClass:UICollectionViewCell.class]; });
 }

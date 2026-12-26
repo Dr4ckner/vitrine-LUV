@@ -139,9 +139,13 @@ static Label *label(NSString *text, CGFloat size, UIFontWeight weight, UIColor *
 @interface TileCell : UICollectionViewCell
 @end
 @implementation TileCell
+- (instancetype)initWithFrame:(CGRect)frame {
+    if ((self = [super initWithFrame:frame])) object_setClass(self.contentView, ShortcutContent.class);
+    return self;
+}
 - (void)show:(NSArray<NSString *> *)album {
     [self.contentView.subviews.firstObject removeFromSuperview];
-    ShortcutContent *content = [[ShortcutContent alloc] initWithFrame:self.contentView.bounds];
+    UIView *content = [[UIView alloc] initWithFrame:self.contentView.bounds];
     CGFloat side = content.bounds.size.height, width = content.bounds.size.width;
     Backing *tile = [[Backing alloc] initWithFrame:content.bounds];
     tile.accessibilityIdentifier = @"Shortcut.Card.Home";
@@ -187,10 +191,10 @@ static Label *label(NSString *text, CGFloat size, UIFontWeight weight, UIColor *
     CGFloat width = self.bounds.size.width;
     BOOL rtl = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     heading.frame = self.bounds;
-    heading.subviews.firstObject.frame = CGRectMake(rtl ? 96 : 16, 6, width - 112, 22);
-    heading.subviews.lastObject.frame = CGRectMake(rtl ? 16 : width - 92, 6, 76, 22);
+    heading.subviews.firstObject.frame = CGRectMake(rtl ? 100 : 0, 6, width - 100, 22);
+    heading.subviews.lastObject.frame = CGRectMake(rtl ? 0 : width - 92, 6, 92, 22);
     UIView *text = heading.subviews.firstObject.subviews.firstObject;
-    text.frame = CGRectMake(rtl ? width - 112 - text.bounds.size.width : 0, 0, text.bounds.size.width, 21);
+    text.frame = CGRectMake(rtl ? width - 100 - text.bounds.size.width : 0, 0, text.bounds.size.width, 21);
 }
 @end
 

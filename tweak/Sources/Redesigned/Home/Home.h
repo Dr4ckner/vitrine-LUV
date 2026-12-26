@@ -133,6 +133,8 @@ void SGRHomeShowBackdrop(UIImage *cover);        // nil takes the color away
 // The item's picture at 640 pixels, at once when it is known. Not called back when it cannot be had, or `card` asked for another since.
 void SGRHomeSharpCover(UIView *card, NSString *link, void (^done)(UIImage *cover));
 void SGRHomeHeroPlaced(void);                    // HomeTopPicks.x: the feed has another top inset, the cards on screen place theirs again
+// The dark under the clock, by how far the page is scrolled.
+void SGRHomeHeroScrim(UIScrollView *page, CGFloat scrolled);
 
 // Whether `view` is in the shelf Top picks draws large (HomeTopPicks.x), whose heading goes unless Show Top picks
 // heading is on (HomeHeadings.x).
