@@ -1,0 +1,49 @@
+name: Test the lyrics notes (test branch)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - .github/workflows/lyrics-notes.yml
+      - scripts/sim-lyrics-notes.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lyrics-notes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bars:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    env:
+      THEOS: ${{ github.workspace }}/theos
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+
+      # Pinned with checks.yml's.
+      - uses: actions/checkout@v5
+        with:
+          repository: theos/theos
+          ref: cdc3404953920f96877a4701ed083f64616d7d4c
+          path: theos
+          submodules: recursive
+
+      - name: Take the pictures
+        run: ./scripts/sim-lyrics-notes.sh origin/main
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: lyrics-notes
+          path: out/notes/
+          retention-days: 14
