@@ -18,7 +18,6 @@ trap finish EXIT
 
 trees=("now:$PWD/tweak/Sources")
 if [ $# -gt 0 ]; then
-    # With its own harness: this one may ask for what that commit does not have yet.
     git archive "$1" tweak/Sources harness | tar -x -C "$WORK"
     trees+=("before:$WORK/tweak/Sources")
     mkdir "$WORK/plain" && cp -R tweak/Sources "$WORK/plain/"
@@ -41,10 +40,11 @@ export ARCH
 for tree in "${trees[@]}"; do
     name=${tree%%:*}
     mkdir -p "$OUT/$name"
-    harness=harness/tabbar
-    [ "$name" != before ] || harness=$WORK/harness/tabbar
-    SRC="${tree#*:}" sh "$harness/build.sh"
-    xcrun simctl install "$udid" "$harness/build/TabBarHarness.app"
+    # An older commit is built by its own harness: today's can need files that it does not have.
+    harness=$PWD/harness
+    [ "$name" != before ] || harness=$WORK/harness
+    SRC="${tree#*:}" sh "$harness/tabbar/build.sh"
+    xcrun simctl install "$udid" "$harness/tabbar/build/TabBarHarness.app"
     pages=(tiles white)
     # From which brightness on the bars darken the system's glass, beside that glass alone.
     [ "$name" = before ] || pages+=(gray=40 gray=80 gray=120 gray=160 gray=200)
