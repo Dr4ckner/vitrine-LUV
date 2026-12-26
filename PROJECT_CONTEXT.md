@@ -11,7 +11,7 @@ Spotify, não há o que abrir. Fork de [My-Name-Is-Jeff/vitrine](https://github.
 
 | | |
 |---|---|
-| Versão base | 1.0.0-beta.26, commit `4d92063` |
+| Versão base | 1.0.0-beta.29 do original, tag `v1.0.0-beta.29` |
 | Spotify | 9.2.10 (principal), 9.1.90 (reserva) |
 | iOS | 16.1+ no visual nativo, 26+ no redesenhado, 17+ na Live Activity |
 | Linguagens | Objective-C e Logos (hooks), Swift (Live Activity e partes do DJ), C (áudio), Bash e Python (build e checagens) |

@@ -14,8 +14,17 @@ redesigned player's ⋯ (`LyricsPick.m`, issue #67). Every source is answered by
   what the track showed before any pick and the next request walks the order again;
 - with Prefer word-by-word timing, a timed imported LRC first in the order ends the walk (#111), and one below
   a source timed as finely does not;
+- in Lyrics Source, a source whose request was lost or refused is told from one without the song, and is asked again;
+- with Musixmatch's words on NetEase's timing, the two are asked together and joined at the place of the first in the order:
+  a source above them wins, one of them off, silent, slow, failing, turned down or unlike the other leaves the walk as without
+  the switch, a late one takes the shown lines' place only when it is timed finer, and a pick, an imported file and lyrics saved
+  under the other setting are not joined (`settings.m` checks the switch's row);
 - Automatic for a track whose record is gone (40 picks later) asks for the track again as on a first play,
   and never drops the lines shown for none.
+
+- the first timed answer goes out while the walk asks on for words timed, once, and the walk's own answer replaces it: not
+  lines that are not judged yet, plain text, or a picked source's;
+- the song up next is asked for one source at a time and stands still before Musixmatch until it plays; a saved one asks nothing.
 
 - a slow connection, with the walk's waits a tenth as long (`SGLyricsSecond`, set by `build.sh`):
   - with every source answering, one is asked at a time, in the order, and none after the first timed answer;
@@ -68,9 +77,18 @@ redesigned player's ⋯ (`LyricsPick.m`, issue #67). Every source is answered by
   - the words are read back from the saved file with no source asked, and the file keeps its fetch date;
   - the switch puts the stars back and the words in again without asking, and with it off nothing is asked;
   - a word no source has is asked about once, also after a relaunch, and again a day later when a request failed;
+  - dashes that pause ask nothing, one that stands for a word asks as a star does, LRCLIB as the only source is asked for
+    another of its copies, and a song saved before dashes were looked at is filled when it next plays;
+  - a date to ask again after that an older matcher left does not hold back saved lyrics or a pick, expired or not: they
+    are asked about once more, and kept when no source has the word;
   - an imported file is left as it is;
   - page text from another source than the lines gets the same words;
-  - a pick and Automatic each have their own words, and a pick made while words are looked for ends the look.
+  - a pick and Automatic each have their own words, and a pick made while words are looked for ends the look;
+- a source with another song's words: turned down when Spotify's are known, also after they were shown or saved, never
+  when picked, and by two agreeing sources where Spotify has none. Two that agree also outweigh Spotify's words;
+- the explicit version's words for a track that is not explicit: swapped for Spotify's in the lines, the page's text and the saved
+  file, also after they were shown or saved, with no source asked; turned down when they cannot be. An explicit track, one with an
+  unknown or wrong mark and a pick keep the source's words, and no star is filled with a strong word.
 
 `./build.sh` prints `lyrics-walk: all checks passed`, or `FAILED line N` with the check that failed. Run it
 outside the Claude Code sandbox: the sandbox blocks the atomic file writes the saved lyrics use, and the
