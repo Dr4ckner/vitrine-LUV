@@ -655,8 +655,8 @@ static void loaderChrome(UIViewController *loader) {
     UIView *pane = loader.viewIfLoaded;
     if (!pane || pane.bounds.size.width < 300 || !isPageSheet(loader) || !loaderIsRate(loader)) return;
     if (openedFromProfile(loader)) return;
-    // The whole app is presented as a page sheet too, and a page sheet is never as tall as the screen.
-    if (SGRFillsWindow(pane)) return;
+    // The whole app is presented as a page sheet too, and a page sheet is never as tall as the window.
+    if (!pane.window || SGRFillsWindow(pane)) return;
     if (pane.layer.mask) pane.layer.mask = nil;
     SGRGlassSheetView(pane);
 }

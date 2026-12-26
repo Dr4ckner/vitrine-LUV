@@ -467,7 +467,7 @@ static BOOL adFree(void) {
         ? [SGL(@"Nod twice or shake your head to control the music, with a chime; and the track on the lock screen. Either look.")
             stringByAppendingFormat:@"%@, %@", settingsPath(@[@"AirPods gestures"]), SGL(@"Live Activity")]
         : [SGL(@"Nod twice or shake your head to control the music, with a chime. Either look.") stringByAppendingString:settingsPath(@[@"AirPods gestures"])];
-    UIStackView *airPods = cardRow(@"airpods.pro", liveActivity ? [NSString stringWithFormat:@"%@, %@", gestures, SGL(@"Live Activity")] : gestures, airPodsText, nil);
+    UIStackView *airPods = cardRow(@"airpodspro", liveActivity ? [NSString stringWithFormat:@"%@, %@", gestures, SGL(@"Live Activity")] : gestures, airPodsText, nil);
     return tipsCard(@[split, lyrics, airPods]);
 }
 
@@ -695,6 +695,9 @@ static BOOL adFree(void) {
 }
 
 - (void)picked:(SGLookCard *)card {
+    // A stack counts each `hidden` its rows are given in an animation, the same one again too, so after a few taps on the
+    // picked card the other's did not show its note.
+    if (card.selected) return;
     _redesigned.selected = card == _redesigned;
     _legacy.selected = card == _legacy;
     [self.view layoutIfNeeded];

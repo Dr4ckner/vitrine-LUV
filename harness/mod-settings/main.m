@@ -8,7 +8,7 @@
 //
 // Setup: redesign (Redesigned UI stored on), bars (stand-ins for the tab bar and the now playing bar), rtl (right to
 // left), legacy (Legacy Liquid Glass on), warning (a red environment row at the top), keep (the stored
-// look stays; otherwise it is cleared first).
+// look stays; otherwise it is cleared first), pixie and clover (that extra is in the build; the order is the one they load in).
 // Actions: sampler (a page with one of every kind of row under a pinned preview), scroll=<points from the top>, search
 // (the settings search opened as VoiceOver's action does), type=<text> (into its field), close (its close
 // button), back (the page popped), toggle=<section>.<row> (that row's switch flipped the way a tap does), cancel (the alert that
@@ -20,12 +20,15 @@
 // 26), styles (the same section from iOS 26, with Lyrics chosen), tap=<section>.<row> or tap=<title> (that row selected, and the alert it brings up logged), rows (the row the mod adds to
 // Spotify's settings list and drawer, after each list is emptied of its subviews, counted to the log), ticks (how often
 // the values on screen are read in the next 2.5 s: 0 on a page whose values stand still), minimize and expand (with
-// bars: the player into the minimized tab bar's row and back, where the search field is on the way logged), field (where it is now).
+// bars: the player into the minimized tab bar's row and back, where the search field is on the way logged), field (where it is now),
+// more=<title>,<title>... (whether the last section is More with exactly these rows, to the log).
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
+#import <dlfcn.h>
 #import "Core/SGCore.h"
 #import "Settings/SGPage.h"
 #import "Settings/SGModPage.h"
+#import "Settings/SGMotion.h"
 #import "Settings/SGPageStyle.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 
@@ -50,6 +53,14 @@ __attribute__((constructor(101))) static void harnessClasses(void) {
     if (![NSProcessInfo.processInfo.arguments containsObject:@"rows"]) return;
     objc_registerClassPair(objc_allocateClassPair(UICollectionView.class, kDrawerClass, 0));
     objc_registerClassPair(objc_allocateClassPair(UIViewController.class, kSettingsClass, 0));
+}
+
+// Each hooks the page on the main queue, as Clover does in the app: the one named first is first.
+static void loadExtra(NSString *name) {
+    void *image = dlopen([NSBundle.mainBundle.bundlePath stringByAppendingFormat:@"/%@.dylib", name].fileSystemRepresentation, RTLD_NOW);
+    if (!image) NSLog(@"[harness] %@ did not load: %s", name, dlerror());
+    void (*install)(void) = image ? dlsym(image, "SAPInstallDownloadSettings") : NULL;
+    if (install) dispatch_async(dispatch_get_main_queue(), ^{ install(); });
 }
 
 static BOOL sg_later, sg_opened;
@@ -210,6 +221,7 @@ static void addBars(UIWindow *window) {
         if ([arg isEqualToString:@"redesign"]) SGSetEnabled(SGKeyRedesign, YES);
         else if ([arg isEqualToString:@"warning"]) SGHarnessWarning = YES;
         else if ([arg isEqualToString:@"bars"]) bars = YES;
+        else if ([arg isEqualToString:@"pixie"] || [arg isEqualToString:@"clover"]) loadExtra(arg);
         else if ([arg isEqualToString:@"rtl"]) rtl = YES;
         else if ([arg isEqualToString:@"legacy"]) SGSetEnabled(SGKeyLegacyGlass, YES);
         else if (![arg isEqualToString:@"keep"]) [actions addObject:arg];
@@ -276,6 +288,84 @@ static void addBars(UIWindow *window) {
     CALayer *card = sg_card.layer.presentationLayer;
     NSLog(@"[harness] field at %@: %@ (going to %@), card drop %.1f, list inset %.0f", when, NSStringFromCGRect([field.layer.presentationLayer frame]),
           NSStringFromCGRect(field.frame), card.affineTransform.ty, self.table.contentInset.bottom);
+}
+
+// The rainbow of Redesigned UI's switch goes round once as the page opens and once as it is switched on.
+- (void)runRainbow {
+    UIControl *(^glow)(void) = ^UIControl *{
+        NSMutableArray *found = [NSMutableArray array];
+        findViews(self.table, NSClassFromString(@"SGGlowSwitch"), found);
+        return found.firstObject;
+    };
+    CALayer *(^colors)(void) = ^CALayer *{ return [[glow() valueForKey:@"_ring"] valueForKey:@"_rimColors"]; };
+    // The angle the colors are drawn at, and the turn they have.
+    void (^check)(NSString *, BOOL) = ^(NSString *moment, BOOL turns) {
+        CABasicAnimation *turn = (CABasicAnimation *)[colors() animationForKey:@"turn"];
+        CGFloat angle = [[(colors().presentationLayer ?: colors()) valueForKeyPath:@"transform.rotation.z"] doubleValue];
+        // Core Animation may take an ended turn away late.
+        if (turn && CACurrentMediaTime() > [colors() convertTime:turn.beginTime + turn.duration toLayer:nil]) turn = nil;
+        BOOL right = colors() && (turns ? turn && turn.repeatCount <= 1 && fabs([turn.toValue doubleValue] - 2 * M_PI) < 1e-6 : !turn && fabs(angle) < 1e-3);
+        NSLog(@"[harness] rainbow %@: %@, at %.3f -- %@", moment, turn ? @"turns once" : @"rests", angle, right ? @"ok" : @"WRONG");
+    };
+    void (^at)(NSTimeInterval, dispatch_block_t) = ^(NSTimeInterval seconds, dispatch_block_t block) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), block);
+    };
+    check(@"as the page opens", YES);
+    at(5, ^{
+        check(@"after its turn, where it began", NO);
+        [self.table reloadData];
+    });
+    at(6, ^{
+        check(@"after a reload", NO);
+        [glow() accessibilityActivate];
+    });
+    at(6.3, ^{ check(@"switched on", YES); });
+    at(7.5, ^{ check(@"switched on, in the page's new switch", YES); });
+    at(11, ^{
+        check(@"after that turn, where it began", NO);
+        [glow() accessibilityActivate];
+    });
+    at(12.5, ^{ check(@"switched off", NO); });
+}
+
+// With Keep the rainbow turning on it never ends, until the switch is off. Low Power Mode stops it unless its own switch is on.
+- (void)runEndlessRainbow {
+    static BOOL low;
+    method_setImplementation(class_getInstanceMethod(NSProcessInfo.class, @selector(isLowPowerModeEnabled)), imp_implementationWithBlock(^BOOL(id info) { return low; }));
+    void (^flip)(NSString *, BOOL) = ^(NSString *key, BOOL on) {
+        SGSetEnabled(key, on);
+        [NSNotificationCenter.defaultCenter postNotificationName:SGMotionChangedNotification object:nil];
+    };
+    void (^check)(NSString *, BOOL) = ^(NSString *moment, BOOL turns) {
+        NSMutableArray *found = [NSMutableArray array];
+        findViews(self.table, NSClassFromString(@"SGGlowSwitch"), found);
+        CALayer *colors = [[found.firstObject valueForKey:@"_ring"] valueForKey:@"_rimColors"];
+        CAAnimation *turn = [colors animationForKey:@"turn"];
+        BOOL right = colors && (turns ? turn.repeatCount > 1e6 : !turn);
+        NSLog(@"[harness] rainbow %@: %@ -- %@", moment, turn.repeatCount > 1 ? @"turns on" : turn ? @"turns once" : @"rests", right ? @"ok" : @"WRONG");
+    };
+    void (^at)(NSTimeInterval, dispatch_block_t) = ^(NSTimeInterval seconds, dispatch_block_t block) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), block);
+    };
+    flip(SGKeyMotionLowPower, NO);
+    flip(SGKeyMotionRainbow, YES);
+    check(@"switched to endless", YES);
+    at(6, ^{
+        check(@"endless, after a turn's time", YES);
+        [self.table reloadData];
+    });
+    at(7, ^{
+        check(@"endless, after a reload", YES);
+        low = YES;
+        flip(SGKeyMotionRainbow, YES);
+        check(@"endless, in Low Power Mode", NO);
+        flip(SGKeyMotionLowPower, YES);
+        check(@"endless, in Low Power Mode with its switch", YES);
+        low = NO;
+        flip(SGKeyMotionLowPower, NO);
+        flip(SGKeyMotionRainbow, NO);
+        check(@"switched back", NO);
+    });
 }
 
 - (void)run:(NSString *)action {
@@ -370,6 +460,10 @@ static void addBars(UIWindow *window) {
         [table.delegate tableView:table didSelectRowAtIndexPath:path];
         UIAlertController *alert = (UIAlertController *)self.nav.presentedViewController;
         if ([alert isKindOfClass:UIAlertController.class]) NSLog(@"[harness] alert \"%@\": %@", alert.title, alert.message);
+    } else if ([verb isEqualToString:@"endless"]) {
+        [self runEndlessRainbow];
+    } else if ([verb isEqualToString:@"rainbow"]) {
+        [self runRainbow];
     } else if ([verb isEqualToString:@"top"]) {
         [table setContentOffset:CGPointMake(0, -table.adjustedContentInset.top) animated:NO];
     } else if ([verb isEqualToString:@"later"]) {
@@ -386,6 +480,11 @@ static void addBars(UIWindow *window) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             NSLog(@"[harness] ticks: %lu values read in 2.5 s", (unsigned long)(SGHarnessReads - before));
         });
+    } else if ([verb isEqualToString:@"more"]) {
+        SGModSection *last = ((SGModPage *)self.nav.topViewController).settingsSections.lastObject;
+        NSString *rows = [[last.rows valueForKey:@"title"] componentsJoinedByString:@","];
+        BOOL right = [last.title isEqualToString:@"More"] && [rows isEqualToString:value];
+        NSLog(@"[harness] more %@: the last section is %@ with %@", right ? @"ok" : @"FAILED", last.title, rows);
     } else if ([verb isEqualToString:@"dump"]) {
         NSLog(@"[harness] Redesigned UI stored %d", SGRedesignedUIStored());
         for (NSInteger section = 0; section < table.numberOfSections; section++) {

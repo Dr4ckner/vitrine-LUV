@@ -12,10 +12,20 @@ xcrun -sdk iphonesimulator clang -target ${HARNESS_ARCH:-arm64}-apple-ios17.0-si
     "$OUT"/gen/ModSettings.m "$SRC"/App/Pages.m "$SRC"/App/RedesignHelp.m "$SRC"/App/ModSearchPage.m "$SRC"/Redesigned/Kit/SGRGlass.m "$SRC"/Redesigned/Kit/SGRTokens.m "$SRC"/App/About/Signing.m "$SRC"/Shared/AnimatedArtwork/AnimatedArtworkSettings.m "$SRC"/Redesigned/Kit/SGRAccentSwatches.m \
     "$SRC"/Shared/AnimatedArtwork/SGLyricsClipPicture.m "$SRC"/Shared/LockScreenLyrics/SGLyricsClip.m \
     "$SRC"/Shared/Navigation/SafariLinks.m "$SRC"/Settings/SGPage.m "$SRC"/Settings/SGPageStyle.m "$SRC"/Settings/SGRestartBar.m "$SRC"/Settings/SGModPage.m "$SRC"/Settings/SGPictureCell.m "$SRC"/Redesigned/Kit/SGRMiniatures.m "$SRC"/Settings/SGGlowSwitch.m \
-    "$SRC"/Core/SGLog.m "$SRC"/Core/SGPrefs.m "$SRC"/Core/SGViewTree.m "$SRC"/Core/SGGlass.m "$SRC"/Core/SGLegacyGlass.m "$SRC"/Core/SGGlassTouch.m "$SRC"/Core/SGFlagForce.m "$SRC"/Core/SGUIMode.m \
+    "$SRC"/Core/SGLog.m "$SRC"/Core/SGPrefs.m "$SRC"/Core/SGViewTree.m "$SRC"/Core/SGVitrineMark.m "$SRC"/Core/SGGlass.m "$SRC"/Core/SGLegacyGlass.m "$SRC"/Core/SGGlassTouch.m "$SRC"/Core/SGFlagForce.m "$SRC"/Core/SGUIMode.m \
     -framework UIKit -framework QuartzCore -framework CoreGraphics -framework Foundation \
     -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework CoreImage -framework CoreText -framework Accelerate \
     -o "$OUT/ModSettingsHarness.app/ModSettingsHarness"
+
+# The two extras that add a row of their own, as dylibs beside the app like on the phone (main.m, "pixie" and "clover").
+HERE=$(cd "$(dirname "$0")" && pwd)
+CLOVER="$HERE/../../vendor/clover"
+DYLIB="xcrun -sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator -isysroot $SDK -fobjc-arc -g -O0 -dynamiclib -framework UIKit -framework QuartzCore -framework CoreGraphics -framework Foundation"
+mkdir -p "$OUT/pixie"
+sh "$HERE/../pixie-settings/objects" "$OUT/pixie"
+$DYLIB "$OUT"/pixie/*.o -o "$OUT/ModSettingsHarness.app/pixie.dylib"
+$DYLIB -Wall -Werror -DSG_SHADER_COMPANION=1 -I"$CLOVER/tweak/Sources" -I"$SRC" -I"$CLOVER/harness/shader-port/companion" \
+    "$CLOVER/harness/shader-port/companion/Host.m" "$HERE/clover-stubs.m" -o "$OUT/ModSettingsHarness.app/clover.dylib"
 
 cat > "$OUT/ModSettingsHarness.app/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

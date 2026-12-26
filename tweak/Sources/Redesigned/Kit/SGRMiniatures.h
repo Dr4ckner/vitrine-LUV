@@ -17,14 +17,16 @@ typedef NS_ENUM(NSInteger, SGRMiniature) {
     SGRMiniatureArtistLogo,    // and with the artist's logo
     SGRMiniatureArtists,       // a list of artists
     SGRMiniatureAIBadge,       // and one of them with an AI badge
-    SGRMiniatureCircledTick,   // a track list, the saved ones with a tick in a circle
-    SGRMiniaturePlainTick,     // and with the tick alone
+    SGRMiniatureCircledTick,   // a track list, the saved ones with a tick in a circle and one to add with a circled plus
+    SGRMiniaturePlainTick,     // with the tick and the plus alone
+    SGRMiniatureStarTick,      // and with a star, filled and outlined
     SGRMiniatureLibrary,       // Your Library over a playing song
     SGRMiniatureLibraryColor,  // and in the song's color
     SGRMiniatureBar,           // the foot of a page, the mini player over the tab bar
     SGRMiniatureBarNext,       // with a next button
     SGRMiniatureBarProgress,   // with a progress line
     SGRMiniatureBarCompact,    // a lower one
+    SGRMiniatureVinylCover,    // a page led by a square cover with a vinyl record out from behind it
 };
 
 // Corners are rounded by 0.12 of the width, as a picture card rounds its picture (SGPictureCell.m).
