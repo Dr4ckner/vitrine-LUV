@@ -25,10 +25,6 @@ for tree in now before; do
     shot $tree-sheet-pt -spotifyglass.language pt-BR -show sheet -author 0
     shot $tree-ask-pt -spotifyglass.language pt-BR -show ask -state 1
     [ $tree = now ] || continue
-    shot now-editors-pt -spotifyglass.language pt-BR -show sheet -author 1
     shot now-community-de -spotifyglass.language de -show sheet -author 2
-    shot now-stop-pt -spotifyglass.language pt-BR -show ask -state 2
-    shot now-failed-pt -spotifyglass.language pt-BR -show ask -state 10
-    shot now-sheet-en -spotifyglass.language en -show sheet -author 0
 done
 ls "$OUT"
