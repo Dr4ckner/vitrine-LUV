@@ -7,7 +7,7 @@ SRC=$(cd "$HERE/../../tweak/Sources" && pwd)
 SDK=$(xcrun --sdk macosx --show-sdk-path)
 mkdir -p "$HERE/build"
 xcrun -sdk macosx clang -target arm64-apple-ios17.0-macabi -isysroot "$SDK" -iframework "$SDK/System/iOSSupport/System/Library/Frameworks" -fobjc-arc -g -Wall \
-    -Wno-deprecated-declarations -I"$SRC" "$HERE/check.m" "$HERE/../app-stubs.m" "$SRC/Redesigned/Lyrics/LyricsShare.m" \
+    -Wno-deprecated-declarations -I"$SRC" "$HERE/check.m" "$HERE/../app-stubs.m" "$SRC/Redesigned/Lyrics/LyricsShare.m" "$SRC/Redesigned/Lyrics/LyricsCards.m" \
     "$SRC/Shared/Lyrics/KaraokeLines.m" "$SRC/Shared/Lyrics/KaraokeTiming.m" "$SRC/Shared/Lyrics/KaraokeBody.m" "$SRC/Shared/Lyrics/Romanise.m" "$SRC/Shared/AdBlock/Protobuf.m" \
-    -framework UIKit -framework CoreGraphics -framework QuartzCore -framework CoreText -framework NaturalLanguage -framework Foundation -o "$HERE/build/lyrics-share-check"
+    -framework UIKit -framework CoreImage -framework CoreGraphics -framework QuartzCore -framework CoreText -framework NaturalLanguage -framework Foundation -o "$HERE/build/lyrics-share-check"
 "$HERE/build/lyrics-share-check" "$HERE/build"

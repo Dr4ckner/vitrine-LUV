@@ -2,7 +2,9 @@
 // Launched with "editor" it goes on to the second page; with "opcoes" it also moves that page's controls, taps Copy
 // and writes what reached the pasteboard to Documents/copiada.png. With "tamanhos" it lays the editor out at the size of
 // every iPhone, in windows of its own, and writes a picture of each and Documents/tamanhos.txt, whose last line says
-// whether everything had room. A real iPhone Duo's bars and fold are not in it.
+// whether everything had room. With "cartoes" it writes each look's picture, on this cover and on a white one, to
+// Documents/cartao-….png. A real iPhone Duo's bars and fold are not in it.
+#import "Redesigned/Lyrics/LyricsCards.h"
 #import "Redesigned/Lyrics/LyricsShare.h"
 #import "Redesigned/Kit/SGRBridges.h"
 #import "Redesigned/Kit/SGRPalette.h"
@@ -38,11 +40,22 @@ void SGLogWrite(NSString *message) {}
 static NSString *const kSong = @"spotify:track:teste";
 UIImage *SGRNowPlayingArtwork(NSString **trackURI, NSString **identity) {
     if (trackURI) *trackURI = kSong;
+    // A sunset over water, drawn here.
     return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(300, 300)] imageWithActions:^(UIGraphicsImageRendererContext *context) {
-        [[UIColor colorWithRed:0.72 green:0.56 blue:0.42 alpha:1] setFill];
-        [context fillRect:CGRectMake(0, 0, 300, 300)];
-        [[UIColor colorWithRed:0.25 green:0.18 blue:0.15 alpha:1] setFill];
-        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(80, 90, 140, 140)] fill];
+        NSArray *sky = @[(id)[UIColor colorWithRed:0.23 green:0.09 blue:0.31 alpha:1].CGColor, (id)[UIColor colorWithRed:0.64 green:0.16 blue:0.47 alpha:1].CGColor,
+                         (id)[UIColor colorWithRed:1 green:0.44 blue:0.34 alpha:1].CGColor, (id)[UIColor colorWithRed:1 green:0.71 blue:0.38 alpha:1].CGColor];
+        CGFloat stops[] = {0, 0.45, 0.8, 1};
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        CGGradientRef gradient = CGGradientCreateWithColors(space, (__bridge CFArrayRef)sky, stops);
+        CGContextDrawLinearGradient(context.CGContext, gradient, CGPointZero, CGPointMake(0, 195), kCGGradientDrawsAfterEndLocation);
+        [[UIColor colorWithRed:1 green:0.86 blue:0.55 alpha:1] setFill];
+        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(75, 105, 90, 90)] fill];
+        [[UIColor colorWithRed:0.45 green:0.16 blue:0.36 alpha:1] setFill];
+        [context fillRect:CGRectMake(0, 192, 300, 108)];
+        [[UIColor colorWithRed:1 green:0.80 blue:0.55 alpha:0.6] setFill];
+        for (int i = 0; i < 9; i++) [context fillRect:CGRectMake(85 + (i * 13) % 20, 200 + i * 9, 70 - i * 5, 2)];
+        CGGradientRelease(gradient);
+        CGColorSpaceRelease(space);
     }];
 }
 SPTPlayerState *SGPlayerState(void) { return nil; }
@@ -104,7 +117,7 @@ static void copyCard(UIViewController *page) {
 - (instancetype)initWithTexts:(NSArray<NSString *> *)texts song:(NSString *)song artist:(NSString *)artist cover:(UIImage *)cover ground:(UIColor *)ground;
 @end
 
-typedef struct { const char *name; CGFloat width, height; UIEdgeInsets safe; } PhoneSize;
+typedef struct { const char *name; CGFloat width, height; UIEdgeInsets safe; int look; } PhoneSize;
 
 // The sheet's own size and safe area: the screen's less the gap above it.
 static const PhoneSize kSizes[] = {
@@ -114,6 +127,10 @@ static const PhoneSize kSizes[] = {
     {"17", 402, 802, {0, 0, 34, 0}}, {"17-pro-max", 440, 884, {0, 0, 34, 0}}, {"17-pro-max-deitado", 956, 440, {0, 62, 21, 62}},
     {"duo-fechado", 466, 658, {0, 0, 34, 84}}, {"duo-fechado-deitado", 678, 446, {0, 0, 34, 84}},
     {"duo-aberto", 951, 655, {0, 0, 34, 84}}, {"duo-aberto-em-pe", 669, 869, {0, 0, 34, 0}},
+    {"15-original", 393, 783, {0, 0, 34, 0}, 0}, {"15-capa", 393, 783, {0, 0, 34, 0}, 1}, {"15-desfoque", 393, 783, {0, 0, 34, 0}, 2},
+    {"15-poster", 393, 783, {0, 0, 34, 0}, 3}, {"15-vinil", 393, 783, {0, 0, 34, 0}, 4},
+    {"duo-aberto-capa", 951, 655, {0, 0, 34, 84}, 1}, {"duo-aberto-desfoque", 951, 655, {0, 0, 34, 84}, 2},
+    {"duo-aberto-poster", 951, 655, {0, 0, 34, 84}, 3}, {"duo-aberto-vinil", 951, 655, {0, 0, 34, 84}, 4},
 };
 
 static NSString *documents(void) { return NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject; }
@@ -139,7 +156,11 @@ static void laySizesFrom(NSUInteger index, NSMutableString *report, BOOL good) {
     UIEdgeInsets own = window.safeAreaInsets;
     nav.additionalSafeAreaInsets = UIEdgeInsetsMake(size.safe.top - own.top, size.safe.left - own.left, size.safe.bottom - own.bottom, size.safe.right - own.right);
     [window layoutIfNeeded];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+    if (size.look) each(page.view, ^(UIView *view) {
+        if ([view isKindOfClass:NSClassFromString(@"SGRLyricsLookButton")] && view.tag == size.look) [(UIControl *)view sendActionsForControlEvents:UIControlEventTouchUpInside];
+    });
+    // The Intel Mac takes a while over the first blur and the small cards.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         UIView *preview = nil, *controls = nil;
         for (UIView *view in page.view.subviews) {
             if ([view isKindOfClass:UIImageView.class]) preview = view;
@@ -159,13 +180,37 @@ static void laySizesFrom(NSUInteger index, NSMutableString *report, BOOL good) {
     });
 }
 
+static void writeCards(void) {
+    UIImage *white = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(300, 300)] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [UIColor.whiteColor setFill];
+        [context fillRect:CGRectMake(0, 0, 300, 300)];
+    }];
+    NSArray<NSString *> *lines = @[@"Um barco de papel no quintal", @"Desceu a rua com a chuva", @"Levou meu nome escrito a giz", @"E um bilhete pra lua"];
+    NSArray<UIImage *> *covers = @[SGRNowPlayingArtwork(NULL, NULL), white];
+    for (NSUInteger i = 0; i < covers.count; i++) {
+        UIColor *ground = SGRCardShade(SGRCardColorOf(covers[i]), 0.68, 1.2);
+        for (NSInteger look = 0; look < SGRCardLookCount; look++) {
+            UIImage *picture = SGRCardPicture(look, lines, @"Barco de Papel", @"Artista de Teste", covers[i], SGRCardBackdrop(covers[i]), ground,
+                                              (SGRCardType){26, look == SGRCardLookPoster ? UIFontWeightBlack : UIFontWeightBold, NSTextAlignmentLeft});
+            [UIImagePNGRepresentation(picture) writeToFile:[documents() stringByAppendingFormat:@"/cartao-%ld%s.png", (long)look, i ? "-branca" : ""] atomically:YES];
+        }
+    }
+}
+
 @interface TestApp : UIResponder <UIApplicationDelegate>
-@property (nonatomic, strong) UIWindow *window;
 @end
 
 @implementation TestApp
-- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
-    self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+@end
+
+// An app built with the iOS 27 SDK opens only through a scene (Info.plist names this one).
+@interface TestScene : UIResponder <UIWindowSceneDelegate>
+@property (nonatomic, strong) UIWindow *window;
+@end
+
+@implementation TestScene
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connection {
+    self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
     root = [UIViewController new];
     root.view.backgroundColor = UIColor.darkGrayColor;
     self.window.rootViewController = root;
@@ -177,6 +222,11 @@ static void laySizesFrom(NSUInteger index, NSMutableString *report, BOOL good) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         if ([NSProcessInfo.processInfo.arguments containsObject:@"tamanhos"]) {
             laySizesFrom(0, [NSMutableString string], YES);
+            return;
+        }
+        if ([NSProcessInfo.processInfo.arguments containsObject:@"cartoes"]) {
+            writeCards();
+            ready(@"cartoes");
             return;
         }
         SGRShareLyrics(lines, lines[1], @"teste");
@@ -206,7 +256,6 @@ static void laySizesFrom(NSUInteger index, NSMutableString *report, BOOL good) {
             });
         });
     });
-    return YES;
 }
 @end
 

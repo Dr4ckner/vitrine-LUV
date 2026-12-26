@@ -7,9 +7,9 @@ APP="$HERE/build/LetraTeste.app"
 mkdir -p "$APP"
 cp "$HERE/Info.plist" "$APP/"
 xcrun -sdk iphonesimulator clang -target "$(uname -m)-apple-ios17.0-simulator" -isysroot "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
-    -fobjc-arc -g -Wno-deprecated-declarations -I"$SRC" "$HERE/main.m" "$SRC/Core/Languages/pt_BR.m" "$SRC/Redesigned/Lyrics/LyricsShare.m" \
+    -fobjc-arc -g -Wno-deprecated-declarations -I"$SRC" "$HERE/main.m" "$SRC/Core/Languages/pt_BR.m" "$SRC/Redesigned/Lyrics/LyricsShare.m" "$SRC/Redesigned/Lyrics/LyricsCards.m" \
     "$SRC/Shared/Lyrics/KaraokeLines.m" "$SRC/Shared/Lyrics/KaraokeTiming.m" "$SRC/Shared/Lyrics/KaraokeBody.m" "$SRC/Shared/Lyrics/Romanise.m" "$SRC/Shared/AdBlock/Protobuf.m" \
-    -framework UIKit -framework CoreGraphics -framework QuartzCore -framework CoreText -framework NaturalLanguage -framework Foundation -o "$APP/LetraTeste"
+    -framework UIKit -framework CoreImage -framework CoreGraphics -framework QuartzCore -framework CoreText -framework NaturalLanguage -framework Foundation -o "$APP/LetraTeste"
 codesign -s - -f "$APP"
 [ "${HARNESS_BUILD_ONLY:-0}" = 0 ] || exit 0
 xcrun simctl list devices available
@@ -19,21 +19,21 @@ PHONE=${UDID:-}
 xcrun simctl boot "$PHONE" || true
 xcrun simctl bootstatus "$PHONE"
 xcrun simctl install "$PHONE" "$APP"
-for page in lista editor opcoes; do
+for page in lista editor cartoes opcoes; do
     xcrun simctl launch --terminate-running-process "$PHONE" teste.vitrine.letra "$page"
     READY="$(xcrun simctl get_app_container "$PHONE" teste.vitrine.letra data)/Documents/pronto-$page"
     for _ in $(seq 180); do [ -f "$READY" ] && break; sleep 1; done
     [ -f "$READY" ] || { echo "$page did not open"; exit 1; }
-    xcrun simctl io "$PHONE" screenshot "$HERE/build/$page.png"
+    "$HERE/../../scripts/sim-shot.sh" "$PHONE" "$HERE/build/$page.png"
 done
 DATA="$(xcrun simctl get_app_container "$PHONE" teste.vitrine.letra data)/Documents"
 # Written once the page is open and has its controls moved, which a slow Mac takes longer over.
 for _ in $(seq 60); do [ -f "$DATA/copiada.png" ] && break; sleep 1; done
-cp "$DATA/copiada.png" "$HERE/build/"
-# The editor at the size of every iPhone: a second each, on this one simulator.
+cp "$DATA/copiada.png" "$DATA"/cartao-*.png "$HERE/build/"
+# The editor at the size of every iPhone: a few seconds each, on this one simulator.
 rm -f "$DATA/tamanhos.txt"
 xcrun simctl launch --terminate-running-process "$PHONE" teste.vitrine.letra tamanhos
-for _ in $(seq 60); do [ -f "$DATA/tamanhos.txt" ] && break; sleep 1; done
+for _ in $(seq 240); do [ -f "$DATA/tamanhos.txt" ] && break; sleep 1; done
 cp "$DATA"/tamanho-*.png "$HERE/build/"
 cat "$DATA/tamanhos.txt"
 tail -1 "$DATA/tamanhos.txt" | grep -qx OK
