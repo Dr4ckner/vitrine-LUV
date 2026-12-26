@@ -226,6 +226,7 @@ static void moveLines(NSTimeInterval delay, void (^place)(void), void (^done)(vo
     NSInteger _browseBreak;
     CADisplayLink *_link;
     NSString *_linkState;        // what the log last said of the link (tellLink:)
+    BOOL _saves, _skipped;       // Low Power Mode, and the last frame left out for it (tick)
     NSTimer *_poll;              // looking a few times a second while the link is paused, nothing on the page moving
     CFTimeInterval _stirredAt;   // when something last set the page moving
     NSString *_track;
@@ -363,9 +364,16 @@ static void moveLines(NSTimeInterval delay, void (^place)(void), void (^done)(vo
     // active and the page can still be seen.
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(scheduleLink) name:UIApplicationDidBecomeActiveNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(scheduleLink) name:UIApplicationDidEnterBackgroundNotification object:nil];
+    // Reported off the main thread.
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(powerChanged) name:NSProcessInfoPowerStateDidChangeNotification object:nil];
+    _saves = NSProcessInfo.processInfo.lowPowerModeEnabled;
     // Nor is it seen under the landscape player's window, which has a card of its own.
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(coverChanged) name:SGRCoveringWindowDidChangeNotification object:nil];
     return self;
+}
+
+- (void)powerChanged {
+    dispatch_async(dispatch_get_main_queue(), ^{ self->_saves = NSProcessInfo.processInfo.lowPowerModeEnabled; });
 }
 
 // Karaoke's settings switched the mic off or on: hidden at once, Karaoke itself as it was.
@@ -1799,7 +1807,12 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
     // A page at rest draws nothing new, a paused one or one between changes of what is sung: once what was last
     // set moving has finished, and the song moves nothing as of the last frame (movesSoon:), a few frames a second
     // still watch the track, its lines and the clock, and whatever moves, or is about to, stirs it back.
-    if (_seekAt || _scroll.isTracking || _scroll.isDecelerating) [self stir];
+    BOOL touched = _seekAt || _scroll.isTracking || _scroll.isDecelerating;
+    // In Low Power Mode every other frame is left out, but under a finger: the words go on filling, with half the drawing.
+    // The link keeps its rate, as a lower one would hold back what else moves (see scheduleLink).
+    _skipped = _saves && !touched && _link && !_link.paused && !_skipped;
+    if (_skipped) return;
+    if (touched) [self stir];
     else if (_link && !_link.paused && [self frameTime] - _stirredAt > kCalmAfter
              && (!_tops || _plain || ![self playing:[self frameTime]] || ![self movesSoon:_clock])) [self calmDown];
     NSString *track = _sample ? @"sample" : SGKaraokePlayingTrack();

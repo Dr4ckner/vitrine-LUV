@@ -1,6 +1,6 @@
 #!/bin/sh
-# build.sh [new|old]: the lyrics harness against this checkout's sources, or against HEAD's (old), for
-# a before and after of the same song on the same clock.
+# build.sh [new|old]: the lyrics harness against this checkout's sources, or against HEAD's (old; BASE names
+# another commit), for a before and after of the same song on the same clock. ARCH=x86_64 on an Intel Mac.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
@@ -11,7 +11,7 @@ rm -rf "$OUT"; mkdir -p "$APP"
 
 SRC=$REPO/tweak/Sources
 if [ "$VARIANT" = old ]; then
-    git -C "$REPO" archive HEAD tweak/Sources | tar -x -C "$OUT"
+    git -C "$REPO" archive "${BASE:-HEAD}" tweak/Sources | tar -x -C "$OUT"
     SRC=$OUT/tweak/Sources
 fi
 
@@ -19,7 +19,7 @@ mkdir -p "$OUT/gen"
 "$THEOS/bin/logos.pl" -c generator=internal "$SRC/Shared/Player/PlayerEvents.x" > "$OUT/gen/PlayerEvents.m"
 
 SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
-xcrun -sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator -fobjc-arc -g ${OPT:--O0} \
+xcrun -sdk iphonesimulator clang -target ${ARCH:-arm64}-apple-ios17.0-simulator -fobjc-arc -g ${OPT:--O0} \
     -I"$SRC" -I"$SRC/Redesigned/Lyrics" -isysroot "$SDK" -Wall -Wno-deprecated-declarations \
     -DSG_REAL_PLAYER_EVENTS=1 -I"$SRC/Shared/Player" "$OUT/gen/PlayerEvents.m" \
     "$HERE/main.m" "$HERE/../scene.m" "$HERE/stubs.m" \
