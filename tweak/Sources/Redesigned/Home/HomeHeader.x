@@ -25,6 +25,7 @@
 #import "Shared/Navigation/StockTabs.h"
 #import "Shared/Player/PlayerEvents.h"
 #import "Home.h"
+#import "HomeHero.h"
 
 static char kTitleKey, kPillGlassKey, kPillDimKey, kGlassKey, kButtonsKey, kConnectKey, kTintKey, kWatchKey;
 // The title row's pill: a glass capsule around the filter button and the avatar, 44pt tall, as the reference has

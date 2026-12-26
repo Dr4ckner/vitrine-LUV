@@ -22,6 +22,7 @@
 #import "Shared/Player/PlayerState.h"
 #import "Shared/Player/SGPlace.h"
 #import "Home.h"
+#import "HomeHero.h"
 
 // The card's height under the header: a share of the page's width, with the header's 112pt over it a cover a little taller
 // than wide, and never more than a share of the page's height, so the shortcuts are on the first screen.

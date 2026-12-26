@@ -31,6 +31,7 @@
 #import "Settings/SGModPage.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Home.h"
+#import "HomeHero.h"
 
 // kWidestCard is for the iPad: 60% of its page is a card taller than the screen when it is held sideways.
 static const CGFloat kCardShare = 0.6, kWidestCard = 320, kFooter = 76, kSmallest = 80, kHeading = 40;
@@ -715,7 +716,7 @@ static UILabel *footerLabel(UIColor *color) {
 static NSArray<UILabel *> *spotifyLabels(UIView *card, SGRLargeCardParts *parts) {
     NSMutableArray<UILabel *> *labels = [NSMutableArray array];
     SGForEachView(card, ^(UIView *v) {
-        if (![v isKindOfClass:UILabel.class] || v == parts.lead || v == parts.second || v.superview == parts.hero) return;
+        if (![v isKindOfClass:UILabel.class] || v == parts.lead || v == parts.second || (parts.hero && [v isDescendantOfView:parts.hero])) return;
         if (((UILabel *)v).text.length && SGShownUnder(v, card)) [labels addObject:(UILabel *)v];
     });
     return [labels sortedArrayUsingComparator:^NSComparisonResult(UILabel *a, UILabel *b) {
