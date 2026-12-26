@@ -16,6 +16,7 @@
 //     HomeTiles.m      a shortcut tile's picture run across the tile, blurred behind its title
 //     HomeTopPicks.x   Top picks: the shelf nearest the top drawn large and moved above the shortcuts, each card
 //                      the cover over a footer in its color
+//     HomeHero.m       the cover at the top: what a large card draws from edge to edge, and the page in its colors
 //     MadeForYouCovers.x  Made For You, a Hub page opened from Home: its cards' covers at Home's radius
 //     HomeMovingCovers.m  the album cards whose covers move while Home rests, each read by HomeCardAlbum.swift
 //     HomePerf.x       FLEX builds: the frames of each scroll of Home and the time the hooks above took
@@ -46,6 +47,10 @@ BOOL SGRHomeFollowingFeed(UIView *view);
 // Top picks keeps Spotify's heading over its cards (drawn at the size of the other shelves' headings, HomeHeadings.x)
 // when set; unset, the heading and the band it takes go. Read at launch.
 #define SGRKeyHomeTopPicksHeading @"spotifyglass.redesign.home.topPicksHeading"
+// Top picks one at a time, the cover from the top of the screen to both sides under Spotify's filters, and the page in its
+// colors (HomeHero.m). On until switched off; read at launch. Needs Top picks, iOS 26, a phone, and no app look.
+#define SGRKeyHomeHero @"spotifyglass.redesign.home.hero"
+BOOL SGRHomeHero(void);
 // The title row stays where it is as the feed scrolls under it, over the feed's hard top edge shaped to the row
 // (HomeHeader.x), rather than rising and fading away. Off until switched on; read at launch.
 #define SGRKeyHomeKeepTitle @"spotifyglass.redesign.home.keepTitle"
@@ -113,6 +118,21 @@ void SGRHomeTintForCover(UIImage *image, void (^completion)(UIColor *color));
 // cover's color under the cover. NO, and the card left as Spotify's, for one at Spotify's own size.
 BOOL SGRHomeStyleLargeCard(UIView *card);
 UIImageView *SGRHomeLargeCardCover(UIView *card);   // what it draws the cover with; nil for a card at Spotify's own size
+
+// HomeHero.m, for the shelf's cards while SGRHomeHero().
+CGFloat SGRHomeHeroBody(CGSize page);            // a card's height under the header
+@interface SGRHomeHeroView : UIView
+@property (nonatomic, readonly) UIImageView *coverView;
+- (void)showCover:(UIImage *)image;              // reads the light of a new picture; the caller sets it on coverView
+- (void)setKind:(NSString *)kind title:(NSString *)title line:(NSString *)line link:(NSString *)link;
+- (void)placeOver:(UIView *)card shelf:(UIView *)shelf page:(UIScrollView *)page;   // over the card, on to the page's top and sides
+- (NSArray<UIAccessibilityCustomAction *> *)actions;   // Play and Show all, for the button that VoiceOver reads the card by
+@end
+void SGRHomePlaceBackdrop(UIView *page);         // at the back of the page's view
+void SGRHomeShowBackdrop(UIImage *cover);        // nil takes the color away
+// The item's picture at 640 pixels, at once when it is known. Not called back when it cannot be had, or `card` asked for another since.
+void SGRHomeSharpCover(UIView *card, NSString *link, void (^done)(UIImage *cover));
+void SGRHomeHeroPlaced(void);                    // HomeTopPicks.x: the feed has another top inset, the cards on screen place theirs again
 
 // Whether `view` is in the shelf Top picks draws large (HomeTopPicks.x), whose heading goes unless Show Top picks
 // heading is on (HomeHeadings.x).

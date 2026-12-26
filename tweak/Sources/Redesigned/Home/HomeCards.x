@@ -55,12 +55,42 @@ static void settle(UIView *button) {
     for (UIView *sub in button.subviews) [sub layoutIfNeeded];
 }
 
+// With the cover at the top (HomeHero.m) a shelf's card stands on a sheet of the page's own color, lighter, with the rim glass
+// has: a plain fill, as HomeTiles.m says of its tiles. A little larger than the card, which Spotify sizes to its cover.
+static const CGFloat kSheetOut = 6, kSheetRadius = 18, kSheetFill = 0.10, kSheetEdge = 0.16;
+static char kSheetKey;
+
+static void sheet(UIView *card, BOOL shown) {
+    UIView *sheet = objc_getAssociatedObject(card, &kSheetKey);
+    if (!shown) {
+        if (!sheet) return;
+        [sheet removeFromSuperview];
+        objc_setAssociatedObject(card, &kSheetKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    if (!sheet) {
+        sheet = [UIView new];
+        sheet.userInteractionEnabled = NO;
+        sheet.accessibilityElementsHidden = YES;
+        sheet.backgroundColor = [UIColor colorWithWhite:1 alpha:kSheetFill];
+        sheet.layer.borderColor = [UIColor colorWithWhite:1 alpha:SGRIncreaseContrast() ? 0.5 : kSheetEdge].CGColor;
+        sheet.layer.borderWidth = 1 / MAX(1, card.traitCollection.displayScale);
+        roundCorners(sheet, kSheetRadius);
+        objc_setAssociatedObject(card, &kSheetKey, sheet, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (sheet.superview != card) [card insertSubview:sheet atIndex:0];
+    CGRect frame = CGRectInset(card.bounds, -kSheetOut, -kSheetOut);
+    if (!CGRectEqualToRect(sheet.frame, frame)) sheet.frame = frame;
+    if (card.clipsToBounds) card.clipsToBounds = NO;
+}
+
 static void style(UIView *button) {
     NSString *identifier = button.accessibilityIdentifier;
     // Spotify reuses a button across kinds (a tile's became a shelf card on the phone, 2026-10-11): what the other
     // kind put on it comes off first.
     if ([identifier isEqualToString:@"Shortcut.Card.Home"]) {
         settle(button);
+        sheet(button, NO);
         SGRHomeStyleLargeCard(button);
         CGFloat radius = SGRHomeLook() ? SGRHomeTileRadius : SGRRadiusCover;
         roundCorners(button, radius);
@@ -71,7 +101,9 @@ static void style(UIView *button) {
     if ([identifier isEqualToString:@"Components.UI.HomeCard"]) {
         settle(button);
         SGRHomeUnstyleTile(button);
-        if (!SGRHomeStyleLargeCard(button)) roundCover(button);
+        BOOL large = SGRHomeStyleLargeCard(button);
+        if (!large) roundCover(button);
+        if (SGRHomeHero()) sheet(button, !large && button.bounds.size.width >= kCoverMinWidth);
         SGRHomeNoteMovingCard(button, NO);
         return;
     }

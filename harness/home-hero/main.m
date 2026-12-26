@@ -1,0 +1,434 @@
+// Home with the cover at the top (Redesigned/Home/HomeHero.m) in an app of its own: the hooks of HomeTopPicks.x, HomeHeader.x,
+// HomeSections.x, HomeHeadings.x and HomeCards.x run for real, over stand-ins that carry the names, the identifiers and the
+// tree of Spotify's views as those files describe them. The covers are drawn for this. What this cannot tell is whether
+// Spotify's own views still are as described: that takes Spotify.
+//
+// Launch words: `duo-closed`, `duo-open` (a window of that size and its safe area, scaled down to this phone's screen),
+// `second` (the next cover, by the shelf's own snap), `down` (scrolled), `rtl`. Settings go in as -key value.
+#import <UIKit/UIKit.h>
+#import "Core/SGPrefs.h"
+#import "Headers/SPTPlayer.h"
+#import "Redesigned/Home/Home.h"
+
+@interface SGHarnessSimpleCard : UIView
+- (void)show:(NSString *)link title:(NSString *)title;
+@end
+
+#define NAMED(name) __attribute__((objc_runtime_name(name)))
+
+static BOOL word(NSString *word) { return [NSProcessInfo.processInfo.arguments containsObject:word]; }
+
+static UIImage *coverNamed(NSString *name) {
+    return [UIImage imageWithContentsOfFile:[NSBundle.mainBundle pathForResource:name ofType:@"jpg" inDirectory:@"covers"]];
+}
+
+static NSArray<NSArray<NSString *> *> *albums(void) {   // the picture, the name, the artist
+    return @[@[@"mare", @"Maré Alta", @"Lia Serrano"], @[@"serra", @"Serra Acima", @"Trio Ipê"], @[@"noturno", @"Noturno", @"Vale Negro"],
+             @[@"volta", @"Volta.", @"Kaio Brandt"], @[@"pele", @"Pele", @"Dandara Reis"], @[@"flor", @"Flor de Vidro", @"Nina Alvorada"],
+             @[@"domingo", @"Domingo Lento", @"Vários artistas"], @[@"liquido", @"Líquido", @"Orbe"], @[@"foco", @"Foco profundo", @"Vários artistas"],
+             @[@"rodo", @"Rodoviária 82", @"Os Cometas"], @[@"treino", @"Treino", @"Vários artistas"], @[@"curtidas", @"Músicas Curtidas", @"Playlist"]];
+}
+
+#pragma mark - Spotify's classes, by name
+
+NAMED("_TtC19LegacyUI_ECMCoreKit31InteractableLayoutBackingButton") @interface Backing : UIButton @end
+@implementation Backing
+- (void)layoutSubviews { [super layoutSubviews]; }
+- (void)didMoveToWindow { [super didMoveToWindow]; }
+@end
+NAMED("SPTEncoreLabel") @interface Label : UILabel @end
+@implementation Label
+- (void)didMoveToWindow { [super didMoveToWindow]; }
+@end
+NAMED("_TtC11Home_ECMKit36ShortcutCardHomePlayingIndicatorView") @interface Indicator : UIView @end
+@implementation Indicator
+- (void)setHidden:(BOOL)hidden { [super setHidden:hidden]; }
+@end
+NAMED("_TtCOOOE11Home_ECMKitO19LegacyUI_ECMCoreKit10Components18SectionHeadingHome2UI7Private28NoIntrinsicContentSizeButton") @interface HeadingButton : UIButton @end
+@implementation HeadingButton
+- (void)layoutSubviews { [super layoutSubviews]; }
+@end
+NAMED("_TtC16Home_CarouselKit29TouchCancellingCollectionView") @interface Shelf : UICollectionView @end
+@implementation Shelf
+- (void)layoutSubviews { [super layoutSubviews]; }
+- (void)setContentSize:(CGSize)size { [super setContentSize:size]; }
+- (NSArray *)accessibilityElements { return [super accessibilityElements]; }
+@end
+NAMED("_TtGC12Element_List18ElementContentViewV16Home_EvoPageImpl13HomeStructure_") @interface Content : UIView @end
+@implementation Content @end
+NAMED("_TtC27Home_AnchorsAndShortcutsKit8Shortcut") @interface ShortcutContent : UIView @end
+@implementation ShortcutContent @end
+NAMED("_TtC19Home_FunkisPageImpl17HomeHeaderElement") @interface HeaderElement : UIView @end
+@implementation HeaderElement @end
+NAMED("_TtC19Home_FunkisPageImpl14HomeHeaderView") @interface HeaderView : UIView @end
+@implementation HeaderView @end
+
+// A section of the page: as tall as the list in it lays out.
+NAMED("_TtC12Element_List18CollectionViewCell") @interface Section : UICollectionViewCell @end
+@implementation Section
+- (UICollectionView *)root { return (UICollectionView *)self.contentView.subviews.firstObject.subviews.firstObject.subviews.firstObject; }
+- (void)hold:(UICollectionView *)root {
+    [self.contentView.subviews.firstObject removeFromSuperview];
+    UIView *content = [[Content alloc] initWithFrame:self.contentView.bounds], *element = [[UIView alloc] initWithFrame:content.bounds];
+    root.frame = element.bounds;
+    for (UIView *v in @[content, element, root]) v.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    content.clipsToBounds = element.clipsToBounds = YES;
+    [element addSubview:root];
+    [content addSubview:element];
+    [self.contentView addSubview:content];
+}
+- (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes {
+    UICollectionViewLayoutAttributes *fitting = [attributes copy];
+    [self layoutIfNeeded];
+    [self.root layoutIfNeeded];
+    fitting.size = CGSizeMake(attributes.size.width, ceil(self.root.collectionViewLayout.collectionViewContentSize.height));
+    return fitting;
+}
+@end
+
+#pragma mark - cards and tiles
+
+static UIView *pictureIn(UIView *square, UIImage *cover) {
+    UIView *holder = [[UIView alloc] initWithFrame:square.bounds];
+    holder.accessibilityIdentifier = @"Encore.ImageView";
+    UIImageView *image = [[UIImageView alloc] initWithImage:cover];
+    image.frame = holder.bounds;
+    holder.autoresizingMask = image.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [holder addSubview:image];
+    [square addSubview:holder];
+    return holder;
+}
+
+static Label *label(NSString *text, CGFloat size, UIFontWeight weight, UIColor *color, CGRect frame) {
+    Label *label = [[Label alloc] initWithFrame:frame];
+    label.accessibilityIdentifier = @"Encore.Label-internal";
+    label.text = text;
+    label.font = [UIFont systemFontOfSize:size weight:weight];
+    label.textColor = color;
+    return label;
+}
+
+@interface CardCell : UICollectionViewCell
+@end
+@implementation CardCell
+- (void)show:(NSArray<NSString *> *)album {
+    [self.contentView.subviews.firstObject removeFromSuperview];
+    SGHarnessSimpleCard *element = [[SGHarnessSimpleCard alloc] initWithFrame:self.contentView.bounds];
+    [element show:[@"spotify:album:harness-" stringByAppendingString:album[0]] title:album[1]];
+    Backing *card = [[Backing alloc] initWithFrame:element.bounds];
+    element.autoresizingMask = card.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    card.accessibilityIdentifier = @"Components.UI.HomeCard";
+    card.accessibilityLabel = [NSString stringWithFormat:@"%@, %@", album[1], album[2]];
+    [card addSubview:pictureIn([[UIView alloc] initWithFrame:CGRectMake(0, 0, 149, 149)], coverNamed(album[0]))];
+    card.subviews.firstObject.autoresizingMask = UIViewAutoresizingNone;
+    [card addSubview:label(album[1], 13, UIFontWeightMedium, UIColor.whiteColor, CGRectMake(0, 155, 149, 18))];
+    [card addSubview:label([@"Álbum • " stringByAppendingString:album[2]], 12, UIFontWeightRegular, [UIColor colorWithWhite:0.7 alpha:1], CGRectMake(0, 174, 149, 16))];
+    [element addSubview:card];
+    [self.contentView addSubview:element];
+    self.contentView.clipsToBounds = YES;
+}
+@end
+
+@interface TileCell : UICollectionViewCell
+@end
+@implementation TileCell
+- (void)show:(NSArray<NSString *> *)album {
+    [self.contentView.subviews.firstObject removeFromSuperview];
+    ShortcutContent *content = [[ShortcutContent alloc] initWithFrame:self.contentView.bounds];
+    CGFloat side = content.bounds.size.height, width = content.bounds.size.width;
+    Backing *tile = [[Backing alloc] initWithFrame:content.bounds];
+    tile.accessibilityIdentifier = @"Shortcut.Card.Home";
+    tile.clipsToBounds = YES;
+    UIView *fill = [[UIView alloc] initWithFrame:tile.bounds], *row = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width - 8, side)];
+    fill.backgroundColor = [UIColor colorWithWhite:1 alpha:0.10];
+    UIView *square = [[UIView alloc] initWithFrame:CGRectMake(0, 0, side, side)];
+    pictureIn(square, coverNamed(album[0]));
+    Label *title = label(album[1], 13, UIFontWeightBold, UIColor.whiteColor, CGRectMake(side + 8, 0, width - side - 24, side));
+    title.accessibilityIdentifier = @"Shortcut.Card.Home.Content.title-internal";
+    [row addSubview:square];
+    [row addSubview:title];
+    [tile addSubview:fill];
+    [tile addSubview:row];
+    [content addSubview:tile];
+    [self.contentView addSubview:content];
+}
+@end
+
+@interface Heading : UICollectionReusableView
+@end
+@implementation Heading
+- (void)show:(NSString *)text {
+    [self.subviews.firstObject removeFromSuperview];
+    UIView *heading = [[UIView alloc] initWithFrame:self.bounds];
+    heading.accessibilityIdentifier = @"Components.UI.SectionHeadingHome";
+    HeadingButton *button = [[HeadingButton alloc] initWithFrame:CGRectMake(0, 6, self.bounds.size.width - 80, 22)];
+    [button addSubview:label(text, 17, UIFontWeightBold, UIColor.whiteColor, CGRectMake(0, 0, 300, 21))];
+    UIButton *all = [[UIButton alloc] initWithFrame:CGRectMake(self.bounds.size.width - 76, 6, 76, 22)];
+    all.accessibilityIdentifier = @"Components.UI.NavigationButtonHome";
+    [all setTitle:@"Mostrar tudo" forState:UIControlStateNormal];
+    all.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+    [heading addSubview:button];
+    [heading addSubview:all];
+    [self addSubview:heading];
+}
+@end
+
+@interface Source : NSObject <UICollectionViewDataSource>
+@property (nonatomic, copy) NSArray<NSArray<NSString *> *> *albums;
+@property (nonatomic, copy) NSString *heading;   // nil for the shortcuts
+@end
+@implementation Source
+- (NSInteger)collectionView:(UICollectionView *)view numberOfItemsInSection:(NSInteger)section { return (NSInteger)self.albums.count; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)view cellForItemAtIndexPath:(NSIndexPath *)path {
+    UICollectionViewCell *cell = [view dequeueReusableCellWithReuseIdentifier:@"cell" forIndexPath:path];
+    [(id)cell show:self.albums[(NSUInteger)path.item]];
+    return cell;
+}
+- (UICollectionReusableView *)collectionView:(UICollectionView *)view viewForSupplementaryElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)path {
+    Heading *heading = [view dequeueReusableSupplementaryViewOfKind:kind withReuseIdentifier:@"heading" forIndexPath:path];
+    [heading show:self.heading];
+    return heading;
+}
+@end
+
+// A shelf as Spotify lays one out: cards of 149 by 195 in one row that holds them all, 16 in from the page's sides, under a
+// heading of 39.
+static UICollectionView *shelfWith(Source *source) {
+    UICollectionViewCompositionalLayoutConfiguration *configuration = [UICollectionViewCompositionalLayoutConfiguration new];
+    configuration.scrollDirection = UICollectionViewScrollDirectionHorizontal;
+    NSUInteger count = source.albums.count;
+    UICollectionViewCompositionalLayout *layout = [[UICollectionViewCompositionalLayout alloc] initWithSectionProvider:^NSCollectionLayoutSection *(NSInteger index, id<NSCollectionLayoutEnvironment> environment) {
+        NSCollectionLayoutDimension *tall = [NSCollectionLayoutDimension absoluteDimension:195];
+        NSCollectionLayoutItem *item = [NSCollectionLayoutItem itemWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension absoluteDimension:149] heightDimension:tall]];
+        NSCollectionLayoutSize *all = [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension absoluteDimension:149 * count + 16 * (count - 1)] heightDimension:tall];
+        NSCollectionLayoutGroup *row = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:all subitems:@[item]];
+        row.interItemSpacing = [NSCollectionLayoutSpacing fixedSpacing:16];
+        NSCollectionLayoutSection *section = [NSCollectionLayoutSection sectionWithGroup:row];
+        section.contentInsets = NSDirectionalEdgeInsetsMake(0, 16, 0, 16);
+        NSCollectionLayoutSize *heading = [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1] heightDimension:[NSCollectionLayoutDimension absoluteDimension:39]];
+        section.boundarySupplementaryItems = @[[NSCollectionLayoutBoundarySupplementaryItem boundarySupplementaryItemWithLayoutSize:heading elementKind:UICollectionElementKindSectionHeader alignment:NSRectAlignmentTop]];
+        section.boundarySupplementaryItems.firstObject.pinToVisibleBounds = YES;
+        return section;
+    } configuration:configuration];
+    UICollectionView *shelf = [[Shelf alloc] initWithFrame:CGRectMake(0, 0, 393, 240) collectionViewLayout:layout];
+    [shelf registerClass:CardCell.class forCellWithReuseIdentifier:@"cell"];
+    [shelf registerClass:Heading.class forSupplementaryViewOfKind:UICollectionElementKindSectionHeader withReuseIdentifier:@"heading"];
+    shelf.showsHorizontalScrollIndicator = NO;
+    shelf.backgroundColor = UIColor.blackColor;
+    shelf.dataSource = source;
+    return shelf;
+}
+
+static UICollectionView *gridWith(Source *source) {
+    NSUInteger columns = word(@"duo-open") ? 4 : 2;
+    NSCollectionLayoutDimension *tall = [NSCollectionLayoutDimension absoluteDimension:56];
+    NSCollectionLayoutItem *item = [NSCollectionLayoutItem itemWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1.0 / columns] heightDimension:tall]];
+    NSCollectionLayoutGroup *row = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1] heightDimension:tall] subitem:item count:(NSInteger)columns];
+    row.interItemSpacing = [NSCollectionLayoutSpacing fixedSpacing:8];
+    NSCollectionLayoutSection *section = [NSCollectionLayoutSection sectionWithGroup:row];
+    section.interGroupSpacing = 8;
+    section.contentInsets = NSDirectionalEdgeInsetsMake(0, 16, 0, 16);
+    UICollectionView *grid = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 393, 240) collectionViewLayout:[[UICollectionViewCompositionalLayout alloc] initWithSection:section]];
+    [grid registerClass:TileCell.class forCellWithReuseIdentifier:@"cell"];
+    grid.scrollEnabled = NO;
+    grid.backgroundColor = UIColor.clearColor;
+    grid.dataSource = source;
+    return grid;
+}
+
+#pragma mark - the page
+
+NAMED("_TtC16Home_EvoPageImpl33EvoLoadableResourceViewController") @interface FeedController : UIViewController <UICollectionViewDataSource>
+@property (nonatomic, strong) UICollectionView *list;
+@property (nonatomic, copy) NSArray<Source *> *sources;
+@property (nonatomic, strong) NSMutableArray<UICollectionView *> *roots;
+@end
+@implementation FeedController
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.accessibilityIdentifier = @"HomePageView-home";
+    NSArray *all = albums();
+    Source *grid = [Source new];
+    grid.albums = @[all[11], all[2], all[10], all[4], all[8], all[1], all[9], all[3]];
+    NSMutableArray *sources = [NSMutableArray arrayWithObject:grid];
+    NSArray *shelves = @[@[@"Continue ouvindo", @[all[0], all[1], all[2], all[3], all[4]]], @[@"Feito para você", @[all[5], all[6], all[7], all[8], all[10]]],
+                         @[@"Tocados recentemente", @[all[3], all[9], all[0], all[7]]], @[@"Novidades", @[all[2], all[5], all[1], all[6]]]];
+    for (NSArray *shelf in shelves) {
+        Source *source = [Source new];
+        source.heading = shelf[0];
+        source.albums = shelf[1];
+        [sources addObject:source];
+    }
+    self.sources = sources;
+    self.roots = [NSMutableArray array];
+    for (Source *source in sources) [self.roots addObject:source.heading ? shelfWith(source) : gridWith(source)];
+    UICollectionViewCompositionalLayout *layout = [[UICollectionViewCompositionalLayout alloc] initWithSectionProvider:^NSCollectionLayoutSection *(NSInteger index, id<NSCollectionLayoutEnvironment> environment) {
+        NSCollectionLayoutSize *size = [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1] heightDimension:[NSCollectionLayoutDimension estimatedDimension:240]];
+        NSCollectionLayoutGroup *group = [NSCollectionLayoutGroup verticalGroupWithLayoutSize:size subitems:@[[NSCollectionLayoutItem itemWithLayoutSize:size]]];
+        NSCollectionLayoutSection *section = [NSCollectionLayoutSection sectionWithGroup:group];
+        section.contentInsets = NSDirectionalEdgeInsetsMake(index ? 24 : 0, 0, 0, 0);
+        return section;
+    }];
+    self.list = [[UICollectionView alloc] initWithFrame:self.view.bounds collectionViewLayout:layout];
+    self.list.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.list.backgroundColor = UIColor.blackColor;
+    self.list.dataSource = self;
+    // One kind of cell for each section, so that a section keeps its own list.
+    for (NSUInteger i = 0; i < sources.count; i++) [self.list registerClass:Section.class forCellWithReuseIdentifier:@(i).stringValue];
+    [self.view addSubview:self.list];
+}
+- (void)viewDidLayoutSubviews { [super viewDidLayoutSubviews]; }
+- (NSInteger)numberOfSectionsInCollectionView:(UICollectionView *)view { return (NSInteger)self.sources.count; }
+- (NSInteger)collectionView:(UICollectionView *)view numberOfItemsInSection:(NSInteger)section { return 1; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)view cellForItemAtIndexPath:(NSIndexPath *)path {
+    Section *cell = [view dequeueReusableCellWithReuseIdentifier:@(path.section).stringValue forIndexPath:path];
+    if (cell.root != self.roots[(NSUInteger)path.section]) [cell hold:self.roots[(NSUInteger)path.section]];
+    return cell;
+}
+@end
+
+static const CGFloat kHeader = 50;
+NAMED("_TtC19Home_FunkisPageImpl20FunkisViewController") @interface HomeController : UIViewController
+@property (nonatomic, strong) FeedController *feed;
+@property (nonatomic, strong) HeaderElement *element;
+@property (nonatomic, strong) UIStackView *stack;
+@end
+@implementation HomeController
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = UIColor.blackColor;
+    self.feed = [FeedController new];
+    self.feed.additionalSafeAreaInsets = UIEdgeInsetsMake(kHeader, 0, 0, 0);
+    [self addChildViewController:self.feed];
+    self.feed.view.frame = self.view.bounds;
+    self.feed.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [self.view addSubview:self.feed.view];
+    [self.feed didMoveToParentViewController:self];
+    self.element = [HeaderElement new];
+    HeaderView *header = [HeaderView new];
+    header.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    UILabel *face = [UILabel new];
+    face.text = @"L";
+    face.textAlignment = NSTextAlignmentCenter;
+    face.font = [UIFont boldSystemFontOfSize:15];
+    face.textColor = UIColor.whiteColor;
+    face.backgroundColor = [UIColor colorWithRed:0.85 green:0.35 blue:0.45 alpha:1];
+    face.layer.cornerRadius = 16;
+    face.clipsToBounds = YES;
+    [face.widthAnchor constraintEqualToConstant:32].active = [face.heightAnchor constraintEqualToConstant:32].active = YES;
+    NSMutableArray<UIView *> *parts = [NSMutableArray arrayWithObject:face];
+    for (NSString *name in @[@"Tudo", @"Música", @"Podcasts"]) {
+        UIButtonConfiguration *look = [name isEqualToString:@"Tudo"] ? UIButtonConfiguration.filledButtonConfiguration : UIButtonConfiguration.grayButtonConfiguration;
+        if (@available(iOS 26.0, *)) if (parts.count > 1) look = [UIButtonConfiguration glassButtonConfiguration];
+        look.title = name;
+        look.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+        look.buttonSize = UIButtonConfigurationSizeSmall;
+        look.baseForegroundColor = parts.count > 1 ? UIColor.whiteColor : UIColor.blackColor;
+        if (parts.count == 1) look.baseBackgroundColor = [UIColor colorWithRed:0.12 green:0.84 blue:0.38 alpha:1];
+        [parts addObject:[UIButton buttonWithConfiguration:look primaryAction:nil]];
+    }
+    self.stack = [[UIStackView alloc] initWithArrangedSubviews:parts];
+    self.stack.spacing = 8;
+    self.stack.alignment = UIStackViewAlignmentCenter;
+    self.stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [header addSubview:self.stack];
+    [NSLayoutConstraint activateConstraints:@[[self.stack.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:16], [self.stack.centerYAnchor constraintEqualToAnchor:header.centerYAnchor]]];
+    [self.element addSubview:header];
+    [self.view addSubview:self.element];
+}
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    self.element.frame = CGRectMake(0, self.view.safeAreaInsets.top, self.view.bounds.size.width, kHeader);
+}
+- (void)traitCollectionDidChange:(UITraitCollection *)previous { [super traitCollectionDidChange:previous]; }
+- (void)viewSafeAreaInsetsDidChange { [super viewSafeAreaInsetsDidChange]; }
+@end
+
+#pragma mark - the app
+
+// A window as large as an iPhone Duo's, shrunk to this screen, with the side that has its clock kept free.
+@interface HarnessWindow : UIWindow
+@end
+@implementation HarnessWindow
+- (UIEdgeInsets)safeAreaInsets {
+    return word(@"duo-open") || word(@"duo-closed") ? UIEdgeInsetsMake(8, 0, 20, 84) : [super safeAreaInsets];
+}
+@end
+
+@interface App : UIResponder <UIApplicationDelegate, UIWindowSceneDelegate>
+@property (nonatomic, strong) UIWindow *window;
+@end
+@implementation App
+- (UISceneConfiguration *)application:(UIApplication *)application configurationForConnectingSceneSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
+    UISceneConfiguration *configuration = [UISceneConfiguration configurationWithName:nil sessionRole:session.role];
+    configuration.delegateClass = App.class;
+    return configuration;
+}
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
+    if (word(@"rtl")) UIView.appearance.semanticContentAttribute = UISemanticContentAttributeForceRightToLeft;
+    HomeController *home = [HomeController new];
+    self.window = [[HarnessWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
+    CGSize screen = self.window.bounds.size, duo = word(@"duo-open") ? CGSizeMake(951, 669) : word(@"duo-closed") ? CGSizeMake(466, 678) : CGSizeZero;
+    if (duo.width > 0) {
+        home.additionalSafeAreaInsets = UIEdgeInsetsMake(8, 0, 20, 84);
+        self.window.rootViewController = home;
+        CGFloat scale = screen.width / duo.width;
+        self.window.bounds = (CGRect){CGPointZero, duo};
+        self.window.center = CGPointMake(screen.width / 2, screen.height / 2);
+        self.window.transform = CGAffineTransformMakeScale(scale, scale);
+        self.window.clipsToBounds = YES;
+    } else {
+        // The system's own tab bar, for what a bar shows of the page.
+        UITabBarController *tabs = [UITabBarController new];
+        NSMutableArray<UIViewController *> *pages = [NSMutableArray arrayWithObject:home];
+        for (int i = 0; i < 3; i++) [pages addObject:[UIViewController new]];
+        NSArray *names = @[@"Início", @"Buscar", @"Biblioteca", @"Criar"], *symbols = @[@"house.fill", @"magnifyingglass", @"books.vertical", @"plus"];
+        for (NSUInteger i = 0; i < 4; i++) pages[i].tabBarItem = [[UITabBarItem alloc] initWithTitle:names[i] image:[UIImage systemImageNamed:symbols[i]] tag:(NSInteger)i];
+        tabs.viewControllers = pages;
+        tabs.tabBar.tintColor = [UIColor colorWithRed:0.12 green:0.84 blue:0.38 alpha:1];
+        self.window.rootViewController = tabs;
+    }
+    self.window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    [self.window makeKeyAndVisible];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self act:home]; });
+}
+- (void)act:(HomeController *)home {
+    UICollectionView *shelf = home.feed.roots[1], *list = home.feed.list;
+    if (word(@"second")) {
+        // A flick a third of the way, landed where the shelf's own snap sends it.
+        shelf.contentOffset = CGPointMake(shelf.bounds.size.width / 3, 0);
+        CGPoint to = [shelf.collectionViewLayout targetContentOffsetForProposedContentOffset:CGPointMake(shelf.bounds.size.width * 3, 0) withScrollingVelocity:CGPointMake(2, 0)];
+        shelf.contentOffset = to;
+        NSLog(@"[harness] a flick lands on %.1f, a page is %.1f", to.x, shelf.bounds.size.width);
+    }
+    if (word(@"down")) list.contentOffset = CGPointMake(0, 330);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self tell:home]; });
+}
+// What the pictures should show, in numbers: the first cover on the page and what is on it.
+- (void)tell:(HomeController *)home {
+    UIView *view = home.view;
+    UICollectionView *shelf = home.feed.roots[1];
+    __block UIView *hero = nil;
+    void (^__block find)(UIView *) = ^(UIView *v) {
+        if ([v isKindOfClass:SGRHomeHeroView.class]) {
+            CGRect frame = [v convertRect:v.bounds toView:view];
+            if (CGRectGetMidX(frame) > 0 && CGRectGetMidX(frame) < view.bounds.size.width) hero = v;
+        }
+        for (UIView *sub in v.subviews) find(sub);
+    };
+    find(shelf);
+    CGRect at = [hero convertRect:hero.bounds toView:view];
+    NSLog(@"[harness] page %@, cover %@, shelf %@, chips alpha %.2f", NSStringFromCGSize(view.bounds.size), hero ? NSStringFromCGRect(at) : @"none",
+          NSStringFromCGRect([shelf convertRect:shelf.bounds toView:view]), home.stack.alpha);
+    for (UIView *sub in hero.subviews) {
+        NSString *text = [sub isKindOfClass:UILabel.class] ? ((UILabel *)sub).text : [sub isKindOfClass:UIButton.class] ? ((UIButton *)sub).currentTitle : nil;
+        NSLog(@"[harness]   %@ %@ %@%@", NSStringFromClass(sub.class), NSStringFromCGRect(sub.frame), text ?: @"", sub.hidden ? @" hidden" : @"");
+    }
+    BOOL top = word(@"down") || (hero && fabs(CGRectGetMinY(at)) < 1), sides = word(@"down") || (hero && fabs(CGRectGetMinX(at)) < 1 && fabs(CGRectGetMaxX(at) - view.bounds.size.width) < 1);
+    NSLog(@"[harness] %@", !SGRHomeHero() ? @"done, without the cover" : top && sides ? @"done, the cover is at the edges" : @"done, WRONG: the cover is not at the edges");
+}
+@end
+
+int main(int argc, char **argv) {
+    @autoreleasepool { return UIApplicationMain(argc, argv, nil, NSStringFromClass(App.class)); }
+}
