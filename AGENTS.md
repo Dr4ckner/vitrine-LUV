@@ -87,6 +87,7 @@ runs the source checks first, and every pull request runs both. An error names w
 | An ivar is not read through a pointer that was weak and may be nil | `scripts/check-mistakes.py`, where no test of the pointer comes before in the block |
 | What is laid out or found by x asks for the layout direction, for Arabic and Hebrew | `scripts/check-mistakes.py`, for a file that never asks; each frame, and a control's VoiceOver name and state: nothing |
 | A repeating timer or a display link says why no event will do and what ends it: `// repeats: <why>; ends <when>` on the line before | `scripts/check-mistakes.py`; not for a `dispatch_after` that starts itself again |
+| An SF Symbol that iOS 16.1 lacks is not asked for there, or `// symbol: <why>` stands on the line before | `scripts/check-mistakes.py` on a Mac, whose macOS lists the symbols; not for a name put together at run time |
 | What is kept of one account's listening is kept with `SGAccount()` and listed in `accounts` (`SGPrefsKeyIsInstallState`) | `scripts/check-mistakes.py`, for the keys listed there |
 | A fix to `ContextMenu.x` or `ContextMenuNative26.x`, or to the native `Album.x` or `Artist.x`, is in both | `scripts/check-change.py` warns, for functions of the same name; other copies: nothing |
 | A name that the iOS 26 SDK lacks (GitHub builds with it) is declared in the file that uses it, behind its `@available` | `scripts/check-sdk.sh`, on a Mac with the macOS 26 SDK in its Command Line Tools; not for the Live Activity's extension. Else only the build job of a pull request |
@@ -94,6 +95,7 @@ runs the source checks first, and every pull request runs both. An error names w
 | An alert after a file or photo picker waits for the picker: `SGShowNotice` or `SGPresentAfterMenu` | nothing |
 | An answer that comes late is dropped when the song, page or account it was asked for is gone, and a failed request is not kept or shown as "nothing found" | `SGAsk` (`Core/SGAsked.h`) does both, for what its question names: ask through it, with `SGAccount()` in the question where the answer is the account's. Nothing for a request made without it |
 | What saves only when Spotify ends or leaves the front saves at `SGWillRestartNotification` too (a restart from the settings sends neither), and has it on disk when its observer returns | `harness/restart/` for the files it builds |
+| No pull request is merged while GitHub's newest finished check of one is red, unless its own has passed | `scripts/merge-gate.sh`, called by a script before it merges, and by a Claude Code hook (`.claude/hooks/merge-gate.py`) when an agent types the merge; the hook lets the third try of a merge through |
 | Many cells are not hidden with a height of 0, since the list then builds them all at once: take them out of the data | nothing |
 
 A deliberate exception to a rule of `check-traps.sh` says why in a comment on the line before:
@@ -117,6 +119,7 @@ line. The other rules have no exception. When a mistake happens a second time, a
 - Look at Spotify's views through recorded trees (`make session` records clean ones into
   `trees/clean/`) before hooking anything. Prove every class and selector against the tree or the binary.
 - Device log: `make log` (`[spotifyglass]` lines).
+- Before a test on a phone or a simulator, read `.claude/rules/device-testing.md`: test songs, taps in menus, the saved log.
 - Releases: Release Please (`.github/workflows/release.yml`). Commit as `feat:` / `fix:` / `perf:` (they bump
   `version.txt` and fill `CHANGELOG.md`; `chore:`, `refactor:` and `docs:` stay out). Merging its
   release PR tags `vX.Y.Z` and builds the tweak to check it compiles; nothing is attached. Never edit `version.txt` by hand.
@@ -150,8 +153,8 @@ line. The other rules have no exception. When a mistake happens a second time, a
   returns for every other list. The `CALayer -setBackgroundColor:` hook in `Redesigned/Kit/SGRRepaint.x` undoes
   Spotify's paint on areas the redesign made transparent, and walks the superviews to learn whether the layer is in
   one. A fully clear color needs no undoing, so the hook returns for it before the walk.
-- A block that observes `NSUserDefaultsDidChangeNotification` runs on every settings write in the app. Register it
-  with `queue:nil` (see Known traps), read the feature's setting on the posting thread, and dispatch to the main
+- A block that follows a setting runs on every settings write in the app. Register it with `SGObservePrefs`
+  (`Core/SGPrefs.h`), read the feature's setting on the posting thread, and dispatch to the main
   thread only when that setting has a new value, as in `Shared/AnimatedArtwork/LockScreenStar.x`.
 - Write a setting only when the new value differs from the stored one. Every write posts
   `NSUserDefaultsDidChangeNotification` and empties the memo in `Core/SGPrefs.m` through which the mod's settings

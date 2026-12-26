@@ -2,6 +2,15 @@
 
 Só o que mudou neste fork. As mudanças do projeto original estão em [CHANGELOG.md](CHANGELOG.md), gerado pelo Release Please.
 
+## 2026-12-26: base atualizada para a beta 29
+
+- Merge do original na tag `v1.0.0-beta.29`: 79 commits depois da base anterior, `4d92063`. O merge guarda o histórico do
+  original, então a próxima atualização é `git merge <tag>` e só traz o que for novo.
+- Nos conflitos ficou a versão do original em lógica e desempenho (vídeo da tela bloqueada, fontes de letra, altura das
+  folhas). Do fork ficaram a borda discreta dos atalhos do Início, no lugar do contorno claro, e os textos traduzidos.
+- Os registros que o fork tinha posto em `LockScreenMotion.x`, sobre o que o iOS pede para a tela bloqueada, foram levados
+  para o código novo.
+
 ## 2026-12-25: rodada da madrugada, dados de cada conta
 
 - **Corrigido:** quem troca de conta do Spotify no mesmo iPhone não recebe mais o que era da outra. Músicas arrastadas para

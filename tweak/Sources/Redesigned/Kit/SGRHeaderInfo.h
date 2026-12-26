@@ -23,9 +23,15 @@ extern const CGFloat SGRHeaderColumn;         // 672, the songs' width in the mi
 
 // Full bleed covers (issue #98): the album's and the playlist's cover across the top of the page. Off, the cover
 // is the square Spotify lays out above the title, and only an album's animated cover still runs full bleed. On
-// until switched off (Appearance), read once, by the first album or playlist header.
+// until switched off or the CD cover is picked (Appearance), read once, by the first album or playlist header.
 #define SGRKeyFullBleedCovers @"spotifyglass.redesign.fullBleedCovers"
 BOOL SGRFullBleedCovers(void);
+
+// Album/AlbumHeader.x. The square cover with a CD of it slid out from behind; off until switched on (Appearance).
+// While on, Full bleed covers is off.
+#define SGRKeyAlbumDisc @"spotifyglass.redesign.album.disc"
+// The disc beside the square is a vinyl record rather than a CD.
+#define SGRKeyDiscVinyl @"spotifyglass.redesign.album.disc.vinyl"
 
 // Download control supplied by the current Spotify header, if available.
 UIControl *SGRHeaderDownloadControl(UIView *header);
@@ -36,6 +42,8 @@ UIControl *SGRHeaderDownloadControl(UIView *header);
 @property (nonatomic) BOOL leading;
 // With `leading`: the row of buttons is as wide as the text, Play taking what the others leave.
 @property (nonatomic) BOOL fillsRow;
+// The page never has a shuffle: the centered row keeps no place for one, so what it does have stands in the middle.
+@property (nonatomic) BOOL unshuffled;
 // There the page's bar shows the name while the lines are still under it, so each line goes as it reaches the middle of the
 // bar. Called as the page scrolls; nil brings every line back.
 - (void)fadeUnderBarOf:(UIView *)page;

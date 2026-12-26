@@ -1,4 +1,5 @@
 // Share Lyrics' choice, the text a line is copied as and the picture, on lines made up here.
+#import "Redesigned/Lyrics/LyricsCards.h"
 #import "Redesigned/Lyrics/LyricsShare.h"
 #import "Redesigned/Kit/SGRBridges.h"
 #import "Redesigned/Kit/SGRPalette.h"
@@ -53,6 +54,10 @@ static NSUInteger lightIn(UIImage *image, CGRect strip) {
     return light;
 }
 
+static UIImage *card(SGRCardLook look, NSArray<NSString *> *lines, NSString *title, NSString *artist, UIImage *cover, UIColor *ground) {
+    return SGRCardPicture(look, lines, title, artist, cover, SGRCardBackdrop(cover), ground, (SGRCardType){26, UIFontWeightBold, NSTextAlignmentLeft});
+}
+
 int main(int argc, char **argv) {
     @autoreleasepool {
         SGKaraokeLine *line = SGKaraokeStaticLines(@[@"Paper boats across the kitchen floor"]).firstObject;
@@ -74,19 +79,28 @@ int main(int argc, char **argv) {
             [context fillRect:CGRectMake(100, 50, 100, 100)];
         }];
         UIColor *ground = [UIColor colorWithRed:0.25 green:0.12 blue:0.3 alpha:1];
-        UIImage *one = SGRLyricsCard(@[@"A short line"], @"A Made Up Song", @"Nobody", cover, ground);
-        UIImage *most = SGRLyricsCard(@[@"Paper boats across the kitchen floor", @"And the kettle singing slow", @"שורה קצרה שהמצאנו כאן",
+        UIImage *one = card(SGRCardLookOriginal, @[@"A short line"], @"A Made Up Song", @"Nobody", cover, ground);
+        UIImage *most = card(SGRCardLookOriginal, @[@"Paper boats across the kitchen floor", @"And the kettle singing slow", @"שורה קצרה שהמצאנו כאן",
                                         @"I left the porch light on for the moths", @"They never asked me where I go"],
                                       @"A Made Up Song With a Title Much Too Long for One Row", @"Nobody, Somebody Else and Another", cover, ground);
-        UIImage *bare = SGRLyricsCard(@[@"שורה קצרה"], nil, nil, nil, ground);
+        UIImage *bare = card(SGRCardLookOriginal, @[@"שורה קצרה"], nil, nil, nil, ground);
         check(CGImageGetWidth(one.CGImage) == 1080 && CGImageGetWidth(most.CGImage) == 1080, @"1080 pixels wide");
         check(most.size.height > one.size.height + 200, @"as tall as its lines");
-        CGFloat top = 300, tall = CGImageGetHeight(bare.CGImage) - top;
+        CGFloat top = 300, tall = CGImageGetHeight(bare.CGImage) - top - 192;   // over the mark
         check(lightIn(bare, CGRectMake(540, top, 540, tall)) > 0 && lightIn(bare, CGRectMake(0, top, 540, tall)) == 0, @"a right to left line keeps to the right");
         check(lightIn(one, CGRectMake(0, top, 540, tall)) > 0, @"a left to right one starts at the left");
-        // The last line is all there: nothing light touches the bottom margin, and there is text just over it.
+        // The mark is all there, with nothing light under it.
         CGFloat bottom = CGImageGetHeight(most.CGImage);
-        check(lightIn(most, CGRectMake(0, bottom - 60, 1080, 60)) == 0 && lightIn(most, CGRectMake(0, bottom - 170, 1080, 110)) > 0, @"the last line is not cut");
+        check(lightIn(most, CGRectMake(0, bottom - 60, 1080, 60)) == 0 && lightIn(most, CGRectMake(0, bottom - 135, 1080, 70)) > 0, @"the mark is not cut");
+        // The other looks have one height, whatever they hold, and stand without a cover.
+        for (NSInteger look = SGRCardLookCover; look < SGRCardLookCount; look++) {
+            for (UIImage *art in @[cover, NSNull.null]) {
+                UIImage *picture = card(look, @[@"Paper boats across the kitchen floor", @"And the kettle singing slow", @"I left the porch light on for the moths",
+                                                @"They never asked me where I go", @"Incomprehensibilities"], @"A Made Up Song", @"Nobody", (id)art == NSNull.null ? nil : art, ground);
+                check(CGImageGetWidth(picture.CGImage) == 1080 && CGImageGetHeight(picture.CGImage) == 1350, [NSString stringWithFormat:@"look %ld is 1080 by 1350", (long)look]);
+                if (argc > 1) [UIImagePNGRepresentation(picture) writeToFile:[@(argv[1]) stringByAppendingFormat:@"/look-%ld%@.png", (long)look, (id)art == NSNull.null ? @"-bare" : @""] atomically:YES];
+            }
+        }
         if (argc > 1) {
             NSURL *folder = [NSURL fileURLWithPath:@(argv[1])];
             NSError *error;

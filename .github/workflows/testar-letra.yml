@@ -10,6 +10,7 @@ on:
       - .github/workflows/testar-letra.yml
       - harness/lyrics-share-app/**
       - tweak/Sources/Redesigned/Lyrics/LyricsShare.*
+      - tweak/Sources/Redesigned/Lyrics/LyricsCards.*
 
 permissions:
   contents: read

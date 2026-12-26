@@ -134,6 +134,23 @@ static void setShown(NSString *artworkID) {
 // The lock screen's last asks, as absolute times: lines are drawn ahead only while it is showing them, previews and
 // clips each by their own asks, as it asks for clips far less often.
 static CFAbsoluteTime sg_askedAt, sg_previewAskedAt;
+// How long the lock screen has to ask for a new line's picture before it is taken as not showing them.
+static const NSTimeInterval kUnasked = 2;
+// The lock screen asks for a picture only while someone looks at the large artwork (Apple's "Providing animated artwork
+// for media items"), and there is no other word of it: an ask says the lines are up, a new line left unasked for kUnasked
+// says they are gone. Main queue. sg_unaskedSince is when the first line since the last ask was offered, 0 for none.
+static BOOL sg_viewed;
+static CFAbsoluteTime sg_unaskedSince;
+
+static void setViewed(BOOL viewed) {
+    sg_unaskedSince = 0;
+    if (viewed == sg_viewed) return;
+    sg_viewed = viewed;
+    static int told;
+    if (told++ < 20) SGLog(@"lock lyrics: the large lyrics are %@", viewed ? @"up" : @"gone");
+    SGLockLyricsSetLarge(viewed);
+}
+
 // Previews drawn ahead, by artwork ID.
 static NSCache<NSString *, UIImage *> *sg_previews;
 
@@ -212,6 +229,7 @@ static MPMediaItemAnimatedArtwork *artworkFor(NSString *artworkID, SGLockLine *l
     return [[MPMediaItemAnimatedArtwork alloc] initWithArtworkID:artworkID
         previewImageRequestHandler:^(CGSize wanted, void (^completion)(UIImage *)) {
             sg_previewAskedAt = CFAbsoluteTimeGetCurrent();
+            dispatch_async(dispatch_get_main_queue(), ^{ if (sg_shownID) setViewed(YES); });
             // One drawn ahead is handed over at once, as Apple asks of a preview; only a miss waits for drawing.
             UIImage *ready = [sg_previews objectForKey:artworkID];
             if (ready) {
@@ -240,11 +258,19 @@ static MPMediaItemAnimatedArtwork *artworkFor(NSString *artworkID, SGLockLine *l
 static void clear(void) {
     if (!sg_shownID) return;
     setShown(nil);
+    setViewed(NO);
     SGNowPlayingSetExtras(@"lyrics", nil, nil);
 }
 
-static NSString *textAt(NSArray<SGKaraokeLine *> *lines, NSInteger index) {
-    return index >= 0 && index < (NSInteger)lines.count ? SGKaraokeLineText(lines[index]) : nil;
+static BOOL romanisedInPlace(void) {
+    return SGFlag(SGKeyLyricsRomanised, NO) && SGFlag(SGKeyLyricsRomanisedReplace, NO);
+}
+
+static NSString *textAt(NSArray<SGKaraokeLine *> *lines, NSInteger index, BOOL romanised) {
+    if (index < 0 || index >= (NSInteger)lines.count) return nil;
+    SGKaraokeLine *line = lines[index];
+    if (romanised) line = SGLyricsRomanisedLine(line, SGLyricsLooksJapanese(lines)) ?: line;
+    return SGKaraokeLineText(line);
 }
 
 void SGLyricsArtworkSetMotion(NSString *uri, NSURL *file) {
@@ -266,15 +292,25 @@ static NSString *translationAt(NSArray<SGKaraokeLine *> *lines, NSInteger index)
 
 // What the artwork for line `index` shows, `resting` once its break has come (index -1, before the first line,
 // always rests). Over moving artwork, the stretch of song from when it shows until the next artwork does. With
-// `translated`, a line's translation takes the dimmed place under it, where the next line goes.
+// `translated`, a line's translation takes the dimmed place under it, where the next line goes. `romanised` has the lines
+// themselves in Latin letters.
 static SGLockLine *lineAt(NSArray<SGKaraokeLine *> *lines, NSInteger index, BOOL resting, NSURL *motion,
-                          UIImage *cover, SGLyricsClipStyle style, BOOL translated) {
+                          UIImage *cover, SGLyricsClipStyle style, BOOL translated, BOOL romanised) {
     SGLockLine *shown = [SGLockLine new];
     // Resting, the line sung is let go and the one coming shows alone.
-    shown.line = resting ? nil : textAt(lines, index);
+    shown.line = resting ? nil : textAt(lines, index, romanised);
     NSString *translation = translated && !resting ? translationAt(lines, index) : nil;
-    shown.next = translation ?: textAt(lines, index + 1);
-    shown.previous = motion && !resting ? textAt(lines, index - 1) : nil;
+    shown.next = translation ?: textAt(lines, index + 1, romanised);
+    // Music shows the lines after it too. Over moving artwork the words are in Still's design, with room for one.
+    if (style == SGLyricsClipMusic && !motion && !translation) {
+        NSMutableArray<NSString *> *coming = [NSMutableArray array];
+        for (NSInteger i = index + 1; i <= index + SGLyricsClipMusicComing; i++) {
+            NSString *text = textAt(lines, i, romanised);
+            if (text.length) [coming addObject:text];
+        }
+        shown.next = coming.count ? [coming componentsJoinedByString:@"\n"] : nil;
+    }
+    shown.previous = motion && !resting ? textAt(lines, index - 1, romanised) : nil;
     shown.cover = cover;
     shown.style = style;
     shown.motion = motion;
@@ -324,7 +360,7 @@ static NSTimeInterval update(void) {
             return (lines || SGKaraokeLooking(trackID)) ? -1 : kAskAgain;
         }
         // The saved translations reach the lines here too, so the lock screen has them without the lyrics page opened.
-        BOOL translated = SGFlag(SGKeyLockScreenLyricsTranslation, NO);
+        BOOL translated = SGFlag(SGKeyLockScreenLyricsTranslation, NO), romanised = romanisedInPlace();
         if (translated) SGLyricsSyncSavedTranslationOnce(trackID, lines);
         NSInteger position = SGKaraokePositionMs();
         if (position < 0) return kTick;
@@ -334,7 +370,7 @@ static NSTimeInterval update(void) {
         // A ms on, past the truncation of the position.
         NSTimeInterval wait = ms > 0 ? (ms + 1) / 1000.0 : -1;
         BOOL resting = index < 0 || SGKaraokeInBreak(lines, index, position);
-        SGLyricsClipStyle style = (SGLyricsClipStyle)SGInt(SGKeyLockScreenLyricsStyle, SGLyricsClipStill);
+        SGLyricsClipStyle style = (SGLyricsClipStyle)SGLockLyricsStyle();
         NSURL *motion = SGLockScreenArtwork() == SGLockArtworkMotionLyrics && [sg_motionURI isEqualToString:SGURIString(state.track.URI)]
             ? sg_motion : nil;
         if (motion && motionFailed(motion)) motion = nil;
@@ -363,10 +399,10 @@ static NSTimeInterval update(void) {
                 sg_coverMoved = NO;
             }
         }
-        // A t for translations, so switching them re-offers the line showing; the cover's mark, or an n for no cover yet,
+        // A t for translations and an l for Latin letters, so switching either re-offers the line showing; the cover's mark, or an n for no cover yet,
         // so a clip drawn ahead without it or over a placeholder is not handed over once it is in. Lines over moving
         // artwork and Chat never draw the cover.
-        NSString *look = [NSString stringWithFormat:@"%@%@%@", SGLyricsClipLook(motion, style), translated ? @"t" : @"",
+        NSString *look = [NSString stringWithFormat:@"%@%@%@%@", SGLyricsClipLook(motion, style), translated ? @"t" : @"", romanised ? @"l" : @"",
                           motion || style == SGLyricsClipChat ? @"" : sg_cover ? sg_coverMark : @"n"];
         NSString *artworkID = [NSString stringWithFormat:@"%@-%ld%@-%@", trackID, (long)index, resting ? @"r" : @"", look];
         if ([artworkID isEqualToString:sg_shownID]) return wait;
@@ -375,11 +411,17 @@ static NSTimeInterval update(void) {
         setShown(artworkID);
         SGLockMotionShowPlain(NO);
         SGNowPlayingSetExtras(@"lyrics", @{MPNowPlayingInfoProperty3x4AnimatedArtwork:
-                                               artworkFor(artworkID, lineAt(lines, index, resting, motion, sg_cover, style, translated))},
+                                               artworkFor(artworkID, lineAt(lines, index, resting, motion, sg_cover, style, translated, romanised))},
                               state.track.trackTitle);
+        if (sg_viewed && !sg_unaskedSince) {
+            CFAbsoluteTime since = sg_unaskedSince = CFAbsoluteTimeGetCurrent();
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kUnasked * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                if (sg_unaskedSince == since) setViewed(NO);
+            });
+        }
         if (index + 1 < (NSInteger)lines.count) {
             NSString *ahead = [NSString stringWithFormat:@"%@-%ld-%@", trackID, (long)index + 1, look];
-            drawAhead(ahead, lineAt(lines, index + 1, NO, motion, sg_cover, style, translated));
+            drawAhead(ahead, lineAt(lines, index + 1, NO, motion, sg_cover, style, translated, romanised));
         }
         return wait;
     }
@@ -474,20 +516,21 @@ static void tick(void) {
         // without waiting only when one moved (AGENTS.md).
         static SGLockArtwork choice;
         static NSInteger style, delay;
-        static BOOL translated;
+        static BOOL translated, romanised;
         choice = SGLockScreenArtwork();
-        style = SGInt(SGKeyLockScreenLyricsStyle, SGLyricsClipStill);
+        style = SGLockLyricsStyle();
         delay = SGKaraokeDelayMs();
         translated = SGFlag(SGKeyLockScreenLyricsTranslation, NO);
-        void (^compare)(NSNotification *) = ^(NSNotification *note) {
-            // The style, the translations and the lyrics' delay apply at once, and move the artwork or its next change.
-            SGPrefsChanged();
-            NSInteger nowStyle = SGInt(SGKeyLockScreenLyricsStyle, SGLyricsClipStill), nowDelay = SGKaraokeDelayMs();
-            BOOL nowTranslated = SGFlag(SGKeyLockScreenLyricsTranslation, NO);
-            if (nowStyle != style || nowDelay != delay || nowTranslated != translated) {
+        romanised = romanisedInPlace();
+        void (^compare)(void) = ^{
+            // The style, the translations, the Latin letters and the lyrics' delay apply at once, and move the artwork or its next change.
+            NSInteger nowStyle = SGLockLyricsStyle(), nowDelay = SGKaraokeDelayMs();
+            BOOL nowTranslated = SGFlag(SGKeyLockScreenLyricsTranslation, NO), nowRomanised = romanisedInPlace();
+            if (nowStyle != style || nowDelay != delay || nowTranslated != translated || nowRomanised != romanised) {
                 style = nowStyle;
                 delay = nowDelay;
                 translated = nowTranslated;
+                romanised = nowRomanised;
                 tickSoon();
             }
             SGLockArtwork picked = SGLockScreenArtwork();
@@ -498,8 +541,9 @@ static void tick(void) {
                 [observer playerStateDidChange:SGPlayerState()];
             });
         };
-        for (NSNotificationName name in @[NSUserDefaultsDidChangeNotification, SGLyricsDelayDidChangeNotification])
-            [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:nil usingBlock:compare];
+        SGObservePrefs(compare);
+        [NSNotificationCenter.defaultCenter addObserverForName:SGLyricsDelayDidChangeNotification object:nil queue:nil
+                                                    usingBlock:^(NSNotification *note) { compare(); }];
         // Lines kept for the track, or better timed ones in their place, are posted on main.
         [NSNotificationCenter.defaultCenter addObserverForName:SGKaraokeLinesKeptNotification object:nil queue:nil
                                                     usingBlock:^(NSNotification *note) {
