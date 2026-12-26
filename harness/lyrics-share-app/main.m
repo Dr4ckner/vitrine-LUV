@@ -141,15 +141,20 @@ static const PhoneSize kSizes[] = {
     {"duo-aberto-poster", 951, 655, {0, 0, 34, 84}, 3}, {"duo-aberto-vinil", 951, 655, {0, 0, 34, 84}, 4},
 };
 
+// An iPhone Duo puts its side strip and its own column of bar buttons into every window, so no other phone can be laid out
+// on one: there the page is measured on the screen it has, with the safe area the system gives it.
+static BOOL ownSizeOnly(void) { return [NSProcessInfo.processInfo.arguments containsObject:@"este"]; }
+
 static NSString *documents(void) { return NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject; }
 
 static void laySizesFrom(NSUInteger index, NSMutableString *report, BOOL good) {
-    if (index == sizeof kSizes / sizeof *kSizes) {
+    if (index == (ownSizeOnly() ? 1 : sizeof kSizes / sizeof *kSizes)) {
         [report appendString:good ? @"OK\n" : @"FALHOU\n"];
         [report writeToFile:[documents() stringByAppendingPathComponent:@"tamanhos.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
         return;
     }
-    PhoneSize size = kSizes[index];
+    CGSize screen = root.view.window.bounds.size;
+    PhoneSize size = ownSizeOnly() ? (PhoneSize){"este", screen.width, screen.height, UIEdgeInsetsZero, 0} : kSizes[index];
     static UIWindow *window;
     window = [[UIWindow alloc] initWithWindowScene:root.view.window.windowScene];
     window.frame = CGRectMake(0, 0, size.width, size.height);
@@ -157,12 +162,12 @@ static void laySizesFrom(NSUInteger index, NSMutableString *report, BOOL good) {
                                                                   song:@"Barco de Papel" artist:@"Artista de Teste" cover:SGRNowPlayingArtwork(NULL, NULL) ground:UIColor.brownColor];
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:page];
     SGPresentDark(nav);
-    if (@available(iOS 17.0, *)) nav.traitOverrides.verticalSizeClass = size.height < 460 ? UIUserInterfaceSizeClassCompact : UIUserInterfaceSizeClassRegular;
+    if (@available(iOS 17.0, *)) if (!ownSizeOnly()) nav.traitOverrides.verticalSizeClass = size.height < 460 ? UIUserInterfaceSizeClassCompact : UIUserInterfaceSizeClassRegular;
     window.rootViewController = nav;
     window.hidden = NO;
     // The simulator's own safe area out, the size's in.
     UIEdgeInsets own = window.safeAreaInsets;
-    nav.additionalSafeAreaInsets = UIEdgeInsetsMake(size.safe.top - own.top, size.safe.left - own.left, size.safe.bottom - own.bottom, size.safe.right - own.right);
+    if (!ownSizeOnly()) nav.additionalSafeAreaInsets = UIEdgeInsetsMake(size.safe.top - own.top, size.safe.left - own.left, size.safe.bottom - own.bottom, size.safe.right - own.right);
     [window layoutIfNeeded];
     if (size.look) each(page.view, ^(UIView *view) {
         if ([view isKindOfClass:NSClassFromString(@"SGRLyricsLookButton")] && view.tag == size.look) [(UIControl *)view sendActionsForControlEvents:UIControlEventTouchUpInside];

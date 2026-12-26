@@ -30,9 +30,9 @@ DATA="$(xcrun simctl get_app_container "$PHONE" teste.vitrine.letra data)/Docume
 # Written once the page is open and has its controls moved, which a slow Mac takes longer over.
 for _ in $(seq 60); do [ -f "$DATA/copiada.png" ] && break; sleep 1; done
 cp "$DATA/copiada.png" "$DATA"/cartao-*.png "$HERE/build/"
-# The editor at the size of every iPhone: a few seconds each, on this one simulator.
+# The editor at the size of every iPhone: a few seconds each, on this one simulator. With OWN_SIZE=1, at its own alone.
 rm -f "$DATA/tamanhos.txt"
-xcrun simctl launch --terminate-running-process "$PHONE" teste.vitrine.letra tamanhos
+xcrun simctl launch --terminate-running-process "$PHONE" teste.vitrine.letra tamanhos $([ "${OWN_SIZE:-0}" = 0 ] || echo este)
 for _ in $(seq 240); do [ -f "$DATA/tamanhos.txt" ] && break; sleep 1; done
 cp "$DATA"/tamanho-*.png "$HERE/build/"
 cat "$DATA/tamanhos.txt"
