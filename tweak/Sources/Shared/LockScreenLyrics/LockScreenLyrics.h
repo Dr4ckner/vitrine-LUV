@@ -9,6 +9,10 @@
 // The artist moved into the title ("Song · Artist"), its own row left to the lines.
 #define SGKeyLockScreenArtistInTitle @"spotifyglass.lockScreenLyrics.artistInTitle"
 
+// The lyrics as the full-screen artwork are up on the lock screen, or gone (LyricsArtwork.x tells): while they are up the
+// artist's row keeps the artist, as the line is there already, larger. Main queue.
+void SGLockLyricsSetLarge(BOOL shown);
+
 // Moving artwork with lyrics: the moving artwork clip found for the track `uri`, a local file, which
 // LyricsArtwork.x draws the lines over while that track plays. Main queue.
 void SGLyricsArtworkSetMotion(NSString *uri, NSURL *file);

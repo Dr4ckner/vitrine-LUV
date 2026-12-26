@@ -450,12 +450,16 @@ Shared:
     LockScreenLyrics/ the line being sung in the system's now playing (Lock screen translation, SGKeyLockScreenTranslation,
                   off: a translation the line has in its place, its words timed over the line's and cut in pieces
                   by its own length), and on iOS 26 the lyrics as the lock screen's
-                  full-screen artwork (LyricsArtwork.x). Mod Settings > Lock screen > Lyrics style picks one of five
-                  styles from picture cards (SGKeyLockScreenLyricsStyle, default Still; the row shows while Full-screen artwork shows lyrics).
+                  full-screen artwork (LyricsArtwork.x). Mod Settings > Lock screen > Lyrics style picks one of six
+                  styles from picture cards (SGKeyLockScreenLyricsStyle, default Apple Music; the row shows while Full-screen artwork shows lyrics).
                   Still: the words over the blurred cover. Animated: Still, with the cover slowly breathing behind the
                   words. Poster: large bold words on a flat color, the hue the cover has most of (gray for a cover without
                   color). Record: the cover as the label of a vinyl record, above serif words on near-black. Chat: the line
-                  as a sent message bubble. Under the line goes the next line, or with Translation under the line the
+                  as a sent message bubble. Apple Music: large bold words from a fixed place under the clock down, up to three
+                  lines to come under the line, each dimmer and more out of focus, on the cover's colors, darkened only as
+                  far as white needs. While the large lyrics are up the artist's row keeps the artist (SGLockLyricsSetLarge):
+                  the lock screen asks for a line's preview only while the large artwork is looked at, and a new line not
+                  asked for in 2 s means it was closed. Under the line goes the next line, or with Translation under the line the
                   line's own translation: dimmed in Still and Animated, dimmed at half the line's size in Poster, in a
                   smaller, dimmed regular serif in Record, and in Chat as dim text in a received bubble. Chat shows three
                   dots when there is neither a current nor a next line. Each card is the style's own first
@@ -2788,7 +2792,7 @@ beside the CPU; CPU only) and Prepare after updates, all applying straight away.
 page under either look, opens the lock screen widget's page, titled Lock screen: Widget (the line in place of the artist, Artist in the title, which makes the title "Song · Artist" while a line is in the artist's row,
 its translation in the line's place,
 Spotify's like and dislike buttons' flag, locked off while the star is on, and Video available, Spotify's label for a song or episode with a video, whose two flags are forced off once it is switched off (Player/LockScreenVideoLabel.m)) then Artwork (Off, Moving artwork, Lyrics,
-Every song or Moving artwork with lyrics, the lyrics' style (Still, Animated, Poster, Record or Chat), Translation under the line, Switch with the star, the sources and Low Data Mode; below iOS 26
+Every song or Moving artwork with lyrics, the lyrics' style (Still, Animated, Poster, Record, Chat or Apple Music), Translation under the line, Switch with the star, the sources and Low Data Mode; below iOS 26
 one row saying why not, or with a jailbreak Canvas for the large cover and Lyrics on the large cover, grayed out
 while the first is off). Spotify's podcast, audiobook and artwork flags stay in All flags. Player: Double tap the player, Double tap and hold (on the Tab bar page too) and Blocked artists & songs (with the count on the row), which work with either look;
 in the native look also Mini player (its device and like buttons and its flags), Queue & devices, and
