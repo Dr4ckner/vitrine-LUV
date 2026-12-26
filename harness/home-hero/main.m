@@ -10,6 +10,7 @@
 #import "Core/SGPrefs.h"
 #import "Headers/SPTPlayer.h"
 #import "Redesigned/Home/Home.h"
+#import "Redesigned/Home/HomeHero.h"
 
 @interface SGHarnessSimpleCard : UIView
 - (void)show:(NSString *)link title:(NSString *)title;

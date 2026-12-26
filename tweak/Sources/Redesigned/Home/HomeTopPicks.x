@@ -31,6 +31,7 @@
 #import "Settings/SGModPage.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Home.h"
+#import "HomeHero.h"
 
 // kWidestCard is for the iPad: 60% of its page is a card taller than the screen when it is held sideways.
 static const CGFloat kCardShare = 0.6, kWidestCard = 320, kFooter = 76, kSmallest = 80, kHeading = 40;
