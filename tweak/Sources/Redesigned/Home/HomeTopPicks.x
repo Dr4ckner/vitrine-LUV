@@ -22,6 +22,10 @@
 // transparent: the leading one bold with what Spotify says under the title ("Album • Artist", or the makers of a
 // mix), the other the title in the secondary color, which is how the reference lays its footer out. A card with
 // no second line leads with its title.
+//
+// With the cover at the top (SGRHomeHero, HomeHero.m) a card is as wide as the page and SGRHomeHeroBody tall, and its cover
+// goes on over its top to the top of the screen: the shelf and what holds it stop clipping, and the header stands over it.
+// The shelf rests on one card at a time, and the page takes the picture of the one it rests on.
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
@@ -45,10 +49,12 @@ static _Thread_local BOOL sg_enlarging;
 // The list section the shortcuts grid is in, from its measuring; NSNotFound until one is.
 static NSInteger sg_gridSection = NSNotFound;
 static _Thread_local CGFloat sg_containerWidth;
+static _Thread_local CGFloat sg_pageHeight;   // the window's, for the cover at the top
 // Spotify's card in the running provider: the narrowest size kSmallest or more wide, and how much taller the
 // large one is than it. 0 until a card is made.
 static _Thread_local CGFloat sg_cardWidth, sg_cardGrow;
 static NSInteger sg_topIndex = NSIntegerMax;
+static void followShelf(UICollectionView *shelf);
 // SGRKeyHomeTopPicksHeading, read at launch.
 static BOOL sg_showHeading;
 
@@ -60,6 +66,7 @@ static BOOL sg_showHeading;
 @end
 
 static CGFloat targetWidth(void) {
+    if (SGRHomeHero()) return sg_containerWidth;
     // On a phone on its side a share of the page is a card taller than the screen.
     if (SGRSidewaysWidth(sg_containerWidth)) return kLargeCard;
     return MAX(kLargeCard, MIN(round(sg_containerWidth * kCardShare), kWidestCard));
@@ -91,6 +98,21 @@ static void headingAside(NSCollectionLayoutSection *made, UICollectionViewLayout
     made.boundarySupplementaryItems = items;
     NSDirectionalEdgeInsets insets = made.contentInsets;
     insets.top = 0;
+    if (SGRHomeHero()) {
+        insets.leading = insets.trailing = 0;
+        made.contentInsetsReference = UIContentInsetsReferenceNone;
+        // A section that scrolls on its own rests on pages, which a card is, and tells of its scrolling here only.
+        if (made.orthogonalScrollingBehavior != UICollectionLayoutSectionOrthogonalScrollingBehaviorNone) {
+            made.interGroupSpacing = 0;
+            made.orthogonalScrollingBehavior = UICollectionLayoutSectionOrthogonalScrollingBehaviorPaging;
+            NSCollectionLayoutSectionVisibleItemsInvalidationHandler theirs = made.visibleItemsInvalidationHandler;
+            __weak UICollectionViewLayout *weakLayout = layout;
+            made.visibleItemsInvalidationHandler = ^(NSArray<id<NSCollectionLayoutVisibleItem>> *visible, CGPoint offset, id<NSCollectionLayoutEnvironment> environment) {
+                if (theirs) theirs(visible, offset, environment);
+                followShelf(weakLayout.collectionView);
+            };
+        }
+    }
     made.contentInsets = insets;
     if (layout) objc_setAssociatedObject(layout, &kOffsetKey, band > 0 ? @(band) : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
@@ -101,7 +123,13 @@ static UICollectionViewCompositionalLayoutSectionProvider wrapped(UICollectionVi
         BOOL was = sg_enlarging;
         CGFloat wasWidth = sg_cardWidth, wasGrow = sg_cardGrow, wasContainer = sg_containerWidth;
         sg_enlarging = layout && objc_getAssociatedObject(layout, &kLargeKey) != nil;
-        sg_containerWidth = environment.container.effectiveContentSize.width;
+        // The whole page's width for the cover at the top: an iPhone Duo's side with the clock is a safe area.
+        sg_containerWidth = SGRHomeHero() ? environment.container.contentSize.width : environment.container.effectiveContentSize.width;
+        if (SGRHomeHero()) {
+            CGFloat height = layout.collectionView.window.bounds.size.height;
+            if (height > 0) sg_pageHeight = height;
+            else if (sg_pageHeight <= 0) sg_pageHeight = UIScreen.mainScreen.bounds.size.height;
+        }
         sg_cardWidth = sg_cardGrow = 0;
         NSCollectionLayoutSection *made = provider(section, environment);
         if (sg_enlarging && made && !sg_showHeading) headingAside(made, layout);
@@ -268,19 +296,81 @@ static void move(UICollectionViewLayoutAttributes *attributes, CGRect grid, CGRe
 }
 %end
 
+// The cards' left edges in the shelf, in order, and where the shelf rests on each.
+static NSArray<NSNumber *> *stops(UICollectionViewLayout *layout, CGRect around) {
+    NSMutableArray<NSNumber *> *stops = [NSMutableArray array];
+    for (UICollectionViewLayoutAttributes *card in [layout layoutAttributesForElementsInRect:around]) {
+        if (card.representedElementCategory == UICollectionElementCategoryCell) [stops addObject:@(CGRectGetMinX(card.frame))];
+    }
+    return [stops sortedArrayUsingSelector:@selector(compare:)];
+}
+
+// How many cards a row this wide holds, from the gaps Spotify puts between cards; 0 when none fits.
+static NSInteger cardsIn(CGFloat row, CGFloat card) {
+    for (NSNumber *gap in @[@16, @12, @8, @20, @24, @10, @0]) {
+        CGFloat count = (row + gap.doubleValue) / (card + gap.doubleValue);
+        if (fabs(count - round(count)) < 0.01) return (NSInteger)round(count);
+    }
+    return 0;
+}
+
+%group SGRHeroPaging
+// A card is a page: no gap between two, so that a page's edge is a card's.
+%hook NSCollectionLayoutGroup
+- (void)setInterItemSpacing:(NSCollectionLayoutSpacing *)spacing {
+    %orig(sg_enlarging && spacing ? [NSCollectionLayoutSpacing fixedSpacing:0] : spacing);
+}
+%end
+
+// The page puts the shelf above the shortcuts after its cards were first placed: they reach the top from where it is now.
+%hook _TtC12Element_List18CollectionViewCell
+- (void)applyLayoutAttributes:(UICollectionViewLayoutAttributes *)attributes {
+    %orig;
+    UICollectionView *shelf = sg_largeShelf;
+    static CGFloat placed = -1;
+    static __weak UICollectionView *of;
+    if (!shelf || (of == shelf && attributes.frame.origin.y == placed) || ![shelf isDescendantOfView:(UIView *)self]) return;
+    of = shelf;
+    placed = attributes.frame.origin.y;
+    SGRHomeHeroPlaced();
+}
+%end
+
+%hook UICollectionViewCompositionalLayout
+// A flick goes to the next card and no further, and a slow drag to the nearer one.
+- (CGPoint)targetContentOffsetForProposedContentOffset:(CGPoint)proposed withScrollingVelocity:(CGPoint)velocity {
+    CGPoint target = %orig;
+    UICollectionViewLayout *layout = (UICollectionViewLayout *)self;
+    if (!objc_getAssociatedObject(layout, &kLargeKey)) return target;
+    UICollectionView *shelf = layout.collectionView;
+    CGFloat width = shelf.bounds.size.width, x = shelf.contentOffset.x;
+    NSNumber *best = nil;
+    for (NSNumber *stop in stops(layout, CGRectInset(shelf.bounds, -width, 0))) {
+        CGFloat at = stop.doubleValue;
+        if (velocity.x > 0.2 ? at <= x : velocity.x < -0.2 && at >= x) continue;
+        if (!best || fabs(at - x) < fabs(best.doubleValue - x)) best = stop;
+    }
+    if (best) target.x = MAX(0, MIN(best.doubleValue, shelf.contentSize.width - width));
+    return target;
+}
+%end
+%end
+
 %hook NSCollectionLayoutSize
 + (instancetype)sizeWithWidthDimension:(NSCollectionLayoutDimension *)width heightDimension:(NSCollectionLayoutDimension *)height {
     if (!width.isAbsolute || width.dimension < kSmallest || sg_containerWidth <= 0) return %orig;
     BOOL sized = height.isAbsolute || height.isEstimated;
+    CGFloat tall = SGRHomeHero() ? SGRHomeHeroBody(CGSizeMake(targetWidth(), sg_pageHeight)) : targetWidth() + kFooter;
     // The cards come first, then the row that holds them all (1634 by 195 on the phone): the row is as many cards
     // wide, so it widens as much, but grows in height only as much as a card does.
     if (sg_cardWidth == 0 || width.dimension < sg_cardWidth) {
         sg_cardWidth = width.dimension;
-        if (sized) sg_cardGrow = MAX(0, targetWidth() + kFooter - height.dimension);
+        if (sized) sg_cardGrow = MAX(0, tall - height.dimension);
     }
     if (!sg_enlarging || !sized || sg_cardGrow <= 0) return %orig;
     CGFloat scale = targetWidth() / sg_cardWidth;
-    NSCollectionLayoutDimension *wider = [NSCollectionLayoutDimension absoluteDimension:round(width.dimension * scale)];
+    NSInteger cards = SGRHomeHero() ? cardsIn(width.dimension, sg_cardWidth) : 0;
+    NSCollectionLayoutDimension *wider = [NSCollectionLayoutDimension absoluteDimension:cards ? cards * targetWidth() : round(width.dimension * scale)];
     NSCollectionLayoutDimension *taller = height.isAbsolute ? [NSCollectionLayoutDimension absoluteDimension:height.dimension + sg_cardGrow]
                                                             : [NSCollectionLayoutDimension estimatedDimension:height.dimension + sg_cardGrow];
     return %orig(wider, taller);
@@ -519,6 +609,32 @@ static void dropLarge(UICollectionView *shelf) {
 }
 %end
 
+static UIView *cardIn(UICollectionViewCell *cell);
+static BOOL isShownCard(UIView *card);
+static void showPage(UIView *card);
+
+// The shelf with the cover at the top: it and what holds it do not cut the cover off at the header, and as it moves the
+// page takes the picture of the card nearest its middle.
+static void heroShelf(UICollectionView *shelf, BOOL large) {
+    UIScrollViewDecelerationRate rate = large ? UIScrollViewDecelerationRateFast : UIScrollViewDecelerationRateNormal;
+    if (shelf.decelerationRate != rate) shelf.decelerationRate = rate;
+    if (!large) {
+        if (!shelf.clipsToBounds) shelf.clipsToBounds = YES;
+        return;
+    }
+    SGRUnclipUpTo(shelf, ^BOOL(UIView *ancestor) { return ancestor != shelf && [ancestor.superview isKindOfClass:UICollectionView.class]; });
+    followShelf(shelf);
+}
+
+static void followShelf(UICollectionView *shelf) {
+    for (UICollectionViewCell *cell in shelf.visibleCells) {
+        UIView *card = cardIn(cell);
+        if (!card || !isShownCard(card)) continue;
+        showPage(card);
+        return;
+    }
+}
+
 // Installed only while the heading is hidden.
 %group SGRTopPicksHeadingAside
 %hook _TtC16Home_CarouselKit29TouchCancellingCollectionView
@@ -539,6 +655,7 @@ static void dropLarge(UICollectionView *shelf) {
             heading.userInteractionEnabled = !large;
             heading.accessibilityElementsHidden = large;
         }
+        if (SGRHomeHero()) heroShelf(shelf, large);
         if (held != large) objc_setAssociatedObject(shelf, &kHeldKey, large ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     SGRHomeProbeEnd(SGRHomeProbeShelfLayout, began);
@@ -563,6 +680,11 @@ UIControl *SGRHomeTopPicksShowAll(NSString **title) {
 
 #pragma mark - the large card
 
+@interface SGRHomeCardAlbum : NSObject
++ (NSString *)linkIn:(UIView *)element;
++ (NSString *)titleIn:(UIView *)element;
+@end
+
 static char kPartsKey, kCoverKey, kShownKey, kItemKey, kBareKey;
 CGFloat SGRHomeCardRadius = 16;
 
@@ -570,6 +692,9 @@ CGFloat SGRHomeCardRadius = 16;
 @property (nonatomic, strong) UIView *surface;
 @property (nonatomic, strong) UIImageView *cover;   // the Kit's, edge to edge at the card's top
 @property (nonatomic, strong) UILabel *lead, *second;
+@property (nonatomic, strong) SGRHomeHeroView *hero;   // draws all of the card where the cover is at the top; `cover` is its own
+@property (nonatomic, strong) UIImage *sharp;          // the item's larger picture, in place of Spotify's
+@property (nonatomic, copy) NSString *link, *name, *linkOf;   // the item's address and name in Spotify's model, and the button's label they were read for
 @property (nonatomic, strong) UIColor *tint;   // the shown cover's color, once it is read
 @property (nonatomic, copy) NSArray<UILabel *> *theirs;   // Spotify's labels made transparent, to bring back
 @end
@@ -590,7 +715,7 @@ static UILabel *footerLabel(UIColor *color) {
 static NSArray<UILabel *> *spotifyLabels(UIView *card, SGRLargeCardParts *parts) {
     NSMutableArray<UILabel *> *labels = [NSMutableArray array];
     SGForEachView(card, ^(UIView *v) {
-        if (![v isKindOfClass:UILabel.class] || v == parts.lead || v == parts.second) return;
+        if (![v isKindOfClass:UILabel.class] || v == parts.lead || v == parts.second || v.superview == parts.hero) return;
         if (((UILabel *)v).text.length && SGShownUnder(v, card)) [labels addObject:(UILabel *)v];
     });
     return [labels sortedArrayUsingComparator:^NSComparisonResult(UILabel *a, UILabel *b) {
@@ -599,11 +724,109 @@ static NSArray<UILabel *> *spotifyLabels(UIView *card, SGRLargeCardParts *parts)
     }];
 }
 
+#pragma mark - the cover at the top
+
+static UIView *cardIn(UICollectionViewCell *cell) {
+    static char kCardKey;
+    return SGRFindByIdentifier(cell, @"Components.UI.HomeCard", &kCardKey);
+}
+
+static BOOL isShownCard(UIView *card) {
+    UICollectionView *shelf = sg_largeShelf;
+    if (!shelf || ![card isDescendantOfView:shelf]) return NO;
+    CGRect frame = [card convertRect:card.bounds toView:shelf];
+    CGFloat middle = CGRectGetMidX(shelf.bounds);
+    return middle >= CGRectGetMinX(frame) && middle < CGRectGetMaxX(frame);
+}
+
+static void showPage(UIView *card) {
+    SGRLargeCardParts *parts = objc_getAssociatedObject(card, &kPartsKey);
+    // One with no picture yet leaves the page as it is until it has.
+    if (parts.hero && parts.cover.image && SGEnabled(SGRKeyHomeTopPicksColour)) SGRHomeShowBackdrop(parts.cover.image);
+}
+
+// The view that holds Spotify's model of the card.
+static UIView *elementOf(UIView *card) {
+    for (UIView *v = card; v && ![v isKindOfClass:UICollectionView.class]; v = v.superview) {
+        if (SGClassNamed(v.class, @"SimpleCard")) return v;
+    }
+    return nil;
+}
+
+// VoiceOver's actions on Spotify's button: its own, then the cover's, which are taken off again by their target.
+static void setActions(UIView *card, SGRHomeHeroView *hero, NSArray<UIAccessibilityCustomAction *> *ours) {
+    NSMutableArray<UIAccessibilityCustomAction *> *actions = [NSMutableArray array];
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (UIAccessibilityCustomAction *action in card.accessibilityCustomActions) {
+        if (action.target == hero) [names addObject:action.name];
+        else [actions addObject:action];
+    }
+    if ([names isEqualToArray:[ours valueForKey:@"name"]]) return;
+    card.accessibilityCustomActions = [actions arrayByAddingObjectsFromArray:ours];
+}
+
+// Spotify's picture, the sharper one once it is here.
+static void heroPicture(UIView *card, SGRLargeCardParts *parts, UIImage *theirs) {
+    UIImage *image = parts.sharp ?: theirs;
+    if (parts.cover.image != image) {
+        parts.cover.image = image;
+        [parts.hero showCover:image];
+    }
+    if (isShownCard(card)) showPage(card);
+}
+
+static void styleHero(UIView *card, SGRLargeCardParts *parts, UIImageView *theirs, NSArray<NSString *> *texts) {
+    UICollectionView *shelf = sg_largeShelf;
+    UIView *list = shelf.superview;
+    while (list && ![list isKindOfClass:UICollectionView.class]) list = list.superview;
+    if (!list || ![card isDescendantOfView:shelf]) return;   // measured outside the feed: styled as it joins it
+    SGRHomeHeroView *hero = parts.hero;
+    UIView *holder = theirs.superview;
+    if (holder.alpha != 0) holder.alpha = 0;
+    NSString *item = card.accessibilityLabel ?: texts.firstObject ?: @"";
+    if (![item isEqualToString:parts.linkOf]) {
+        UIView *element = elementOf(card);
+        NSString *link = element ? [SGRHomeCardAlbum linkIn:element] : nil;
+        if (!link || ![link isEqualToString:parts.link]) parts.sharp = nil;
+        parts.link = link;
+        parts.name = element ? [SGRHomeCardAlbum titleIn:element] : nil;
+        parts.linkOf = link ? item : nil;   // no model yet: read again on the next pass
+    }
+    // The card and what is around it cut to their bounds otherwise; the shelf's own pass goes on from there.
+    SGRUnclipUpTo(card, ^BOOL(UIView *v) { return v.superview == shelf; });
+    if (hero.superview != card) [card addSubview:hero];
+    // The name leads, whichever line Spotify has it on; without a model of the card, its first line does.
+    NSUInteger leads = parts.name ? [texts indexOfObject:parts.name] : NSNotFound;
+    if (leads == NSNotFound) leads = 0;
+    NSMutableArray<NSString *> *rest = [texts mutableCopy];
+    if (rest.count) [rest removeObjectAtIndex:leads];
+    [hero setKind:SGRHomeShelfIdentity(shelf) title:texts.count ? texts[leads] : nil line:[rest componentsJoinedByString:@" • "] link:parts.link];
+    [hero placeOver:card shelf:shelf page:(UIScrollView *)list];
+    setActions(card, hero, hero.actions);
+    heroPicture(card, parts, theirs.image);
+    NSString *link = parts.link;
+    if (!link || parts.sharp) return;
+    __weak UIView *weakCard = card;
+    SGRHomeSharpCover(card, link, ^(UIImage *cover) {
+        UIView *strongCard = weakCard;
+        SGRLargeCardParts *now = strongCard ? objc_getAssociatedObject(strongCard, &kPartsKey) : nil;
+        if (![now.link isEqualToString:link] || now.sharp == cover) return;
+        now.sharp = cover;
+        heroPicture(strongCard, now, cover);
+    });
+}
+
+void SGRHomeHeroPlaced(void) {
+    for (UICollectionViewCell *cell in sg_largeShelf.visibleCells) [cardIn(cell) setNeedsLayout];
+}
+
 static void restore(UIView *card, SGRLargeCardParts *parts) {
     UIView *holder = SGRFindByIdentifier(card, @"Encore.ImageView", &kCoverKey);
     if (holder.alpha == 0) holder.alpha = 1;
     card.layer.cornerRadius = 0;
     card.layer.masksToBounds = NO;
+    if (parts.hero) setActions(card, parts.hero, @[]);
+    [parts.hero removeFromSuperview];
     [parts.cover removeFromSuperview];
     [parts.surface removeFromSuperview];
     [parts.lead removeFromSuperview];
@@ -726,7 +949,8 @@ static BOOL styleLargeCard(UIView *card) {
         // and a transform scaling its holder out to the edges was reset by the stack's later pass. Spotify's image view
         // goes transparent and keeps everything else (the button's touches, its accessibility label, the image the tint
         // and this view read).
-        parts.cover = [UIImageView new];
+        if (SGRHomeHero()) parts.hero = [[SGRHomeHeroView alloc] initWithFrame:card.bounds];
+        parts.cover = parts.hero.coverView ?: [UIImageView new];
         parts.cover.contentMode = UIViewContentModeScaleAspectFill;
         // Spotify's card covers come with rounded corners in the bitmap (about 3pt of 237, transparent); the outer
         // 1.5% of each side is left out so the cover's bottom meets the footer square.
@@ -745,9 +969,24 @@ static BOOL styleLargeCard(UIView *card) {
         UIView *strongCard = weakCard;
         if (!strongCard || ![view isDescendantOfView:strongCard]) return;
         SGRLargeCardParts *now = objc_getAssociatedObject(strongCard, &kPartsKey);
+        if (now.hero) {
+            now.linkOf = nil;   // a new picture may be a new item
+            [strongCard setNeedsLayout];
+            return;
+        }
         if (now.cover.image != view.image) now.cover.image = view.image;
         tintCard(strongCard, view);
     });
+    if (parts.hero) {
+        NSArray<UILabel *> *theirs = spotifyLabels(card, parts);
+        for (UILabel *label in theirs) if (label.alpha != 0) label.alpha = 0;
+        for (UILabel *label in parts.theirs) if (![theirs containsObject:label]) label.alpha = 1;
+        parts.theirs = theirs;
+        NSMutableArray<NSString *> *texts = [NSMutableArray array];
+        for (UILabel *label in theirs) if (![label.accessibilityIdentifier containsString:@"SponsoredLabel"]) [texts addObject:label.text];
+        styleHero(card, parts, cover, texts);
+        return YES;
+    }
     CALayer *layer = card.layer;
     if (layer.cornerRadius != SGRHomeCardRadius) layer.cornerRadius = SGRHomeCardRadius;
     if (layer.cornerCurve != kCACornerCurveContinuous) layer.cornerCurve = kCACornerCurveContinuous;
@@ -831,7 +1070,8 @@ SGModRow *SGRHomeTopPicksRow(void) {
 
 %ctor {
     if (!SGRedesignedUI() || !SGRHomeLook() || !SGEnabled(SGRKeyHomeTopPicks)) return;
-    sg_showHeading = SGHidden(SGRKeyHomeTopPicksHeading);
+    sg_showHeading = SGHidden(SGRKeyHomeTopPicksHeading) && !SGRHomeHero();
     %init;
+    if (SGRHomeHero()) %init(SGRHeroPaging);
     if (!sg_showHeading) %init(SGRTopPicksHeadingAside);
 }

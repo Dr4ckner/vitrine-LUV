@@ -743,6 +743,11 @@ static void sampleFridayAccent(UIImage *image, NSUInteger priority) {
 }
 
 void SGRHomeSetPageTint(UIColor *color) {
+    if (SGRHomeHero()) {
+        // The page has the cover itself (HomeTopPicks.x hands it over): only its end is told here.
+        if (!color) SGRHomeShowBackdrop(nil);
+        return;
+    }
     if (color == sg_pageTint || [color isEqual:sg_pageTint]) return;
     sg_pageTint = color;
     if (sg_tintView) paintTint(sg_tintView, YES);
@@ -973,9 +978,10 @@ static void probeLegacyFridayContent(UIView *page) {
 
 // The gradient at the back of the page's view (HomePageView, which holds the feed), the feed's own black cleared so
 // it shows through behind the title and the first shelf; the shelves clear theirs (HomeSections.x).
+static __weak UIView *sg_heroPage;   // the page's view with the cover at the top
 static void layoutTint(UIView *view) {
     BOOL legacy = legacyFridayEvidence();
-    __block UIView *page = legacy ? nil : sg_tintView.superview;
+    __block UIView *page = legacy ? nil : SGRHomeHero() ? sg_heroPage : sg_tintView.superview;
     if (![page isDescendantOfView:view]) page = nil;
     // A Music/Home filter transition can replace HomePageView without laying
     // out the retained Funkis controller again. Never choose the last tint's
@@ -988,6 +994,15 @@ static void layoutTint(UIView *view) {
     if (!page && sg_tintView.superview && [sg_tintView.superview isDescendantOfView:view]
         && sg_tintView.superview.window == view.window) page = sg_tintView.superview;
     if (!page) return;
+    if (SGRHomeHero()) {
+        // The cover's colors from the top to the end of the page, in place of the wash behind the title.
+        sg_heroPage = page;
+        SGRHomePlaceBackdrop(page);
+        for (UIView *sub in page.subviews) {
+            if ([sub isKindOfClass:UICollectionView.class] && ![sub.backgroundColor isEqual:UIColor.clearColor]) sub.backgroundColor = UIColor.clearColor;
+        }
+        return;
+    }
     if (legacy) probeLegacyFridayContent(page);
     SGRHomeTintView *tint = objc_getAssociatedObject(page, &kTintKey);
     if (!tint) {
@@ -1091,6 +1106,7 @@ static void layoutTint(UIView *view) {
 @end
 
 static void restChips(void) {
+    if (SGRHomeHero()) return;   // the chips show there
     Class picture = NSClassFromString(@"RiveRuntime.RiveView");
     SGForEachView(sg_stack, ^(UIView *v) {
         if (![v isKindOfClass:picture]) return;
@@ -1120,6 +1136,7 @@ static BOOL findHeader(UIView *view) {
 // The title row scrolls away with the page, as the Music app's large title and avatar do: the title, the glass pill
 // and Spotify's avatar rise with what is under them and fade over the title's height, so the page never passes
 // under them. Kept in place instead (keepTitle), the page passes under them over a hard edge.
+static BOOL keepTitle(void);
 static __weak UIView *sg_face;
 static void rise(UIView *part, CGAffineTransform transform, CGFloat alpha) {
     if (!CGAffineTransformEqualToTransform(part.transform, transform)) part.transform = transform;
@@ -1146,8 +1163,34 @@ static void riseGlass(UIView *glass, CGAffineTransform transform, CGFloat alpha)
 
 static void insetFeed(UIScrollView *feed);
 
+// With the cover at the top, Spotify's avatar and filters stand on it as Spotify lays them out, and rise and fade with it as
+// the title row does (with Title stays on scroll they stay). The feed's top edge is not blurred while the cover is there.
+static const CGFloat kChipsFade = 56, kCoverGone = 240;
+static void followHero(UIScrollView *scroll) {
+    static CGFloat top = -1;
+    static __weak UIScrollView *of;
+    if (of != scroll || top != scroll.adjustedContentInset.top) {
+        of = scroll;
+        top = scroll.adjustedContentInset.top;
+        SGRHomeHeroPlaced();
+    }
+    CGFloat scrolled = MAX(0, scroll.contentOffset.y + top);
+    if (@available(iOS 26.0, *)) {
+        BOOL hidden = scrolled < kCoverGone;
+        if (scroll.topEdgeEffect.hidden != hidden) scroll.topEdgeEffect.hidden = hidden;
+    }
+    SGRHomeHeroScrim(scroll, scrolled);
+    if (keepTitle() || !sg_stack) return;
+    CGFloat risen = MIN(scrolled, kChipsFade);
+    rise(sg_stack, CGAffineTransformMakeTranslation(0, -risen), 1 - risen / kChipsFade);
+}
+
 static void followScroll(UIScrollView *scroll) {
     insetFeed(scroll);
+    if (SGRHomeHero()) {
+        if (scroll) followHero(scroll);
+        return;
+    }
     UILabel *title = sg_header ? objc_getAssociatedObject(sg_header, &kTitleKey) : nil;
     if (!title || !scroll) return;
     CGFloat scrolled = MAX(0, scroll.contentOffset.y + scroll.adjustedContentInset.top), faded = MAX(1, title.bounds.size.height);
@@ -1273,7 +1316,7 @@ static void shapeEdge(UIScrollView *feed) {
 static void followFeed(UIScrollView *feed) {
     sg_feed = feed;
     insetFeed(feed);
-    if (keepTitle()) {
+    if (keepTitle() && !SGRHomeHero()) {
         shapeEdge(feed);
         return;
     }
@@ -1486,6 +1529,11 @@ static void layoutHeader(UIViewController *page) {
     liftFeed(header.superview);
     UIStackView *stack = sg_stack;
     vanish(sg_scrim);
+    if (SGRHomeHero()) {
+        layoutTint(view);
+        follow(view);
+        return;
+    }
     layoutHeaderOnceSized(page, header);
 
     UIView *face = nil;

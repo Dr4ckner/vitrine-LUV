@@ -1549,6 +1549,18 @@ Redesigned:
                   of each scroll's frames and the hooks' time (Home.h lists its files). Playing song's color (off until
                   switched on, read at launch, needs the Home look) puts the playing cover's tint (Kit/SGRPlayingColour.h,
                   read once per artwork) in that page color in place of the first card's, fading in as the cover changes.
+                  Cover at the top (HomeHero.m, on until switched off, read at launch; from iOS 26, on an iPhone, with Top picks
+                  on and without an app look) is another top for Home: Top picks one card at a time, its cover from the top
+                  of the screen to both sides under Spotify's own avatar and filters, which stay as Spotify draws them and fade
+                  as the page scrolls, with the shelf's name (a tap is its Show all), the item's name and a glass Play on it. The
+                  page behind everything is the shown cover out of focus: 12 by 12 pixels drawn up once into a still
+                  picture, not a blur, darkened by the cover's own light so that white text keeps 4.5:1. The shortcuts are clear
+                  over it and a shelf's cards are sheets of the same, plain fills with a rim: the cover across the top, Spotify's lines drawn again in from the sides. The title, the pill and its menu are not there;
+                  Devices is on the now playing bar. The shelf rests on one card (targetContentOffset of its layout), and
+                  the card's height goes by the page's width and height, for a closed iPhone Duo. A page wider than tall (an
+                  open one) has the cover in its leading half and the text past the fold. The larger picture and what Play plays come from
+                  the address in Spotify's model of the card (HomeCardAlbum.swift) and Spotify's public embed; Low Data Mode
+                  keeps the small one. harness/home-hero/ draws it in the simulator (scripts/sim-home.sh), without Spotify
                   Animated covers on Home and Search (Kit/SGRRestingCovers.h, off until switched on, its row on the Albums
                   page) moves the albums' covers, one at a time and once through, when Home has been still for a second:
                   at most two a rest, the largest first, none it has shown again before the app has been in the
