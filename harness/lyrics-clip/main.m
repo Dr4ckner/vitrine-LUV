@@ -126,12 +126,12 @@ static double wordsIn(CGImageRef image, CGImageRef backdrop, CGFloat fromY, CGFl
 
 // What differs from the backdrop outside the box every design keeps to: the lock screen cuts the clip's sides
 // off (a phone shows about the middle 0.61), and the clock and the player's controls take the top and bottom.
-// Music goes by what a lock screen was measured to show, about the middle 0.92.
+// Music goes by what a lock screen was measured to show, all of the clip's width.
 static double outside(CGImageRef image, CGImageRef backdrop, SGLyricsClipStyle style) {
-    CGFloat edge = style == SGLyricsClipMusic ? 0.08 : 0.2;
+    CGFloat edge = style == SGLyricsClipMusic ? 0.05 : 0.2;
     size_t width = CGImageGetWidth(image), height = CGImageGetHeight(image);
     CGRect left = CGRectMake(0, 0, round(width * edge), height), right = CGRectMake(round(width * (1 - edge)), 0, width - round(width * (1 - edge)), height);
-    double most = MAX(wordsIn(image, backdrop, 0, 0.17), wordsIn(image, backdrop, style == SGLyricsClipMusic ? 0.82 : 0.8, 1));
+    double most = MAX(wordsIn(image, backdrop, 0, 0.17), wordsIn(image, backdrop, style == SGLyricsClipMusic ? 0.88 : 0.8, 1));
     for (int i = 0; i < 2; i++) {
         CGRect side = i ? right : left;
         CGImageRef a = CGImageCreateWithImageInRect(image, side), b = CGImageCreateWithImageInRect(backdrop, side);
@@ -175,13 +175,15 @@ static void verify(NSURL *url, CGImageRef backdrop, CGSize size, SGLyricsClipSty
     check(first && late, @"frames read back at the start and the end");
     if (first) {
         savePNG(first, [url URLByAppendingPathExtension:@"png"]);
-        double middle = wordsIn(first, backdrop, 0.3, 0.76), top = wordsIn(first, NULL, 0, 0.15), bottom = wordsIn(first, NULL, 0.85, 1);
+        // Where the words may stand: Music's from higher up.
+        double from = style == SGLyricsClipMusic ? 0.2 : 0.3, to = style == SGLyricsClipMusic ? 0.86 : 0.76;
+        double middle = wordsIn(first, backdrop, from, to), top = wordsIn(first, NULL, 0, 0.15), bottom = wordsIn(first, NULL, 0.85, 1);
         // Chat marks a line-less moment with three dim dots, which are not words.
         if (!line.length && !next.length && style == SGLyricsClipChat) middle = wordsIn(first, NULL, 0.3, 0.76);
         if (line.length || next.length) check(middle > 0.003, [NSString stringWithFormat:@"words in the middle band (%.2f%% lit)", middle * 100]);
         else check(middle < 0.001, [NSString stringWithFormat:@"no words when there are none (%.2f%% lit)", middle * 100]);
         if (line.length) {
-            double white = wordsIn(first, NULL, 0.3, 0.76);
+            double white = wordsIn(first, NULL, from, to);
             check(white > 0.002, [NSString stringWithFormat:@"the line is white (%.2f%%)", white * 100]);
         }
         check(top < 0.001 && bottom < 0.001, @"nothing white under the clock or the controls");

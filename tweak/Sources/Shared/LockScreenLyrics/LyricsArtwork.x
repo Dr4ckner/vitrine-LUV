@@ -171,7 +171,7 @@ static UIImage *previewFor(NSString *artworkID, SGLockLine *line, CGSize size) {
     UIImage *preview = [sg_previews objectForKey:artworkID];
     if (preview) return preview;
     BOOL tryMotion = line.motion && !motionFailed(line.motion);
-    CGImageRef frame = tryMotion ? SGLyricsClipMotionFrame(line.motion, line.previous, line.line, line.next, line.from) : NULL;
+    CGImageRef frame = tryMotion ? SGLyricsClipMotionFrame(line.motion, line.previous, line.line, line.next, line.from, line.style) : NULL;
     if (tryMotion && !frame) markMotionFailed(line.motion, artworkID);
     if (!frame) {
         CGImageRef backdrop = copyBackdropFor(line.cover, size, line.style);
@@ -190,7 +190,7 @@ static BOOL writeClip(NSString *artworkID, SGLockLine *line, CGSize size) {
     if ([NSFileManager.defaultManager fileExistsAtPath:file.path]) return YES;
     CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
     BOOL tryMotion = line.motion && !motionFailed(line.motion);
-    BOOL over = tryMotion && SGLyricsClipWriteOverMotion(file, line.motion, line.previous, line.line, line.next, line.from, line.seconds);
+    BOOL over = tryMotion && SGLyricsClipWriteOverMotion(file, line.motion, line.previous, line.line, line.next, line.from, line.seconds, line.style);
     if (tryMotion && !over) markMotionFailed(line.motion, artworkID);
     BOOL ok = over;
     if (!ok) {
@@ -308,8 +308,8 @@ static SGLockLine *lineAt(NSArray<SGKaraokeLine *> *lines, NSInteger index, BOOL
     shown.line = resting ? nil : textAt(lines, index, romanised);
     NSString *translation = translated && !resting ? translationAt(lines, index) : nil;
     shown.next = translation ?: textAt(lines, index + 1, romanised);
-    // Music shows the lines after it too. Over moving artwork the words are in Still's design, with room for one.
-    if (style == SGLyricsClipMusic && !motion && !translation) {
+    // Music shows the lines after it too.
+    if (style == SGLyricsClipMusic && !translation) {
         NSMutableArray<NSString *> *coming = [NSMutableArray array];
         for (NSInteger i = index + 1; i <= index + SGLyricsClipMusicComing; i++) {
             NSString *text = textAt(lines, i, romanised);

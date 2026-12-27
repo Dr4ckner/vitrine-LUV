@@ -1162,7 +1162,7 @@ const char *const SGLanguage_ru[] = {
     "Stay minimized in player", "Оставлять свёрнутой в плеере",
     "Stereo widening", "Расширение стерео",
     "Still", "Статичный",
-    "How each line is drawn. With moving artwork, for songs that have none", "Как выглядит каждая строка. С анимированной обложкой — для треков, у которых её нет",
+    "How each line is drawn. Over moving artwork, Apple Music or else Still", "Как выглядит каждая строка. На анимированной обложке — Apple Music, иначе — Статичный",
     "Poster", "Плакат",
     "Record", "Пластинка",
     "Chat", "Чат",

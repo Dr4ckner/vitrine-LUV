@@ -43,7 +43,7 @@ NSArray *SGLockScreenMotionRows(void) {
                                        ^(NSInteger index) { SGSetInt(SGKeyLockScreenLyricsStyle, index); },
                                        ^UIImage *(NSInteger index, CGSize size) { return SGLyricsClipPicture(index, size); });
         style.slowPicture = YES;   // a blur and laid out text each
-        style.subtitle = @"How each line is drawn. With moving artwork, for songs that have none";
+        style.subtitle = @"How each line is drawn. Over moving artwork, Apple Music or else Still";
         style.visible = ^BOOL { return SGLockArtworkShowsLyrics(SGLockScreenArtwork()); };
         SGModRow *translation = SGOptionRow(@"Translation under the line", @"A line with a translation shows it dimmed under it, "
                                                                            @"in the next line's place", SGKeyLockScreenLyricsTranslation);
