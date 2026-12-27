@@ -43,7 +43,7 @@ static NSArray<NSString *> *fieldKeys(void) {
 }
 
 static NSArray<NSString *> *fieldLabels(void) {
-    return @[@"Title", @"Artist", @"Album"];
+    return @[SGL(@"Title"), SGL(@"Artist"), SGL(@"Album")];
 }
 
 static NSString *trimmed(NSString *text) {
@@ -203,7 +203,7 @@ static NSString *trimmed(NSString *text) {
 - (void)showCover {
     UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
     content.text = SGL(@"Cover");
-    content.secondaryText = !_cover ? @"The file's own" : _coverChange == SGCoverPicked ? @"New picture" : @"Your picture";
+    content.secondaryText = SGL(!_cover ? @"The file's own" : _coverChange == SGCoverPicked ? @"New picture" : @"Your picture");
     content.secondaryTextProperties.color = UIColor.secondaryLabelColor;
     content.image = _cover ?: [UIImage systemImageNamed:@"music.note"];
     content.imageProperties.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithTextStyle:UIFontTextStyleTitle2];
@@ -268,7 +268,7 @@ static NSString *trimmed(NSString *text) {
 }
 
 - (void)sayNotAnImage {
-    SGShowNotice(self, SGL(@"Not an image"), SGL(@"Pick a JPEG, PNG or HEIC file."));
+    SGShowNotice(self, SGL(@"Not an Image"), SGL(@"Pick a JPEG, PNG or HEIC file."));
 }
 
 #pragma mark - the actions
@@ -282,7 +282,7 @@ static NSString *trimmed(NSString *text) {
 - (void)save {
     [self.view endEditing:YES];
     if (!SGLocalFileSaveEdit(_uri, self.names, _coverData, _coverChange != SGCoverRemoved)) {
-        SGShowNotice(self, SGL(@"The cover could not be saved"), SGL(@"Free some space on this device and try again."));
+        SGShowNotice(self, SGL(@"The Cover Could Not Be Saved"), SGL(@"Free some space on this device and try again."));
         return;
     }
     [self dismissViewControllerAnimated:YES completion:nil];
@@ -295,10 +295,10 @@ static NSString *trimmed(NSString *text) {
 
 - (void)confirmDiscard {
     UIAlertController *sheet = [UIAlertController alertControllerWithTitle:nil message:nil preferredStyle:UIAlertControllerStyleActionSheet];
-    [sheet addAction:[UIAlertAction actionWithTitle:SGL(@"Discard changes") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+    [sheet addAction:[UIAlertAction actionWithTitle:SGL(@"Discard Changes") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
         [self dismissViewControllerAnimated:YES completion:nil];
     }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:SGL(@"Keep editing") style:UIAlertActionStyleCancel handler:nil]];
+    [sheet addAction:[UIAlertAction actionWithTitle:SGL(@"Keep Editing") style:UIAlertActionStyleCancel handler:nil]];
     sheet.popoverPresentationController.barButtonItem = self.navigationItem.leftBarButtonItem;
     SGPresentDark(sheet);
     [self presentViewController:sheet animated:YES completion:nil];
@@ -364,7 +364,7 @@ static NSString *trimmed(NSString *text) {
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
-    return section == 0 ? @"Kept by Vitrine for this file. The file itself is not changed." : nil;
+    return section == 0 ? SGL(@"Kept by Vitrine for this file. The file itself is not changed.") : nil;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {

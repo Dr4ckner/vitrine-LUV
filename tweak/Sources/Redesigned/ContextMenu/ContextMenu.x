@@ -126,9 +126,9 @@ static __weak UIViewController *sg_pageSheet;
 // without case) and that row's item number, the accessibility identifier of its Encore ListRow on 9.1.78. The
 // number is matched first, so a sheet in another language still finds them; the title is the fallback.
 static NSArray<NSArray<NSString *> *> *quickItems(void) {
-    return @[@[@"Share", @"square.and.arrow.up", @"share", @"9"],
-             @[@"Add to Playlist", @"text.badge.plus", @"add to playlist", @"19"],
-             @[@"Add to Queue", @"text.line.last.and.arrowtriangle.forward", @"add to queue", @"11"]];
+    return @[@[SGL(@"Share"), @"square.and.arrow.up", @"share", @"9"],
+             @[SGL(@"Add to Playlist"), @"text.badge.plus", @"add to playlist", @"19"],
+             @[SGL(@"Add to Queue"), @"text.line.last.and.arrowtriangle.forward", @"add to queue", @"11"]];
 }
 
 // Spotify's switch for lyrics in the player, kept with the quick items: its row's name here, and its item numbers, one for
@@ -2041,6 +2041,11 @@ static void rememberPage(NSString *kind) {
                 UITableViewCell *cell = [table cellForRowAtIndexPath:path];
                 row.checked = row.checked || cell.accessoryType == UITableViewCellAccessoryCheckmark ||
                     (cell.accessibilityTraits & UIAccessibilityTraitSelected) != 0;
+                // The picker's view model says which rule is on; its cell only draws it.
+                UIViewController *picker = self.sheet;
+                id model = [picker respondsToSelector:@selector(viewModel)] ? [picker valueForKey:@"viewModel"] : nil;
+                SEL selected = NSSelectorFromString(@"isItemSelectedAtIndexPath:");
+                if ([model respondsToSelector:selected]) row.checked = ((BOOL (*)(id, SEL, id))objc_msgSend)(model, selected, path);
                 row.image = nil;
                 [rows addObject:row];
             }

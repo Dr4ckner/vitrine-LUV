@@ -20,7 +20,7 @@ for file in "$HERE"/main.m "$HERE"/stubs.m "$HERE"/../app-stubs.m "$OUT"/gen/*.m
     "$SRC"/Core/SGLog.m "$SRC"/Core/SGPrefs.m "$SRC"/Core/SGViewTree.m "$SRC"/Core/SGGlass.m "$SRC"/Core/SGLegacyGlass.m "$SRC"/Core/SGGlassTouch.m \
     "$SRC"/Core/SGBackdrop.m "$SRC"/Core/SGFlagForce.m "$SRC"/Core/SGUIMode.m "$SRC"/Core/SGAsked.m \
     "$KIT"/SGRTokens.m "$KIT"/SGRGlass.m "$KIT"/SGRPass.m "$KIT"/SGRGlyph.m "$KIT"/SGRPalette.m "$KIT"/SGRRestyle.m "$KIT"/SGRSideways.m \
-    "$KIT"/SGRBackdropLuma.m "$KIT"/SGRedesign.m; do
+    "$SRC"/Core/SGBackdropLuma.m "$KIT"/SGRedesign.m; do
     xcrun -sdk iphonesimulator clang -target "$TARGET" -isysroot "$SDK" -fobjc-arc -g -O0 -Wno-deprecated-declarations \
         -I"$SRC" -I"$HOME_" -I"$KIT" -c "$file" -o "$OUT/obj/$(basename "$file" .m).o"
 done
