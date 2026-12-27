@@ -743,7 +743,8 @@ static BOOL isShownCard(UIView *card) {
 static void showPage(UIView *card) {
     SGRLargeCardParts *parts = objc_getAssociatedObject(card, &kPartsKey);
     // One with no picture yet leaves the page as it is until it has.
-    if (parts.hero && parts.cover.image && SGEnabled(SGRKeyHomeTopPicksColour)) SGRHomeShowBackdrop(parts.cover.image);
+    if (!parts.hero || !parts.cover.image) return;
+    SGRHomeShowBackdrop(SGEnabled(SGRKeyHomeTopPicksColour) ? parts.cover.image : nil);
 }
 
 // The view that holds Spotify's model of the card.
@@ -752,6 +753,16 @@ static UIView *elementOf(UIView *card) {
         if (SGClassNamed(v.class, @"SimpleCard")) return v;
     }
     return nil;
+}
+
+NSString *SGRHomeCardLink(UIView *card) {
+    UIView *element = elementOf(card);
+    return element ? [SGRHomeCardAlbum linkIn:element] : nil;
+}
+
+NSString *SGRHomeCardName(UIView *card) {
+    UIView *element = elementOf(card);
+    return element ? [SGRHomeCardAlbum titleIn:element] : nil;
 }
 
 // VoiceOver's actions on Spotify's button: its own, then the cover's, which are taken off again by their target.
@@ -801,7 +812,7 @@ static void styleHero(UIView *card, SGRLargeCardParts *parts, UIImageView *their
     if (leads == NSNotFound) leads = 0;
     NSMutableArray<NSString *> *rest = [texts mutableCopy];
     if (rest.count) [rest removeObjectAtIndex:leads];
-    [hero setKind:SGRHomeShelfIdentity(shelf) title:texts.count ? texts[leads] : nil line:[rest componentsJoinedByString:@" • "] link:parts.link];
+    [hero setKind:SGRHomeShelfIdentity(shelf) title:texts.count ? texts[leads] : parts.name line:[rest componentsJoinedByString:@" • "] link:parts.link];
     [hero placeOver:card shelf:shelf page:(UIScrollView *)list];
     setActions(card, hero, hero.actions);
     heroPicture(card, parts, theirs.image);
@@ -917,7 +928,7 @@ static void tintCard(UIView *card, UIImageView *cover) {
 }
 
 UIImageView *SGRHomeLargeCardCover(UIView *card) {
-    return ((SGRLargeCardParts *)objc_getAssociatedObject(card, &kPartsKey)).cover;
+    return ((SGRLargeCardParts *)objc_getAssociatedObject(card, &kPartsKey)).cover ?: SGRHomeSheetCover(card);
 }
 
 static BOOL styleLargeCard(UIView *card);

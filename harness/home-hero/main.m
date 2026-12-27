@@ -38,9 +38,16 @@ NAMED("_TtC19LegacyUI_ECMCoreKit31InteractableLayoutBackingButton") @interface B
 - (void)layoutSubviews { [super layoutSubviews]; }
 - (void)didMoveToWindow { [super didMoveToWindow]; }
 @end
-NAMED("SPTEncoreLabel") @interface Label : UILabel @end
-@implementation Label
+@interface Label : UILabel @end
+@implementation Label @end
+// Spotify's line of a card: a view around the label, which fills it.
+NAMED("SPTEncoreLabel") @interface Line : UIView @end
+@implementation Line
 - (void)didMoveToWindow { [super didMoveToWindow]; }
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    self.subviews.firstObject.frame = self.bounds;
+}
 @end
 NAMED("_TtC11Home_ECMKit36ShortcutCardHomePlayingIndicatorView") @interface Indicator : UIView @end
 @implementation Indicator
@@ -116,21 +123,50 @@ static Label *label(NSString *text, CGFloat size, UIFontWeight weight, UIColor *
     return label;
 }
 
+static Line *line(NSString *text, CGFloat size, UIFontWeight weight, UIColor *color) {
+    Line *line = [Line new];
+    line.accessibilityIdentifier = @"Encore.Label";
+    [line addSubview:label(text, size, weight, color, CGRectZero)];
+    return line;
+}
+
+static UIImage *round_(UIImage *cover) {
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:cover.size] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [[UIBezierPath bezierPathWithOvalInRect:(CGRect){CGPointZero, cover.size}] addClip];
+        [cover drawAtPoint:CGPointZero];
+    }];
+}
+
 @interface CardCell : UICollectionViewCell
 @end
 @implementation CardCell
 - (void)show:(NSArray<NSString *> *)album {
     [self.contentView.subviews.firstObject removeFromSuperview];
     SGHarnessSimpleCard *element = [[SGHarnessSimpleCard alloc] initWithFrame:self.contentView.bounds];
-    [element show:[@"spotify:album:harness-" stringByAppendingString:album[0]] title:album[1]];
+    BOOL artist = [album[2] isEqualToString:@"Artista"];
+    [element show:[artist ? @"spotify:artist:harness-" : @"spotify:album:harness-" stringByAppendingString:album[0]] title:album[1]];
     Backing *card = [[Backing alloc] initWithFrame:element.bounds];
     element.autoresizingMask = card.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     card.accessibilityIdentifier = @"Components.UI.HomeCard";
     card.accessibilityLabel = [NSString stringWithFormat:@"%@, %@", album[1], album[2]];
-    [card addSubview:pictureIn([[UIView alloc] initWithFrame:CGRectMake(0, 0, 149, 149)], coverNamed(album[0]))];
+    // As on the phone (2026-12-26): the picture 2pt in, and the lines written and placed after the card is on screen, a card
+    // with one line having it as tall as all the room.
+    UIImage *cover = coverNamed(album[0]);
+    [card addSubview:pictureIn([[UIView alloc] initWithFrame:CGRectMake(2, 2, 145, 145)], artist ? round_(cover) : cover)];
     card.subviews.firstObject.autoresizingMask = UIViewAutoresizingNone;
-    [card addSubview:label(album[1], 13, UIFontWeightMedium, UIColor.whiteColor, CGRectMake(0, 155, 149, 18))];
-    [card addSubview:label([@"Álbum • " stringByAppendingString:album[2]], 12, UIFontWeightRegular, [UIColor colorWithWhite:0.7 alpha:1], CGRectMake(0, 174, 149, 16))];
+    BOOL one = album[2].length == 0;
+    Line *name = line(nil, 13, UIFontWeightMedium, UIColor.whiteColor);
+    Line *rest = line(nil, 12, UIFontWeightRegular, [UIColor colorWithWhite:0.7 alpha:1]);
+    [card addSubview:name];
+    if (!one) [card addSubview:rest];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 3), dispatch_get_main_queue(), ^{
+        ((UILabel *)name.subviews.firstObject).text = album[1];
+        ((UILabel *)rest.subviews.firstObject).text = artist ? album[2] : [@"Álbum • " stringByAppendingString:album[2]];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 3), dispatch_get_main_queue(), ^{
+            name.frame = CGRectMake(2, 153, 145, one ? 53 : 34);
+            rest.frame = CGRectMake(2, 187, 145, 16);
+        });
+    });
     [element addSubview:card];
     [self.contentView addSubview:element];
     self.contentView.clipsToBounds = YES;
@@ -217,13 +253,13 @@ static Label *label(NSString *text, CGFloat size, UIFontWeight weight, UIColor *
 }
 @end
 
-// A shelf as Spotify lays one out: cards of 149 by 195 in one row that holds them all, 16 in from the page's sides, under a
+// A shelf as Spotify lays one out: cards of 149 by 206 in one row that holds them all, 16 in from the page's sides, under a
 // heading of 39. How the row scrolls is not known: the list itself does, or with the word `orthogonal` the section alone.
 static UICollectionView *shelfWith(Source *source) {
     UICollectionViewCompositionalLayoutConfiguration *configuration = [UICollectionViewCompositionalLayoutConfiguration new];
     NSUInteger count = source.albums.count;
     UICollectionViewCompositionalLayout *layout = [[UICollectionViewCompositionalLayout alloc] initWithSectionProvider:^NSCollectionLayoutSection *(NSInteger index, id<NSCollectionLayoutEnvironment> environment) {
-        NSCollectionLayoutDimension *tall = [NSCollectionLayoutDimension absoluteDimension:195];
+        NSCollectionLayoutDimension *tall = [NSCollectionLayoutDimension absoluteDimension:206];
         NSCollectionLayoutItem *item = [NSCollectionLayoutItem itemWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension absoluteDimension:149] heightDimension:tall]];
         NSCollectionLayoutSize *all = [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension absoluteDimension:149 * count + 16 * (count - 1)] heightDimension:tall];
         NSCollectionLayoutGroup *row = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:all subitems:@[item]];
@@ -278,7 +314,7 @@ NAMED("_TtC16Home_EvoPageImpl33EvoLoadableResourceViewController") @interface Fe
     grid.albums = @[all[11], all[2], all[10], all[4], all[8], all[1], all[9], all[3]];
     NSMutableArray *sources = [NSMutableArray arrayWithObject:grid];
     NSArray *shelves = @[@[@"Continue ouvindo", @[all[0], all[1], all[2], all[3], all[4]]], @[@"Feito para você", @[all[5], all[6], all[7], all[8], all[10]]],
-                         @[@"Tocados recentemente", @[all[3], all[9], all[0], all[7]]], @[@"Novidades", @[all[2], all[5], all[1], all[6]]]];
+                         @[@"Tocados recentemente", @[@[@"pele", @"Dandara Reis", @"Artista"], @[@"rodo", @"Minha playlist", @""], all[0], all[7]]], @[@"Novidades", @[all[2], all[5], all[1], all[6]]]];
     for (NSArray *shelf in shelves) {
         Source *source = [Source new];
         source.heading = shelf[0];
@@ -435,6 +471,17 @@ NAMED("_TtC19Home_FunkisPageImpl20FunkisViewController") @interface HomeControll
         shelf.contentOffset = to;
         NSLog(@"[harness] a flick lands on %.1f, a page is %.1f", to.x, shelf.bounds.size.width);
     }
+    if (word(@"reuse")) {
+        // Spotify gives the top shelf's view to another shelf once the page has scrolled past it.
+        Source *last = home.feed.sources.lastObject;
+        [home.feed.roots replaceObjectAtIndex:1 withObject:shelfWith(home.feed.sources[1])];
+        [home.feed.roots replaceObjectAtIndex:home.feed.roots.count - 1 withObject:shelf];
+        list.contentOffset = CGPointMake(0, 700);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            shelf.dataSource = last;
+            [shelf reloadData];
+        });
+    }
     if (word(@"down")) list.contentOffset = CGPointMake(0, 330);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self tell:home]; });
 }
@@ -462,7 +509,7 @@ NAMED("_TtC19Home_FunkisPageImpl20FunkisViewController") @interface HomeControll
         UILabel *name = [sub isKindOfClass:UIButton.class] ? ((UIButton *)sub).titleLabel : nil;
         if (name.text.length && name.alpha < 1) NSLog(@"[harness] WRONG: the shelf's name \"%@\" does not show", name.text);
     }
-    BOOL top = word(@"down") || (hero && fabs(CGRectGetMinY(at)) < 1), sides = word(@"down") || (hero && fabs(CGRectGetMinX(at)) < 1 && fabs(CGRectGetMaxX(at) - view.bounds.size.width) < 1);
+    BOOL top = word(@"down") || word(@"reuse") || (hero && fabs(CGRectGetMinY(at)) < 1), sides = word(@"down") || word(@"reuse") || (hero && fabs(CGRectGetMinX(at)) < 1 && fabs(CGRectGetMaxX(at) - view.bounds.size.width) < 1);
     NSLog(@"[harness] %@", !SGRHomeHero() ? @"done, without the cover" : top && sides ? @"done, the cover is at the edges" : @"done, WRONG: the cover is not at the edges");
 }
 @end
