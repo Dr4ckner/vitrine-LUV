@@ -210,13 +210,13 @@ static void drawFoot(NSString *title, NSString *artist, CGFloat x, CGFloat tall,
     drawMark(mark, y + (42 - kMark) / 2, ink, under);
 }
 
-static UIImage *drawCard(CGFloat tall, UIColor *ground, void (^draw)(CGContextRef context, CGRect card)) {
+static UIImage *drawCard(CGFloat tall, BOOL square, UIColor *ground, void (^draw)(CGContextRef context, CGRect card)) {
     UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
     format.scale = kScale;
     format.opaque = NO;
     CGRect card = CGRectMake(0, 0, kWide, tall);
     return [[[UIGraphicsImageRenderer alloc] initWithSize:card.size format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
-        [[UIBezierPath bezierPathWithRoundedRect:card cornerRadius:kCorner] addClip];
+        [[UIBezierPath bezierPathWithRoundedRect:card cornerRadius:square ? 0 : kCorner] addClip];
         [ground setFill];
         [context fillRect:card];
         CGContextSetInterpolationQuality(context.CGContext, kCGInterpolationHigh);
@@ -299,7 +299,7 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
             NSAttributedString *words = fitted(lines, white, nil, type, 1, CGSizeMake(inside, foot - 20 - kSide), &wordsTall);
             CGFloat veil = veilOver(cover, deep);
             CGFloat top = foot - 20 - wordsTall;
-            return drawCard(tall, deep, ^(CGContextRef context, CGRect card) {
+            return drawCard(tall, type.square, deep, ^(CGContextRef context, CGRect card) {
                 drawFilling(cover, card);
                 // No darker than the words need, so the cover stays the picture; the foot goes on into the color.
                 drawFade(context, [deep colorWithAlphaComponent:veil], top - 110, top, card);
@@ -311,7 +311,7 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
         case SGRCardLookBlur: {
             CGFloat top = kSide + kThumb + 22, room = tall - kSide - kMark - 16 - top;
             NSAttributedString *words = fitted(lines, white, nil, type, 1, CGSizeMake(inside, room), &wordsTall);
-            return drawCard(tall, deep, ^(CGContextRef context, CGRect card) {
+            return drawCard(tall, type.square, deep, ^(CGContextRef context, CGRect card) {
                 drawFilling(backdrop, card);
                 [[deep colorWithAlphaComponent:0.12] setFill];
                 UIRectFillUsingBlendMode(card, kCGBlendModeNormal);
@@ -332,7 +332,7 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
             [ground getRed:&red green:&green blue:&blue alpha:&alpha];
             if (light && luminance(red, green, blue) > 0.30) second = nil;
             NSAttributedString *words = fitted(capitals, first, second, type, 0.86, CGSizeMake(inside, foot - 24 - kSide), &wordsTall);
-            return drawCard(tall, ground, ^(CGContextRef context, CGRect card) {
+            return drawCard(tall, type.square, ground, ^(CGContextRef context, CGRect card) {
                 drawWords(words, CGRectMake(kSide, kSide - 4, inside, wordsTall));
                 if (cover) drawClipped(cover, thumbAt(tall - kSide - kThumb + 7));
                 drawFoot(title, artist, side, tall, first, ground);
@@ -342,7 +342,7 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
             const CGFloat sleeve = 176, top = kSide + sleeve + 20;
             type.size *= 0.92;
             NSAttributedString *words = fitted(lines, white, nil, type, 1, CGSizeMake(inside, foot - 16 - top), &wordsTall);
-            return drawCard(tall, deep, ^(CGContextRef context, CGRect card) {
+            return drawCard(tall, type.square, deep, ^(CGContextRef context, CGRect card) {
                 drawFilling(backdrop, card);
                 [[deep colorWithAlphaComponent:0.25] setFill];
                 UIRectFillUsingBlendMode(card, kCGBlendModeNormal);
@@ -361,7 +361,7 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
         default: {
             NSAttributedString *words = wordsOf(lines, ink, nil, type, 1);
             CGFloat top = kSide + kThumb + 20, high = heightOf(words, inside);
-            return drawCard(top + high + 20 + kMark + kSide, ground, ^(CGContextRef context, CGRect card) {
+            return drawCard(top + high + 20 + kMark + kSide, type.square, ground, ^(CGContextRef context, CGRect card) {
                 if (cover) drawClipped(cover, thumbAt(kSide));
                 drawSong(title, artist, side, kSide + 7, kWide - kSide - side, ink);
                 drawWords(words, CGRectMake(kSide, top, inside, high));

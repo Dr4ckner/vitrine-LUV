@@ -1,6 +1,7 @@
 // SpotifyShare.m against made-up screens of Spotify's: a player with a lyrics card at no height, a full screen lyrics page
 // whose button comes late, and buttons that open nothing. Says which screen Share Lyrics ended on in each case.
 #import "Core/SGCore.h"
+#import "Redesigned/Lyrics/ShareExport.h"
 #import "Redesigned/Lyrics/SpotifyShare.h"
 
 __weak UIView *sgr_lyricsPageRoot;
@@ -107,7 +108,46 @@ static void runFrom(NSUInteger index, NSMutableString *report, BOOL good, void (
     });
 }
 
+static UIImage *square(CGFloat side) {
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(side, side)] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [UIColor.redColor setFill];
+        [context fillRect:CGRectMake(0, 0, side, side)];
+    }];
+}
+
+// What leaves for another app has the mod's card (90 wide) in place of Spotify's (30 wide), and nothing else changed.
+static BOOL exportsRight(NSMutableString *report) {
+    UIImage *own = square(30), *card = square(90);
+    NSData *ownFile = UIImagePNGRepresentation(own), *cardFile = UIImagePNGRepresentation(card);
+    NSString *status = @"com.whatsapp.media-share-external.data", *sticker = @"com.instagram.sharedSticker.stickerImage", *link = @"com.instagram.sharedSticker.contentURL";
+    NSDictionary *parts = @{@"foreground_media": ownFile, @"foreground_media_type": @"image/png", @"background_gradient": @[@"#000000", @"#ffffff"]};
+    NSData *list = [NSPropertyListSerialization dataWithPropertyList:parts format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
+    NSData *json = [NSJSONSerialization dataWithJSONObject:@{@"foreground_media": [ownFile base64EncodedStringWithOptions:0]} options:0 error:nil];
+    NSDictionary *bytes = SGRShareSwappedItems(@[@{sticker: ownFile, link: @"https://open.spotify.com"}], card).firstObject;
+    NSDictionary *image = SGRShareSwappedItems(@[@{sticker: own}], card).firstObject;
+    NSArray *plain = @[@{link: @"https://open.spotify.com"}];
+    NSDictionary *listed = [NSPropertyListSerialization propertyListWithData:SGRShareSwappedData(list, status, card) options:0 format:NULL error:nil];
+    NSDictionary *said = [NSJSONSerialization JSONObjectWithData:SGRShareSwappedData(json, status, card) options:0 error:nil];
+    NSData *other = [@"nada" dataUsingEncoding:NSUTF8StringEncoding];
+    BOOL right[] = {
+        [bytes[sticker] isEqual:cardFile] && [bytes[link] isEqual:@"https://open.spotify.com"],
+        image[sticker] == card,
+        SGRShareSwappedItems(plain, card) == plain,
+        [listed[@"foreground_media"] isEqual:cardFile] && [listed[@"background_gradient"] count] == 2,
+        [said[@"foreground_media"] isEqual:[cardFile base64EncodedStringWithOptions:0]],
+        SGRShareSwappedData(other, status, card) == other && SGRShareSwappedData(ownFile, @"public.png", card) == ownFile,
+    };
+    BOOL all = YES;
+    for (NSUInteger i = 0; i < sizeof right / sizeof *right; i++) all = all && right[i];
+    [report appendFormat:@"%@ o que sai para outro app:", all ? @"ok" : @"ERRADO"];
+    for (NSUInteger i = 0; i < sizeof right / sizeof *right; i++) [report appendString:right[i] ? @" sim" : @" nao"];
+    [report appendString:@"\n"];
+    return all;
+}
+
 void SGRTestSpotifyShare(UIViewController *root, void (^done)(NSString *report)) {
     sg_root = root;
-    runFrom(0, [NSMutableString string], YES, done);
+    NSMutableString *report = [NSMutableString string];
+    BOOL exports = exportsRight(report);
+    runFrom(0, report, exports, done);
 }

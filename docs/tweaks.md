@@ -1493,8 +1493,11 @@ Redesigned:
                   share button of Spotify's lyrics card, which is there at no height, or else opens Spotify's lyrics page and
                   presses the one there; on that page it presses its button under the karaoke view. Spotify's picker and cards
                   open then (SpotifyShare.m). The mod's list is for a press that opens nothing, and for the player on its
-                  side, whose lines have a window over Spotify's. A Style button on Spotify's share screen lays the mod's looks
-                  over its card, whose own look stays the first (SpotifyShareCards.x). Neither has been seen on a phone yet. With the Lyrics page's Romanized lyrics on, a line in another alphabet has the same
+                  side, whose lines have a window over Spotify's. A Style button next to Edit lyrics on Spotify's
+                  share screen opens the mod's editor for the look, size, weight, side and color, and lays the result over
+                  its card, whose own look stays the first (SpotifyShareCards.x); what goes to Instagram, Facebook,
+                  Snapchat or a WhatsApp status takes the mod's picture in place of Spotify's (ShareExport.m). While the
+                  corner button is a menu a share button stands next to it. With the Lyrics page's Romanized lyrics on, a line in another alphabet has the same
                   again in Latin letters right under its words (the source's own pronunciation where it is hidden, none
                   where it shows), before the translation, at the pronunciation's size, lit with its line but never swept.
                   With the Lyrics page's Furigana on (`spotifyglass.lyricsFurigana`, off by default), small hiragana sit

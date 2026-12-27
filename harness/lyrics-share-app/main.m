@@ -205,6 +205,10 @@ static void writeCards(void) {
     for (NSUInteger i = 0; i < covers.count; i++) {
         UIColor *ground = SGRCardShade(SGRCardColorOf(covers[i]), 0.68, 1.2);
         for (NSInteger look = 0; look < SGRCardLookCount; look++) {
+            // As square as Spotify's card of two lines, with the square corners a file has.
+            UIImage *square = SGRCardPicture(look, lines, @"Barco de Papel", @"Artista de Teste", covers[i], SGRCardBackdrop(covers[i]), ground,
+                                             (SGRCardType){26, look == SGRCardLookPoster ? UIFontWeightBlack : UIFontWeightBold, NSTextAlignmentLeft, 1, YES});
+            if (!i) [UIImagePNGRepresentation(square) writeToFile:[documents() stringByAppendingFormat:@"/cartao-%ld-quadrado.png", (long)look] atomically:YES];
             UIImage *picture = SGRCardPicture(look, lines, @"Barco de Papel", @"Artista de Teste", covers[i], SGRCardBackdrop(covers[i]), ground,
                                               (SGRCardType){26, look == SGRCardLookPoster ? UIFontWeightBlack : UIFontWeightBold, NSTextAlignmentLeft});
             [UIImagePNGRepresentation(picture) writeToFile:[documents() stringByAppendingFormat:@"/cartao-%ld%s.png", (long)look, i ? "-branca" : ""] atomically:YES];
@@ -248,6 +252,15 @@ static void writeCards(void) {
         if ([NSProcessInfo.processInfo.arguments containsObject:@"cartoes"]) {
             writeCards();
             ready(@"cartoes");
+            return;
+        }
+        if ([NSProcessInfo.processInfo.arguments containsObject:@"estilo"]) {
+            UIImage *cover = SGRNowPlayingArtwork(NULL, NULL);
+            SGRCardStyle *style = [[SGRCardStyle alloc] initWithCover:cover];
+            style.look = SGRCardLookCover;
+            style.type = (SGRCardType){34, UIFontWeightBlack, NSTextAlignmentCenter, 1};
+            SGRStyleLyricsCard(@[@"Um barco de papel no quintal", @"Desceu a rua com a chuva"], @"Barco de Papel", @"Artista de Teste", cover, style, ^(SGRCardStyle *chosen) {});
+            ready(@"estilo");
             return;
         }
         SGRShareLyrics(lines, lines[1], @"teste");

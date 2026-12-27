@@ -43,8 +43,8 @@ static const CGFloat kCreditSize = 12, kCreditGap = 12, kCreditSlop = 8;
 // The button for the pronunciation, the translation and sharing, in the bottom leading corner as Apple Music
 // has it, and the gap between it and the credit beside it. The translate glyph is half again as wide as the
 // mic's across from it, so it is drawn smaller to weigh the same: 14 pt is about the mic's 17 pt in area.
-static const CGFloat kExtrasSide = 44, kExtrasBottom = 12, kExtrasGlyph = 14, kShareGlyph = 17;
-static char kExtrasGlassKey;
+static const CGFloat kExtrasSide = 44, kExtrasBottom = 12, kExtrasGlyph = 14, kShareGlyph = 17, kShareGap = 10;
+static char kExtrasGlassKey, kShareGlassKey;
 static const NSTimeInterval kRestyleFade = 0.3;   // the lines crossfading to a new style
 // The lines' move to the next one: a spring with next to no bounce (mass 1), each line below the sung one this much later than
 // the one above it, up to a limit, so the last ones do not trail behind the song.
@@ -278,6 +278,8 @@ static void moveLines(NSTimeInterval delay, void (^place)(void), void (^done)(vo
     NSUInteger _comingBuild;
     UIView *_extrasBox;   // the Kit's glass and _extras over it, which holds none, so its alpha can fade
     UIButton *_extras;
+    UIView *_shareBox;      // a share button of its own next to _extras, while that one is a menu
+    UIButton *_share;
     BOOL _announces;         // posting that a translation is saved, which it shows already
     SGRSingButton *_sing;   // across from _extras
     CGFloat _builtWidth, _placedHeight;
@@ -458,6 +460,7 @@ static void moveLines(NSTimeInterval delay, void (^place)(void), void (^done)(vo
 - (UIView *)tapTargetAt:(CGPoint)point explains:(BOOL *)explains {
     *explains = NO;
     if (_extrasBox && !_extrasBox.hidden && CGRectContainsPoint(_extrasBox.frame, point)) return nil;
+    if (_shareBox && !_shareBox.hidden && CGRectContainsPoint(_shareBox.frame, point)) return nil;
     if (_sing.userInteractionEnabled && [_sing pointInside:[self convertPoint:point toView:_sing] withEvent:nil]) return nil;
     CGPoint inScroll = [self convertPoint:point toView:_scroll];
     if (_creditLinks.count && !_credit.hidden
@@ -548,6 +551,7 @@ static void moveLines(NSTimeInterval delay, void (^place)(void), void (^done)(vo
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)interaction configurationForMenuAtLocation:(CGPoint)location {
     // The mic has a hold of its own, and the corner button a menu.
     if (_extrasBox && !_extrasBox.hidden && CGRectContainsPoint(_extrasBox.frame, location)) return nil;
+    if (_shareBox && !_shareBox.hidden && CGRectContainsPoint(_shareBox.frame, location)) return nil;
     if (_sing.userInteractionEnabled && [_sing pointInside:[self convertPoint:location toView:_sing] withEvent:nil]) return nil;
     SGKaraokeLineView *view = [self lineAt:[self convertPoint:location toView:_scroll]];
     NSArray<UIAction *> *actions = view ? [self actionsFor:view] : nil;
@@ -667,6 +671,11 @@ static void moveLines(NSTimeInterval delay, void (^place)(void), void (^done)(vo
         SGRShowGlass(extrasGlass, !hidden);
         _extras.alpha = hidden ? 0 : 1;
         _extrasBox.userInteractionEnabled = !hidden;
+    }
+    if (_shareBox && !_shareBox.hidden) {
+        SGRShowGlass(SGRGlassInside(_shareBox, &kShareGlassKey, kExtrasSide), !hidden);
+        _share.alpha = hidden ? 0 : 1;
+        _shareBox.userInteractionEnabled = !hidden;
     }
     _sing.tucked = hidden && !_keepsSing;
 }
@@ -893,6 +902,10 @@ static void moveLines(NSTimeInterval delay, void (^place)(void), void (^done)(vo
     if (_extrasBox && !_extrasBox.hidden) {
         _extrasBox.frame = CGRectMake(_margin, self.bounds.size.height - kExtrasSide - kExtrasBottom, kExtrasSide, kExtrasSide);
         SGRShowGlass(SGRGlassInside(_extrasBox, &kExtrasGlassKey, kExtrasSide), !_extrasHidden);
+        if (_shareBox && !_shareBox.hidden) {
+            _shareBox.frame = CGRectOffset(_extrasBox.frame, kExtrasSide + kShareGap, 0);
+            SGRShowGlass(SGRGlassInside(_shareBox, &kShareGlassKey, kExtrasSide), !_extrasHidden);
+        }
     }
     [self clearBottomRow];
     if (_lines && self.bounds.size.width != _builtWidth) {
@@ -1239,6 +1252,7 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
     BOOL translatable = ai || onDevice || intelligence;
     if (!_lines || _sample) {
         _extrasBox.hidden = YES;
+        _shareBox.hidden = YES;
         [self setNeedsLayout];
         return;
     }
@@ -1343,7 +1357,30 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
     }
     _extras.menu = sharesOnly ? nil : [UIMenu menuWithChildren:items];
     _extrasBox.hidden = _awaitsLanguage;
+    [self offerShare:!sharesOnly && !_awaitsLanguage];
     [self setNeedsLayout];
+}
+
+// Sharing in reach while the corner button is a menu.
+- (void)offerShare:(BOOL)offered {
+    if (offered && !_shareBox) {
+        _shareBox = [[UIView alloc] initWithFrame:CGRectMake(0, 0, kExtrasSide, kExtrasSide)];
+        _shareBox.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+        UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
+        config.baseForegroundColor = UIColor.whiteColor;
+        config.image = [UIImage systemImageNamed:@"square.and.arrow.up"];
+        config.preferredSymbolConfigurationForImage = [UIImageSymbolConfiguration configurationWithPointSize:kShareGlyph weight:UIImageSymbolWeightSemibold];
+        _share = [UIButton buttonWithConfiguration:config primaryAction:nil];
+        _share.frame = _shareBox.bounds;
+        _share.accessibilityLabel = SGL(@"Share Lyrics");
+        [_share addTarget:self action:@selector(shareSung) forControlEvents:UIControlEventTouchUpInside];
+        [_shareBox addSubview:_share];
+        [self addSubview:_shareBox];
+    }
+    _shareBox.hidden = !offered;
+    if (!offered) return;
+    _share.alpha = _extrasHidden ? 0 : 1;
+    _shareBox.userInteractionEnabled = !_extrasHidden;
 }
 
 // The song's lines into the Lyrics page's language, or the phone's: each line without a translation takes
@@ -1735,6 +1772,7 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
     NSMutableArray *elements = [NSMutableArray array];
     for (NSNumber *key in [[_shown allKeys] sortedArrayUsingSelector:@selector(compare:)]) [elements addObject:_shown[key]];
     if (_extrasBox && !_extrasBox.hidden) [elements addObject:_extrasBox];
+    if (_shareBox && !_shareBox.hidden) [elements addObject:_shareBox];
     if (!_credit.hidden) [elements addObject:_credit];
     if (_sing && !_sing.hidden) [elements addObject:_sing];
     return elements;
