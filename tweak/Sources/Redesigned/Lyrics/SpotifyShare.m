@@ -78,7 +78,8 @@ BOOL SGRShareWithSpotify(UIView *page, void (^otherwise)(void)) {
     if (sg_asking) return YES;
     sg_asking = YES;
     void (^end)(BOOL) = ^(BOOL opened) {
-        sg_asking = NO;
+        // Past the second of two quick taps, for when all of it failed at once.
+        after(0.5, ^{ sg_asking = NO; });
         if (!opened) otherwise();
     };
     whenSettled(20, ^{

@@ -339,7 +339,8 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
             });
         }
         case SGRCardLookVinyl: {
-            const CGFloat sleeve = 176, top = kSide + sleeve + 20;
+            // Smaller on a card shorter than usual, so the words keep their room.
+            const CGFloat sleeve = MIN(176, MAX(96, 176 - (kWide * SGRCardShape - tall) * 0.75)), top = kSide + sleeve + 20;
             type.size *= 0.92;
             NSAttributedString *words = fitted(lines, white, nil, type, 1, CGSizeMake(inside, foot - 16 - top), &wordsTall);
             return drawCard(tall, type.square, deep, ^(CGContextRef context, CGRect card) {
