@@ -10,10 +10,12 @@
 // White text stands on the cover and on the page's color, and a cover can be white: each is darkened by what its own light
 // asks for, so the text keeps 4.5:1 (lightOf), and a dark cover stays as it is.
 //
-// The card Spotify draws has a picture of about 150pt. A sharper one is asked of Spotify's public embed, which answers with
-// the picture's address for any album, artist or playlist, once per item; Low Data Mode keeps Spotify's.
+// The card Spotify draws has a picture of about 150pt. Its address is asked once per item, a playlist's of Spotify's server
+// and any other's of Spotify's public embed, and the largest size there is of it is fetched. Low Data Mode keeps Spotify's.
+// Where only a small one is to be had it stands at a size it is sharp at, over itself out of focus.
 //
 // Threading: main thread only; the backdrop is drawn on a utility queue.
+#import <ImageIO/ImageIO.h>
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
 #import "Core/SGAsked.h"
@@ -21,6 +23,7 @@
 #import "Redesigned/Theme/AppLook.h"
 #import "Shared/Player/PlayerState.h"
 #import "Shared/Player/SGPlace.h"
+#import "Shared/SpotifyMetadata/SpotifyMetadata.h"
 #import "Home.h"
 #import "HomeHero.h"
 
@@ -34,6 +37,10 @@ static const CGFloat kTextLight = 0.16;           // the most light under white 
 static const CGFloat kPageLight = 0.11;           // under the tiles and cards, whose white film takes it to 4.5:1
 // The dark under the clock: how far the page scrolls before it comes, over how much more, and how far below the clock it goes.
 static const CGFloat kScrimFrom = 80, kScrimOver = 160, kScrimBelow = 28;
+// A picture with fewer of the page's pixels than this share is a small one; the most and the least it is then drawn at.
+static const CGFloat kLeastSharp = 0.4, kSquareMost = 240, kSquareLeast = 120;
+static const int64_t kSharpWait = 4;              // seconds for the larger picture to come
+static NSString *const kOriginal = @"ab67616d000082c1";
 enum { kSoft = 12 };               // pixels a side the cover is brought down to, to be put out of focus
 
 BOOL SGRHomeHero(void) {
@@ -276,13 +283,14 @@ void SGRHomeHeroScrim(UIScrollView *page, CGFloat scrolled) {
 @property (nonatomic, strong) UIButton *kind;   // the shelf's name, and its Show all where Spotify offers one
 @property (nonatomic, strong) UILabel *title, *line;
 @property (nonatomic, strong) SGRHomeHeroPlay *play;
-@property (nonatomic, weak) UIImage *read;
+@property (nonatomic, strong) UIView *square;   // a small picture, in a view of its own for the shadow
+@property (nonatomic, strong) UIImage *picture, *soft;
 @end
 
 @implementation SGRHomeHeroView {
     SGRHeroShade _shade;
-    CGFloat _lift;
-    BOOL _wide, _opens;
+    CGFloat _lift, _textTop;
+    BOOL _wide, _opens, _settled;
     NSString *_name;
 }
 
@@ -381,9 +389,87 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
 
 - (UIImageView *)coverView { return _cover; }
 
-- (void)showCover:(UIImage *)image {
-    if (image == _read) return;
-    _read = image;
+// The picture as a few pixels drawn up smooth, as the page behind is.
+static UIImage *outOfFocus(UIImage *image) {
+    uint8_t pixels[kSoft * kSoft * 4] = {0};
+    SGRHeroShade shade;
+    if (!image.CGImage || !soften(image.CGImage, pixels, &shade)) return nil;
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef small = CGBitmapContextCreate(pixels, kSoft, kSoft, 8, kSoft * 4, space, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    CGImageRef soft = small ? CGBitmapContextCreateImage(small) : NULL;
+    CGContextRelease(small);
+    CGColorSpaceRelease(space);
+    if (!soft) return nil;
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 1;
+    UIImage *drawn = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(96, 96) format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        CGContextSetInterpolationQuality(context.CGContext, kCGInterpolationHigh);
+        [[UIImage imageWithCGImage:soft] drawInRect:CGRectMake(0, 0, 96, 96)];
+    }];
+    CGImageRelease(soft);
+    return drawn;
+}
+
+// Over the whole cover, or for a small one with no larger to come, in the middle of what the header and the text leave.
+- (void)placePicture {
+    CGSize all = _cover.bounds.size;
+    CGFloat top = _lift + 8, room = (_wide ? all.height - 24 : _textTop - 16) - top;
+    CGFloat side = floor(MIN(kSquareMost, MIN(room, all.width * 0.62)));
+    BOOL small = _settled && _picture && side >= kSquareLeast
+        && _picture.size.width * _picture.scale < all.width * (self.traitCollection.displayScale ?: 3) * kLeastSharp;
+    if (small && !_soft) _soft = outOfFocus(_picture);
+    UIImage *shown = small && _soft ? _soft : _picture;
+    if (_cover.image != shown) {
+        BOOL fades = self.window && _cover.image && !small != !_square.superview;
+        if (fades) {
+            CATransition *fade = [CATransition animation];
+            fade.type = kCATransitionFade;
+            fade.duration = SGRCrossfade;
+            [self.layer addAnimation:fade forKey:@"picture"];
+        }
+        _cover.image = shown;
+    }
+    if (!small) {
+        if (_square.superview) [_square removeFromSuperview];
+        return;
+    }
+    if (!_square) {
+        _square = [UIView new];
+        _square.layer.shadowOpacity = 0.35;
+        _square.layer.shadowRadius = 18;
+        _square.layer.shadowOffset = CGSizeMake(0, 8);
+        UIImageView *picture = [UIImageView new];
+        picture.clipsToBounds = YES;
+        picture.contentMode = UIViewContentModeScaleAspectFill;
+        picture.layer.cornerCurve = kCACornerCurveContinuous;
+        picture.layer.contentsRect = CGRectInset(CGRectMake(0, 0, 1, 1), 0.015, 0.015);   // as the cover's (HomeTopPicks.x)
+        [_square addSubview:picture];
+    }
+    UIImageView *picture = _square.subviews.firstObject;
+    if (picture.image != _picture) picture.image = _picture;
+    if (_square.superview != self) [self insertSubview:_square aboveSubview:_cover];   // clear of the cover's fade
+    CGRect frame = CGRectMake(round(CGRectGetMidX(_cover.frame) - side / 2), round(top + MAX(0, room - side) / 2), side, side);
+    CGFloat radius = [_play.link hasPrefix:@"spotify:artist:"] ? side / 2 : 12;
+    if (CGRectEqualToRect(_square.frame, frame) && picture.layer.cornerRadius == radius) return;
+    _square.frame = frame;
+    picture.frame = _square.bounds;
+    picture.layer.cornerRadius = radius;
+    _square.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:_square.bounds cornerRadius:radius].CGPath;
+}
+
+- (void)showCover:(UIImage *)image settled:(BOOL)settled {
+    if (image == _picture && settled == _settled) return;
+    BOOL other = image != _picture;
+    _picture = image;
+    _settled = settled;
+    if (other) {
+        _soft = nil;
+        [self readLight:image];
+    }
+    [self placePicture];
+}
+
+- (void)readLight:(UIImage *)image {
     uint8_t pixels[kSoft * kSoft * 4] = {0};
     SGRHeroShade shade;
     // 144 pixels, drawn once for each picture.
@@ -482,6 +568,8 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
     [self place:_title at:CGRectMake(leading, y, room, titleHeight) rtl:rtl];
     CGFloat name = MIN(room, ceil([_kind sizeThatFits:CGSizeMake(CGFLOAT_MAX, kindHeight)].width));
     [self place:_kind at:CGRectMake(leading, y - kindHeight, name, kindHeight) rtl:rtl];
+    _textTop = y - kindHeight;
+    [self placePicture];
     [self place:_play at:CGRectMake(playX, round((y + foot) / 2 - kPlaySide / 2), kPlaySide, kPlaySide) rtl:rtl];
 }
 
@@ -494,12 +582,36 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
 
 #pragma mark - the sharper picture
 
-// The address of the same picture at 640 pixels: 40 characters, 16 that say what and how large, then the picture's own.
-static NSString *sharper(NSString *picture) {
+// Where the same picture may be larger, the largest first and `picture` itself last. An id of Spotify's is 40 characters, 16
+// that say what and how large, then the picture's own. An album's 82c1 is the one it was sent as, of any size.
+static NSArray<NSString *> *sizesOf(NSString *picture) {
+    static NSDictionary<NSString *, NSArray<NSString *> *> *larger;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        larger = @{@"ab67616d": @[kOriginal, @"ab67616d0000b273"],   // an album
+                   @"ab676161": @[@"ab6761610000e5eb"],              // an artist
+                   @"ab67706c": @[@"ab67706c0000bebb", @"ab67706c0000da84"],   // the picture someone gave their playlist
+                   @"ab67706f": @[@"ab67706f00000003"]};             // a playlist of Spotify's own
+    });
     NSString *name = picture.lastPathComponent;
-    NSString *size = name.length != 40 ? nil : [name hasPrefix:@"ab67616d"] ? @"ab67616d0000b273" : [name hasPrefix:@"ab676161"] ? @"ab6761610000e5eb" : nil;
-    if (!size) return picture;
-    return [[picture substringToIndex:picture.length - name.length] stringByAppendingFormat:@"%@%@", size, [name substringFromIndex:16]];
+    NSMutableOrderedSet<NSString *> *sizes = [NSMutableOrderedSet orderedSet];
+    if (name.length == 40) {
+        NSString *start = [picture substringToIndex:picture.length - name.length];
+        for (NSString *size in larger[[name substringToIndex:8]]) [sizes addObject:[start stringByAppendingFormat:@"%@%@", size, [name substringFromIndex:16]]];
+    }
+    [sizes addObject:[picture stringByReplacingOccurrencesOfString:@"//mosaic.scdn.co/300/" withString:@"//mosaic.scdn.co/640/"]];
+    [sizes addObject:picture];
+    return sizes.array;
+}
+
+// The four covers a playlist without a picture of its own is shown with, in reading order; nil for any other picture.
+static NSArray<NSString *> *tilesOf(NSString *picture) {
+    if (![picture hasPrefix:@"https://mosaic.scdn.co/"]) return nil;
+    NSString *ids = [picture.lastPathComponent stringByReplacingOccurrencesOfString:@":" withString:@""];
+    if (ids.length != 160) return nil;
+    NSMutableArray<NSString *> *tiles = [NSMutableArray array];
+    for (NSUInteger i = 0; i < 4; i++) [tiles addObject:[@"https://i.scdn.co/image/" stringByAppendingString:[ids substringWithRange:NSMakeRange(i * 40, 40)]]];
+    return tiles;
 }
 
 static NSURLRequest *requestFor(NSString *address) {
@@ -507,42 +619,161 @@ static NSURLRequest *requestFor(NSString *address) {
     if (![url.scheme isEqualToString:@"https"]) return nil;
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReturnCacheDataElseLoad timeoutInterval:20];
     request.allowsConstrainedNetworkAccess = NO;
+    // An original can be megabytes: over Wi-Fi only.
+    if ([address containsString:kOriginal]) request.allowsExpensiveNetworkAccess = NO;
     return request;
+}
+
+// Decoded at no more than `pixels` a side.
+static UIImage *decoded(NSData *bytes, CGFloat pixels) {
+    CGImageSourceRef source = bytes.length ? CGImageSourceCreateWithData((__bridge CFDataRef)bytes, NULL) : NULL;
+    if (!source) return nil;
+    NSDictionary *how = @{(id)kCGImageSourceCreateThumbnailFromImageAlways: @YES, (id)kCGImageSourceCreateThumbnailWithTransform: @YES,
+                          (id)kCGImageSourceShouldCacheImmediately: @YES, (id)kCGImageSourceThumbnailMaxPixelSize: @(pixels)};
+    CGImageRef drawn = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)how);
+    CFRelease(source);
+    UIImage *image = drawn ? [UIImage imageWithCGImage:drawn] : nil;
+    CGImageRelease(drawn);
+    return image;
+}
+
+// The first of `addresses` that is there. `done` runs on any thread, with nil for none.
+static void load(NSArray<NSString *> *addresses, CGFloat pixels, void (^done)(UIImage *image)) {
+    NSURLRequest *request = addresses.count ? requestFor(addresses.firstObject) : nil;
+    if (!request) {
+        done(nil);
+        return;
+    }
+    [[NSURLSession.sharedSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        UIImage *image = decoded(data, pixels);
+        if (image) done(image);
+        else load([addresses subarrayWithRange:NSMakeRange(1, addresses.count - 1)], pixels, done);
+    }] resume];
+}
+
+// The picture at `address` as large as it can be had. A mosaic is drawn of its four covers, since Spotify's has each at 320
+// pixels at most, and is Spotify's when one of them is missing.
+static void loadLargest(NSString *address, CGFloat pixels, void (^done)(UIImage *image)) {
+    NSArray<NSString *> *tiles = tilesOf(address);
+    if (!tiles) {
+        load(sizesOf(address), pixels, done);
+        return;
+    }
+    CGFloat side = round(pixels / 2);
+    NSMutableDictionary<NSNumber *, UIImage *> *covers = [NSMutableDictionary dictionary];
+    dispatch_group_t group = dispatch_group_create();
+    [tiles enumerateObjectsUsingBlock:^(NSString *tile, NSUInteger i, BOOL *stop) {
+        // 640 pixels are enough for half the page.
+        NSMutableArray<NSString *> *sizes = [sizesOf(tile) mutableCopy];
+        [sizes filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *one, id bindings) { return ![one containsString:kOriginal]; }]];
+        dispatch_group_enter(group);
+        load(sizes, side, ^(UIImage *image) {
+            @synchronized (covers) { covers[@(i)] = image; }
+            dispatch_group_leave(group);
+        });
+    }];
+    dispatch_group_notify(group, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        if (covers.count < 4) {
+            load(sizesOf(address), pixels, done);
+            return;
+        }
+        UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+        format.scale = 1;
+        format.opaque = YES;
+        format.preferredRange = UIGraphicsImageRendererFormatRangeStandard;
+        done([[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(side * 2, side * 2) format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+            CGContextSetInterpolationQuality(context.CGContext, kCGInterpolationHigh);
+            for (NSUInteger i = 0; i < 4; i++) [covers[@(i)] drawInRect:CGRectMake(i % 2 * side, i / 2 * side, side, side)];
+        }]);
+    });
+}
+
+static void askEmbed(NSString *link, void (^done)(NSString *picture)) {
+    [[NSURLSession.sharedSession dataTaskWithRequest:requestFor([@"https://open.spotify.com/oembed?url=" stringByAppendingString:link])
+                                   completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        NSDictionary *json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        NSString *picture = [json isKindOfClass:NSDictionary.class] ? json[@"thumbnail_url"] : nil;
+        done([picture isKindOfClass:NSString.class] ? picture : nil);
+    }] resume];
+}
+
+// The largest picture in what Spotify's server says of a playlist.
+static NSString *playlistPicture(id json) {
+    NSDictionary *attributes = [json isKindOfClass:NSDictionary.class] ? json[@"attributes"] : nil;
+    NSArray *sizes = [attributes isKindOfClass:NSDictionary.class] ? attributes[@"pictureSize"] : nil;
+    if (![sizes isKindOfClass:NSArray.class]) return nil;
+    NSMutableDictionary<NSString *, NSString *> *byName = [NSMutableDictionary dictionary];
+    for (NSDictionary *size in sizes) {
+        if (![size isKindOfClass:NSDictionary.class]) continue;
+        NSString *name = size[@"targetName"], *url = size[@"url"];
+        if ([name isKindOfClass:NSString.class] && [url isKindOfClass:NSString.class]) byName[name] = url;
+    }
+    return byName[@"xlarge"] ?: byName[@"large"] ?: byName[@"default"] ?: byName.allValues.firstObject;
+}
+
+// The address of the item's picture. A playlist is asked of Spotify's server as the app asks, since the embed knows no
+// private one.
+static void askPicture(NSString *link, void (^done)(NSString *picture)) {
+    if ([link isEqualToString:@"spotify:collection"] || [link hasPrefix:@"spotify:collection:tracks"] || [link hasSuffix:@":collection"]) {
+        done(@"https://misc.scdn.co/liked-songs/liked-songs-640.png");
+        return;
+    }
+    if (![link hasPrefix:@"spotify:playlist:"]) {
+        askEmbed(link, done);
+        return;
+    }
+    NSString *path = [NSString stringWithFormat:@"playlist/v2/playlist/%@?decorate=revision,attributes,length,owner&from=0&length=1", [link substringFromIndex:17]];
+    SGSpotifyJSON(path, ^(id json, NSInteger status) {
+        NSString *picture = playlistPicture(json);
+        if (picture) done(picture);
+        else askEmbed(link, done);
+    });
 }
 
 static NSCache<NSString *, UIImage *> *sharpCovers(void) {
     static NSCache *cache;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ cache = [NSCache new]; cache.countLimit = 6; });
+    dispatch_once(&once, ^{
+        cache = [NSCache new];
+        cache.countLimit = 6;
+        cache.totalCostLimit = 24 * 1024 * 1024;
+    });
     return cache;
 }
 
 void SGRHomeSharpCover(UIView *card, NSString *link, void (^done)(UIImage *cover)) {
     static char kSharpKey;
-    if (!plays(link)) return;
     UIImage *known = [sharpCovers() objectForKey:link];
     if (known) {
         done(known);
         return;
     }
+    if (!plays(link) && ![link containsString:@":collection"]) {
+        done(nil);
+        return;
+    }
+    CGSize screen = card.window.bounds.size;
+    CGFloat pixels = MAX(640, MIN(screen.width, screen.height) * (card.traitCollection.displayScale ?: 3));
     SGAsk(card, &kSharpKey, link, ^(void (^answer)(id, BOOL)) {
-        NSURLRequest *ask = requestFor([@"https://open.spotify.com/oembed?url=" stringByAppendingString:link]);
-        [[NSURLSession.sharedSession dataTaskWithRequest:ask completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-            NSDictionary *json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
-            NSString *picture = [json isKindOfClass:NSDictionary.class] ? json[@"thumbnail_url"] : nil;
-            NSURLRequest *get = [picture isKindOfClass:NSString.class] ? requestFor(sharper(picture)) : nil;
-            if (!get) {
+        // Spotify's own picture stays stretched over the page no longer than this.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, kSharpWait * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            if (![sharpCovers() objectForKey:link]) done(nil);
+        });
+        askPicture(link, ^(NSString *picture) {
+            if (!picture) {
                 answer(nil, NO);
                 return;
             }
-            [[NSURLSession.sharedSession dataTaskWithRequest:get completionHandler:^(NSData *bytes, NSURLResponse *got, NSError *failed) {
-                UIImage *cover = bytes.length ? [UIImage imageWithData:bytes] : nil;
-                answer(cover.imageByPreparingForDisplay ?: cover, cover != nil);
-            }] resume];
-        }] resume];
+            loadLargest(picture, pixels, ^(UIImage *cover) { answer(cover, cover != nil); });
+        });
     }, ^(SGAsked *asked) {
-        if (!asked.value) return;
-        [sharpCovers() setObject:asked.value forKey:link];
-        done(asked.value);
+        UIImage *cover = asked.value;
+        static NSUInteger logged;
+        if (logged++ < 12) {
+            SGLog(@"redesign home: the top cover of a %@ %@", [link componentsSeparatedByString:@":"].count > 1 ? [link componentsSeparatedByString:@":"][1] : @"?",
+                  cover ? [NSString stringWithFormat:@"at %.0f pixels", cover.size.width * cover.scale] : @"has no larger picture");
+        }
+        if (cover) [sharpCovers() setObject:cover forKey:link cost:(NSUInteger)(CGImageGetBytesPerRow(cover.CGImage) * CGImageGetHeight(cover.CGImage))];
+        done(cover);
     });
 }

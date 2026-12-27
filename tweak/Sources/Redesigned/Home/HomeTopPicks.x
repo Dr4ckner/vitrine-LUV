@@ -695,6 +695,7 @@ CGFloat SGRHomeCardRadius = 16;
 @property (nonatomic, strong) UILabel *lead, *second;
 @property (nonatomic, strong) SGRHomeHeroView *hero;   // draws all of the card where the cover is at the top; `cover` is its own
 @property (nonatomic, strong) UIImage *sharp;          // the item's larger picture, in place of Spotify's
+@property (nonatomic) BOOL settled;                    // no larger picture is on its way
 @property (nonatomic, copy) NSString *link, *name, *linkOf;   // the item's address and name in Spotify's model, and the button's label they were read for
 @property (nonatomic, strong) UIColor *tint;   // the shown cover's color, once it is read
 @property (nonatomic, copy) NSArray<UILabel *> *theirs;   // Spotify's labels made transparent, to bring back
@@ -743,8 +744,8 @@ static BOOL isShownCard(UIView *card) {
 static void showPage(UIView *card) {
     SGRLargeCardParts *parts = objc_getAssociatedObject(card, &kPartsKey);
     // One with no picture yet leaves the page as it is until it has.
-    if (!parts.hero || !parts.cover.image) return;
-    SGRHomeShowBackdrop(SGEnabled(SGRKeyHomeTopPicksColour) ? parts.cover.image : nil);
+    if (!parts.hero.picture) return;
+    SGRHomeShowBackdrop(SGEnabled(SGRKeyHomeTopPicksColour) ? parts.hero.picture : nil);
 }
 
 // The view that holds Spotify's model of the card.
@@ -779,11 +780,7 @@ static void setActions(UIView *card, SGRHomeHeroView *hero, NSArray<UIAccessibil
 
 // Spotify's picture, the sharper one once it is here.
 static void heroPicture(UIView *card, SGRLargeCardParts *parts, UIImage *theirs) {
-    UIImage *image = parts.sharp ?: theirs;
-    if (parts.cover.image != image) {
-        parts.cover.image = image;
-        [parts.hero showCover:image];
-    }
+    [parts.hero showCover:parts.sharp ?: theirs settled:parts.settled];
     if (isShownCard(card)) showPage(card);
 }
 
@@ -799,7 +796,10 @@ static void styleHero(UIView *card, SGRLargeCardParts *parts, UIImageView *their
     if (![item isEqualToString:parts.linkOf]) {
         UIView *element = elementOf(card);
         NSString *link = element ? [SGRHomeCardAlbum linkIn:element] : nil;
-        if (!link || ![link isEqualToString:parts.link]) parts.sharp = nil;
+        if (!link || ![link isEqualToString:parts.link]) {
+            parts.sharp = nil;
+            parts.settled = NO;
+        }
         parts.link = link;
         parts.name = element ? [SGRHomeCardAlbum titleIn:element] : nil;
         parts.linkOf = link ? item : nil;   // no model yet: read again on the next pass
@@ -822,9 +822,10 @@ static void styleHero(UIView *card, SGRLargeCardParts *parts, UIImageView *their
     SGRHomeSharpCover(card, link, ^(UIImage *cover) {
         UIView *strongCard = weakCard;
         SGRLargeCardParts *now = strongCard ? objc_getAssociatedObject(strongCard, &kPartsKey) : nil;
-        if (![now.link isEqualToString:link] || now.sharp == cover) return;
-        now.sharp = cover;
-        heroPicture(strongCard, now, cover);
+        if (![now.link isEqualToString:link] || (now.settled && now.sharp == cover)) return;
+        if (cover) now.sharp = cover;
+        now.settled = YES;
+        heroPicture(strongCard, now, now.hero.picture);
     });
 }
 
