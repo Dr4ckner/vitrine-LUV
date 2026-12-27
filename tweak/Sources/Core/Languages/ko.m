@@ -234,6 +234,7 @@ const char *const SGLanguage_ko[] = {
     "Animated", "애니메이션",
     "CD cover", "CD 커버",
     "Vinyl", "바이닐",
+    "Strips", "띠",
     "Animated covers", "애니메이션 커버",
     "Animated mini player cover", "미니 플레이어의 움직이는 커버",
     "Only the names of albums and artists are sent to Apple Music. The cover stays still in Low Power Mode.", "앨범과 아티스트 이름만 Apple Music으로 전송됩니다. 저전력 모드에서는 커버가 움직이지 않습니다.",

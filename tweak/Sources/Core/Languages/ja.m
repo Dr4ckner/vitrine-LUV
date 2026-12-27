@@ -234,6 +234,7 @@ const char *const SGLanguage_ja[] = {
     "Animated", "アニメーション",
     "CD cover", "CDジャケット",
     "Vinyl", "レコード",
+    "Strips", "帯",
     "Animated covers", "アニメーションジャケット",
     "Animated mini player cover", "ミニプレーヤーのジャケットを動かす",
     "Only the names of albums and artists are sent to Apple Music. The cover stays still in Low Power Mode.", "Apple Musicに送信されるのはアルバム名とアーティスト名だけです。低電力モードではジャケットは動きません。",

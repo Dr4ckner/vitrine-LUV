@@ -2,6 +2,7 @@
 #import "Shared/Lyrics/KaraokeLines.h"
 #import "LyricsCards.h"
 #import <CoreImage/CoreImage.h>
+#import <CoreText/CoreText.h>
 
 // In points: a card is drawn 360 wide at three pixels to the point.
 static const CGFloat kWide = 360, kScale = 3, kSide = 24, kCorner = 18, kThumb = 56, kGap = 12, kLineGap = 8, kMark = 20, kWordsLeast = 10;
@@ -282,6 +283,64 @@ static void drawRecord(CGContextRef context, UIImage *cover, CGPoint middle, CGF
     [[UIBezierPath bezierPathWithArcCenter:middle radius:3 startAngle:0 endAngle:2 * M_PI clockwise:YES] fill];
 }
 
+#pragma mark - the strips
+
+static const CGFloat kStripSide = 8, kStripGap = 3, kVerseGap = 8;
+
+// The rows `line` breaks into at `width`.
+static NSArray<NSString *> *rowsAt(NSString *line, NSDictionary *look, CGFloat width) {
+    NSMutableArray<NSString *> *rows = [NSMutableArray array];
+    CTTypesetterRef setter = CTTypesetterCreateWithAttributedString((__bridge CFAttributedStringRef)[[NSAttributedString alloc] initWithString:line attributes:look]);
+    for (CFIndex from = 0; from < (CFIndex)line.length;) {
+        CFIndex count = MAX(1, CTTypesetterSuggestLineBreak(setter, from, width));
+        NSString *row = [[line substringWithRange:NSMakeRange(from, count)] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        if (row.length) [rows addObject:row];
+        from += count;
+    }
+    CFRelease(setter);
+    return rows;
+}
+
+// The same number of rows, as even as they get: a last word is not left on a strip alone.
+static NSArray<NSString *> *evenRows(NSString *line, NSDictionary *look, CGFloat width) {
+    NSArray<NSString *> *rows = rowsAt(line, look, width);
+    if (rows.count < 2) return rows;
+    for (CGFloat less = width * 0.95; less > width * 0.5; less -= width * 0.05) {
+        NSArray<NSString *> *narrower = rowsAt(line, look, less);
+        if (narrower.count > rows.count) break;
+        rows = narrower;
+    }
+    return rows;
+}
+
+// Draws the lines on their strips up from `foot`, or with `draw` NO only says how high they stand.
+static CGFloat strips(NSArray<NSString *> *lines, UIColor *paper, UIColor *ink, SGRCardType type, CGFloat width, CGFloat foot, BOOL draw) {
+    NSDictionary *look = @{NSFontAttributeName: [UIFont systemFontOfSize:type.size weight:type.weight], NSForegroundColorAttributeName: ink};
+    CGFloat text = ceil([look[NSFontAttributeName] lineHeight]), row = text + 4, tall = 0;
+    NSMutableArray<NSArray<NSString *> *> *all = [NSMutableArray array];
+    for (NSString *line in lines) {
+        NSArray<NSString *> *rows = evenRows(line, look, width - 2 * kStripSide);
+        [all addObject:rows];
+        tall += (tall ? kVerseGap : 0) + rows.count * row + (rows.count - 1) * kStripGap;
+    }
+    if (!draw) return tall;
+    CGFloat y = foot - tall;
+    for (NSUInteger i = 0; i < lines.count; i++) {
+        // Left and right are where a line starts and ends, so they change places for one read from the right.
+        BOOL atRight = (type.alignment == NSTextAlignmentRight) != SGKaraokeReadsRightToLeft(lines[i]);
+        for (NSString *words in all[i]) {
+            CGFloat wide = ceil([words sizeWithAttributes:look].width) + 2 * kStripSide, spare = width - wide;
+            CGFloat x = kSide + (type.alignment == NSTextAlignmentCenter ? spare / 2 : atRight ? spare : 0);
+            [paper setFill];
+            UIRectFill(CGRectMake(x, y, wide, row));
+            [words drawAtPoint:CGPointMake(x + kStripSide, y + 2) withAttributes:look];
+            y += row + kStripGap;
+        }
+        y += kVerseGap - kStripGap;
+    }
+    return tall;
+}
+
 #pragma mark - the cards
 
 UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *title, NSString *artist, UIImage *cover, UIImage *backdrop, UIColor *ground, SGRCardType type) {
@@ -356,6 +415,22 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
                 CGContextRestoreGState(context);
                 if (cover) drawClipped(cover, [UIBezierPath bezierPathWithRoundedRect:box cornerRadius:3]);
                 drawWords(words, CGRectMake(kSide, top, inside, wordsTall));
+                drawFoot(title, artist, kSide, tall, white, deep);
+            });
+        }
+        case SGRCardLookStrips: {
+            UIColor *paper = type.picked ? ground : white, *words = isLight(paper) ? [UIColor colorWithWhite:0.05 alpha:1] : white;
+            CGFloat room = foot - 18 - kSide;
+            type.size *= 0.88;
+            while (type.size > kWordsLeast && (widestWord(lines, type) > inside - 2 * kStripSide || strips(lines, paper, words, type, inside, 0, NO) > room)) type.size--;
+            SGRCardType fits = type;
+            CGFloat veil = veilOver(cover, deep);
+            return drawCard(tall, type.square, deep, ^(CGContextRef context, CGRect card) {
+                drawFilling(cover, card);
+                // The strips carry the words, so only the song at the foot needs the cover darker.
+                drawFade(context, [deep colorWithAlphaComponent:veil], foot - 130, foot - 6, card);
+                drawFade(context, [deep colorWithAlphaComponent:0.6], foot - 30, tall, card);
+                strips(lines, paper, words, fits, inside, foot - 18, YES);
                 drawFoot(title, artist, kSide, tall, white, deep);
             });
         }

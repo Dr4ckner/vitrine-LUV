@@ -234,6 +234,7 @@ const char *const SGLanguage_zh_Hans[] = {
     "Animated", "动画",
     "CD cover", "CD 封面",
     "Vinyl", "黑胶唱片",
+    "Strips", "条带",
     "Animated covers", "动态封面",
     "Animated mini player cover", "迷你播放器动态封面",
     "Only the names of albums and artists are sent to Apple Music. The cover stays still in Low Power Mode.", "仅将专辑和艺人名称发送给 Apple Music。低电量模式下封面保持静止。",
