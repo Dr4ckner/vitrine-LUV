@@ -482,7 +482,7 @@ NAMED("_TtC19Home_FunkisPageImpl20FunkisViewController") @interface HomeControll
             [shelf reloadData];
         });
         // And back up, where the cover has to be again.
-        if (word(@"back")) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ list.contentOffset = CGPointZero; });
+        if (word(@"back")) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ list.contentOffset = CGPointMake(0, -list.adjustedContentInset.top); });
     }
     if (word(@"down")) list.contentOffset = CGPointMake(0, 330);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self tell:home]; });
