@@ -1161,7 +1161,7 @@ const char *const SGLanguage_zh_Hans[] = {
     "Stay minimized in player", "在播放器中保持最小化",
     "Stereo widening", "立体声展宽",
     "Still", "静止",
-    "How each line is drawn. With moving artwork, for songs that have none", "每一行歌词的呈现方式。使用动态封面时，适用于没有动态封面的歌曲",
+    "How each line is drawn. Over moving artwork, Apple Music or else Still", "每一行歌词的呈现方式。在动态封面上使用“Apple Music”，其他样式显示为“静止”",
     "Poster", "海报",
     "Record", "唱片",
     "Chat", "聊天",

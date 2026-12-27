@@ -489,7 +489,8 @@ Shared:
                   The IDs end in the style and, over moving artwork, m and the first 16 characters of the file's name
                   (SGLyricsClipLook), t with Translation under the line, and over the cover the cover's mark, so the clip
                   arriving, a Canvas after an animated cover, the cover after its placeholder, a change of style or of the translation switch re-offers the line showing. Lines over a
-                  video always look like Still, whatever the style. A song without a video uses the chosen style, and so do
+                  video look like Still, except in Apple Music, which keeps its own look there with the video sharp and
+                  darkened from the words down. A song without a video uses the chosen style, and so do
                   the lines until the video comes, and over a video that will not draw (turned, its
                   frames another size than it states, as a video with non-square pixels has, cut short or gone from the
                   store), which is remembered for the launch and tried again only when handed over again. A track with

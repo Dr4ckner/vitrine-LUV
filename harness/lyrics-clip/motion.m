@@ -241,7 +241,7 @@ int motionMain(NSURL *out, int argc, char **argv) {
         CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
         BOOL ok = !strcmp(argv[0], "one")
             ? SGLyricsClipWriteOverMotion([out URLByAppendingPathComponent:@"one.mp4"], video, @"(And I turn into a stalker)",
-                                          @"I stare at the moon", @"When nighttime comes", 1, 4.5)
+                                          @"I stare at the moon", @"When nighttime comes", 1, 4.5, SGLyricsClipStill)
             : SGMotionClipShape(video, 0.75, [out URLByAppendingPathComponent:@"one-cut.mp4"]);
         printf("%s %s in %.0f ms; footprint now %.1f MB, peak %.1f MB\n", argv[0], ok ? "written" : "FAILED",
                (CFAbsoluteTimeGetCurrent() - start) * 1000, footprintMB(NO), footprintMB(YES));
@@ -273,9 +273,9 @@ int motionMain(NSURL *out, int argc, char **argv) {
     for (NSURL *bad in @[gone, cutShort]) {
         NSURL *clip = [out URLByAppendingPathComponent:[@"from-" stringByAppendingString:bad.lastPathComponent]];
         CFAbsoluteTime started = CFAbsoluteTimeGetCurrent();
-        BOOL written = SGLyricsClipWriteOverMotion(clip, bad, nil, @"A line", @"the next", 1, 3);
+        BOOL written = SGLyricsClipWriteOverMotion(clip, bad, nil, @"A line", @"the next", 1, 3, SGLyricsClipStill);
         double ms = (CFAbsoluteTimeGetCurrent() - started) * 1000;
-        CGImageRef preview = SGLyricsClipMotionFrame(bad, nil, @"A line", @"the next", 1);
+        CGImageRef preview = SGLyricsClipMotionFrame(bad, nil, @"A line", @"the next", 1, SGLyricsClipStill);
         check(!written && !preview && ![NSFileManager.defaultManager fileExistsAtPath:clip.path],
               [NSString stringWithFormat:@"%@: not written (in %.0f ms) and no preview", bad.lastPathComponent, ms]);
         CGImageRelease(preview);
@@ -293,12 +293,15 @@ int motionMain(NSURL *out, int argc, char **argv) {
     printf("the Animated lyrics clip, 60 frames at 896x1200: %.0f ms, %.1f ms a frame\n", animatedMs, animatedMs / 60);
 
     NSArray *cases = @[
-        // name, previous, line, next, from, seconds
+        // name, previous, line, next, from, seconds; Still, or Music for a name that starts with it
         @[@"line", @"(And I turn into a stalker)", @"I stare at the moon", @"When nighttime comes", @1.0, @3.5],
         @[@"long", @"Hold on", @"And every word I never said keeps ringing out across the quiet of the night", @"until the morning finds us", @2.0, @5.0],
         @[@"wrap", @"", @"Round the end of the video", @"and on from its start", @-1.5, @3.0],
         @[@"whole", @"Before", @"A line longer than the video", @"", @3.0, @20.0],
         @[@"rest", @"", @"", @"The first line, coming up", @0.0, @4.0],
+        @[@"music", @"", @"She said, \"Nice to meet ya, nice to know ya\"", @"And left me at the station\nWaiting for the morning train", @1.0, @3.5],
+        @[@"music-long", @"", @"And every word I never said keeps ringing out across the quiet of the night", @"until the morning finds us", @2.0, @5.0],
+        @[@"music-rest", @"", @"", @"The first line, coming up\nand the one after it", @0.0, @4.0],
         @[@"bare", @"", @"", @"", @2.0, @2.0],
     ];
     for (NSURL *video in videos) {
@@ -337,11 +340,12 @@ int motionMain(NSURL *out, int argc, char **argv) {
         for (NSArray *c in cases) @autoreleasepool {
             double from = [c[4] doubleValue] < 0 ? length + [c[4] doubleValue] : [c[4] doubleValue], seconds = [c[5] doubleValue];
             double wanted = MIN(seconds, length);
+            SGLyricsClipStyle style = [c[0] hasPrefix:@"music"] ? SGLyricsClipMusic : SGLyricsClipStill;
             NSURL *url = [out URLByAppendingPathComponent:[NSString stringWithFormat:@"%@-%@.mp4", name, c[0]]];
             start = CFAbsoluteTimeGetCurrent();
-            BOOL written = SGLyricsClipWriteOverMotion(url, video, c[1], c[2], c[3], from, seconds);
+            BOOL written = SGLyricsClipWriteOverMotion(url, video, c[1], c[2], c[3], from, seconds, style);
             if (!matches) {
-                CGImageRef preview = SGLyricsClipMotionFrame(video, c[1], c[2], c[3], from);
+                CGImageRef preview = SGLyricsClipMotionFrame(video, c[1], c[2], c[3], from, style);
                 check(!written && !preview && ![NSFileManager.defaultManager fileExistsAtPath:url.path],
                       @"not written and no preview, so the line falls back to the cover rather than showing without its words");
                 CGImageRelease(preview);
@@ -365,13 +369,15 @@ int motionMain(NSURL *out, int argc, char **argv) {
             }
             savePNG(first, [url URLByAppendingPathExtension:@"png"]);
             BOOL words = [c[1] length] || [c[2] length] || [c[3] length];
-            double band = [c[2] length] || ![c[3] length] ? whiteIn(first, 0.3, 0.7, 225) : whiteIn(first, 0.42, 0.58, 120);
+            // Music's words start higher up, and only a line sung is white.
+            double top = style == SGLyricsClipMusic ? 0.2 : [c[2] length] || ![c[3] length] ? 0.3 : 0.42;
+            double band = [c[2] length] || ![c[3] length] ? whiteIn(first, top, 0.7, 225) : whiteIn(first, top, 0.58, 120);
             if (words) check(band > 0.003, [NSString stringWithFormat:@"words in the middle band (%.2f%% white)", band * 100]);
             else check(band < 0.0005, [NSString stringWithFormat:@"no words when there are none (%.3f%% white)", band * 100]);
             check(whiteIn(first, 0, 0.15, 225) < 0.0005 && whiteIn(first, 0.85, 1, 225) < 0.0005, @"nothing white under the clock or the controls");
             double moved = differ(first, middle);
             check(moved > 2, [NSString stringWithFormat:@"the picture moves (%.1f of 255 between the start and the middle)", moved]);
-            CGImageRef preview = SGLyricsClipMotionFrame(video, c[1], c[2], c[3], from);
+            CGImageRef preview = SGLyricsClipMotionFrame(video, c[1], c[2], c[3], from, style);
             double off = preview ? differ(preview, first) : 255;
             check(off < 10, [NSString stringWithFormat:@"the preview is the first frame (%.1f of 255 apart, the encode's loss)", off]);
             if (preview && [c[0] isEqual:@"line"]) savePNG(preview, [out URLByAppendingPathComponent:[name stringByAppendingString:@"-preview.png"]]);

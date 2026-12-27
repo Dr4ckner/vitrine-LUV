@@ -1161,7 +1161,7 @@ const char *const SGLanguage_ko[] = {
     "Stay minimized in player", "플레이어에서 최소화 유지",
     "Stereo widening", "스테레오 확장",
     "Still", "정지",
-    "How each line is drawn. With moving artwork, for songs that have none", "각 줄을 그리는 방식이에요. 움직이는 아트워크를 쓸 때는 그게 없는 곡에 적용돼요",
+    "How each line is drawn. Over moving artwork, Apple Music or else Still", "각 줄을 그리는 방식이에요. 움직이는 아트워크 위에서는 Apple Music, 그 외에는 정지(으)로 보여요",
     "Poster", "포스터",
     "Record", "레코드",
     "Chat", "채팅",

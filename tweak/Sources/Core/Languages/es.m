@@ -1161,7 +1161,7 @@ const char *const SGLanguage_es[] = {
     "Stay minimized in player", "Permanecer minimizada en el reproductor",
     "Stereo widening", "Ampliación estéreo",
     "Still", "Fijo",
-    "How each line is drawn. With moving artwork, for songs that have none", "Cómo se dibuja cada línea. Con carátula en movimiento, para canciones que no la tienen",
+    "How each line is drawn. Over moving artwork, Apple Music or else Still", "Cómo se dibuja cada línea. Sobre carátula en movimiento: Apple Music; si no, Fijo",
     "Poster", "Póster",
     "Record", "Vinilo",
     "Chat", "Chat",
