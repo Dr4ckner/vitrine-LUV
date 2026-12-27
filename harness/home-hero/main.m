@@ -47,7 +47,7 @@ static NSArray<NSArray<NSString *> *> *albums(void) {   // the picture, the name
     NSRange embed = [address rangeOfString:@"harness-"];
     if (embed.length) {
         NSString *name = [address substringFromIndex:NSMaxRange(embed)];
-        NSUInteger index = [[albums() valueForKey:@"firstObject"] indexOfObject:name];
+        NSUInteger index = [albums() indexOfObjectPassingTest:^BOOL(NSArray<NSString *> *album, NSUInteger i, BOOL *stop) { return [album[0] isEqualToString:name]; }];
         if (index == NSNotFound) return nil;
         return [NSJSONSerialization dataWithJSONObject:@{@"thumbnail_url": [NSString stringWithFormat:@"https://i.scdn.co/image/ab67616d00001e02%024lx", (unsigned long)index]} options:0 error:nil];
     }
