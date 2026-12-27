@@ -256,7 +256,7 @@ static BOOL sg_sangThisTrack;     // the vocals were down at some point of the t
 
 // AirPlay's delay changes as it plays, Spotify playing on another device leaves this iPhone nothing to take the vocals
 // from, nor does a podcast or an ad: Sing stands aside, the song plays as it is, and the model is kept for when it can
-// run again. Whether that changed.
+// run again. Whether that changed. Kept in English for the log and to tell them apart: SGL where they are shown.
 static NSString *const kOverAirPlay = @"Karaoke does not run over AirPlay, whose delay changes as it plays, so the song plays as it is.";
 static NSString *const kElsewhere = @"Spotify plays, but this iPhone has not played any of it for 3 s (it plays on another device), and Karaoke works on "
                                     @"what this iPhone plays itself. It starts once the song plays here.";
@@ -297,7 +297,7 @@ static void announce(void) {
 // The iOS, the app's bundle and the model's folder the Neural Engine copy last loaded on and from: Core ML has kept its
 // compiled form, so it loads in seconds. An install moves the bundle (device 2026-10-07: 48-65 s again after each).
 static NSString *const kNeuralReadyOn = @"spotifyglass.sing.neuralReadyOn";
-static NSString *sg_neuralFailed;   // why the Neural Engine copy is not used for the rest of this launch
+static NSString *sg_neuralFailed;   // why the Neural Engine copy is not used for the rest of this launch, in English
 
 static NSString *osBuild(void) {
     return NSProcessInfo.processInfo.operatingSystemVersionString;
@@ -395,7 +395,7 @@ static void loaderChanged(void) {
             break;
         }
         case SGSingFastFailed: neuralFailed(@"did not load"); break;
-        case SGSingFastTimedOut: neuralFailed([NSString stringWithFormat:@"did not load in %.0f minutes", SGSingLoaderNeuralDeadline / 60]); break;
+        case SGSingFastTimedOut: neuralFailed(@"did not load in time"); break;
         default: break;
     }
     holdBudget(engine);
@@ -797,7 +797,7 @@ static void apply(void) {
     if (on && !engine) {
         engine = SGSingEngineCreate();
         if (!engine) {
-            sg_setupError = @"Karaoke could not set aside memory for the song.";
+            sg_setupError = SGL(@"Karaoke could not set aside memory for the song.");
             return;
         }
         atomic_store(&sg_engine, engine);
@@ -986,8 +986,8 @@ void SGSetSingIgnoresHeat(BOOL ignores) {
 
 NSString *SGSingMissing(void) {
     if (standIn()) return nil;
-    if (!SGSingOSSupported()) return [NSString stringWithFormat:@"Karaoke needs iOS 18, the first its voice model runs on. This iPhone has iOS %@.", UIDevice.currentDevice.systemVersion];
-    if (SGSingModelCurrentState() != SGSingModelReady) return [NSString stringWithFormat:@"Karaoke needs its voice model, which is downloaded from Vitrine settings > Karaoke (%@).", SGSingModelSizeText()];
+    if (!SGSingOSSupported()) return [NSString stringWithFormat:SGL(@"Karaoke needs iOS 18, the first its voice model runs on. This iPhone has iOS %@."), UIDevice.currentDevice.systemVersion];
+    if (SGSingModelCurrentState() != SGSingModelReady) return [NSString stringWithFormat:SGL(@"Karaoke needs its voice model, which is downloaded from Vitrine settings > Karaoke (%@)."), SGSingModelSizeText()];
     return nil;
 }
 
@@ -1101,25 +1101,25 @@ static NSString *textOf(SGSingState state) {
 // Where the model runs now, for the details of a working Sing.
 static NSString *runsOnNote(void) {
     if (SGSingModelUpdateAvailable()) {
-        return [NSString stringWithFormat:@"Karaoke runs on the CPU with the voice model it had before. Its update (%@, on the Voice model row) runs "
-                                          @"on the Neural Engine, faster and cooler.", SGSingModelSizeText()];
+        return [NSString stringWithFormat:SGL(@"Karaoke runs on the CPU with the voice model it had before. Its update (%@, on the Voice model row) runs "
+                                              @"on the Neural Engine, faster and cooler."), SGSingModelSizeText()];
     }
-    if (runsOn() == 1) return @"Karaoke runs on the CPU alone, as Runs on says.";
-    if (!hasNeuralEngine()) return @"This iPhone has no Neural Engine Karaoke can use, so it runs on the CPU.";
+    if (runsOn() == 1) return SGL(@"Karaoke runs on the CPU alone, as Runs on says.");
+    if (!hasNeuralEngine()) return SGL(@"This iPhone has no Neural Engine Karaoke can use, so it runs on the CPU.");
     if (sg_neuralFailed) {
-        return [NSString stringWithFormat:@"The Neural Engine copy of the voice model %@, so Karaoke runs on the CPU until Spotify is opened again.", sg_neuralFailed];
+        return [NSString stringWithFormat:SGL(@"The Neural Engine copy of the voice model %@, so Karaoke runs on the CPU until Spotify is opened again."), SGL(sg_neuralFailed)];
     }
     if (preparingNeural()) {
-        return [NSString stringWithFormat:@"Preparing for the Neural Engine, first time only (%.0f s so far). Karaoke runs on the CPU until then.",
+        return [NSString stringWithFormat:SGL(@"Preparing for the Neural Engine, first time only (%.0f s so far). Karaoke runs on the CPU until then."),
                 SGSingLoaderFastSeconds()];
     }
     switch (SGSingLoaderFastState()) {
-        case SGSingFastNone: return @"Karaoke runs on the CPU; the Neural Engine copy loads once Spotify is open.";
-        case SGSingFastLoading: return @"Karaoke runs on the CPU while the Neural Engine copy loads.";
-        case SGSingFastReady: return @"Karaoke runs on the Neural Engine.";
-        case SGSingFastSkipped: return @"Too little memory is left for the Neural Engine copy, so Karaoke runs on the CPU alone.";
-        case SGSingFastFailed: return @"The Neural Engine could not load the voice model, so Karaoke runs on the CPU alone.";
-        case SGSingFastTimedOut: return [NSString stringWithFormat:@"The Neural Engine did not load the voice model in %.0f minutes, so Karaoke runs on the CPU alone.",
+        case SGSingFastNone: return SGL(@"Karaoke runs on the CPU; the Neural Engine copy loads once Spotify is open.");
+        case SGSingFastLoading: return SGL(@"Karaoke runs on the CPU while the Neural Engine copy loads.");
+        case SGSingFastReady: return SGL(@"Karaoke runs on the Neural Engine.");
+        case SGSingFastSkipped: return SGL(@"Too little memory is left for the Neural Engine copy, so Karaoke runs on the CPU alone.");
+        case SGSingFastFailed: return SGL(@"The Neural Engine could not load the voice model, so Karaoke runs on the CPU alone.");
+        case SGSingFastTimedOut: return [NSString stringWithFormat:SGL(@"The Neural Engine did not load the voice model in %.0f minutes, so Karaoke runs on the CPU alone."),
                                          SGSingLoaderNeuralDeadline / 60];
     }
     return nil;
@@ -1137,6 +1137,10 @@ NSString *SGStageStatusText(void) {
     return textOf(SGStageCurrentState());
 }
 
+static NSString *tryAgainNote(void) {
+    return SGL(@"Switch Karaoke off and on again to try again.");
+}
+
 static NSString *detailOf(SGSingState state) {
     switch (state) {
         case SGSingStateUnavailable:
@@ -1145,66 +1149,69 @@ static NSString *detailOf(SGSingState state) {
         case SGSingStateDownloading:
             if (SGSingModelWaitingForNetwork()) {
                 if (!SGSingModelOverCellular()) {
-                    return [NSString stringWithFormat:@"The voice model's download waits for Wi-Fi, as %@ is a lot of a cellular plan, and carries on from %.0f%% once "
-                                                      @"the iPhone is on Wi-Fi. The Voice model row on the Karaoke page can let it use cellular.",
+                    return [NSString stringWithFormat:SGL(@"The voice model's download waits for Wi-Fi, as %@ is a lot of a cellular plan, and carries on from %.0f%% once "
+                                                          @"the iPhone is on Wi-Fi. The Voice model row on the Karaoke page can let it use cellular."),
                             SGSingModelSizeText(), SGSingModelProgress() * 100];
                 }
-                return [NSString stringWithFormat:@"The iPhone is offline. The voice model's download carries on from %.0f%% of %@ once it is online again.",
+                return [NSString stringWithFormat:SGL(@"The iPhone is offline. The voice model's download carries on from %.0f%% of %@ once it is online again."),
                         SGSingModelProgress() * 100, SGSingModelSizeText()];
             }
-            return [NSString stringWithFormat:@"The voice model is coming in, %.0f%% of %@. Karaoke starts once it is checked.", SGSingModelProgress() * 100, SGSingModelSizeText()];
+            return [NSString stringWithFormat:SGL(@"The voice model is coming in, %.0f%% of %@. Karaoke starts once it is checked."), SGSingModelProgress() * 100, SGSingModelSizeText()];
         case SGSingStateOff: {
             NSTimeInterval seconds = SGSingLoaderPreparingSeconds();
             if (seconds < 0) return nil;
-            return [NSString stringWithFormat:@"After an update, the iPhone prepares the voice model for the Neural Engine once, which takes about a minute. "
-                                              @"Vitrine does it now, in the background, so Karaoke starts at full speed when it is switched on (%.0f s so far).", seconds];
+            return [NSString stringWithFormat:SGL(@"After an update, the iPhone prepares the voice model for the Neural Engine once, which takes about a minute. "
+                                                  @"Vitrine does it now, in the background, so Karaoke starts at full speed when it is switched on (%.0f s so far)."), seconds];
         }
         case SGSingStateWaiting:
             if (sg_resting) {
-                return @"Nothing changes the song, so it plays as it is and the voice model rests. Karaoke starts again "
-                       @"when a level or something on the stage moves, or the Karaoke page opens.";
+                return SGL(@"Nothing changes the song, so it plays as it is and the voice model rests. Karaoke starts again "
+                           @"when a level or something on the stage moves, or the Karaoke page opens.");
             }
-            return [NSString stringWithFormat:@"The voice model is ready, and Karaoke starts once Spotify plays a song. %@", runsOnNote()];
+            return [NSString stringWithFormat:SGL(@"The voice model is ready, and Karaoke starts once Spotify plays a song. %@"), runsOnNote()];
         case SGSingStatePreparing:
-            if (SGSingLoaderCurrentState() == SGSingLoaderIdle) return @"The voice model loads once Spotify is open.";
-            return [NSString stringWithFormat:@"Core ML prepares the voice model for this iPhone's CPU, %.0f s so far, then Karaoke starts. The first time, that can take a minute.",
+            if (SGSingLoaderCurrentState() == SGSingLoaderIdle) return SGL(@"The voice model loads once Spotify is open.");
+            return [NSString stringWithFormat:SGL(@"Core ML prepares the voice model for this iPhone's CPU, %.0f s so far, then Karaoke starts. The first time, that can take a minute."),
                     SGSingLoaderSeconds()];
         case SGSingStateBuffering:
-            return @"Karaoke listens a few seconds ahead of what plays, so the vocals are separated before you hear them. Until then the song plays as it is.";
+            return SGL(@"Karaoke listens a few seconds ahead of what plays, so the vocals are separated before you hear them. Until then the song plays as it is.");
         case SGSingStateSinging:
             if (partsLate()) {
-                if (SGSingLoaderPartsError()) return [SGSingLoaderPartsError() stringByAppendingString:@" The vocals work without it, the drums, the bass and the rest stay as recorded. "
-                                                                                                       @"Switch Karaoke off and on again to try again."];
-                return @"The Instruments model comes in beside the voice model. The levels and places of the drums, the bass and the rest are heard in a few seconds.";
+                NSString *error = SGSingLoaderPartsError();
+                if (error) {
+                    return [@[error, SGL(@"The vocals work without it, the drums, the bass and the rest stay as recorded."), tryAgainNote()] componentsJoinedByString:@" "];
+                }
+                return SGL(@"The Instruments model comes in beside the voice model. The levels and places of the drums, the bass and the rest are heard in a few seconds.");
             }
-            if (keptPlays()) return @"Karaoke uses what the voice model found when this song was sung before, so the model does not run.";
+            if (keptPlays()) return SGL(@"Karaoke uses what the voice model found when this song was sung before, so the model does not run.");
             return runsOnNote();
         case SGSingStateBehind: {
             SGSingEngine *engine = atomic_load(&sg_engine);
             double ms = engine ? SGSingEngineReadStats(engine).averageMS : 0;
-            return [NSString stringWithFormat:@"The voice model takes %.1f s for every 1.75 s of song on this iPhone, so the song plays as it is until it catches up. %@",
+            return [NSString stringWithFormat:SGL(@"The voice model takes %.1f s for every 1.75 s of song on this iPhone, so the song plays as it is until it catches up. %@"),
                     ms / 1000, runsOnNote()];
         }
         case SGSingStateHot:
-            return @"The iPhone is hot, so Karaoke has let go of the voice model and the song plays as it is. Karaoke loads it again once the iPhone cools. "
-                   @"Ignore heat warnings keeps Karaoke going.";
+            return SGL(@"The iPhone is hot, so Karaoke has let go of the voice model and the song plays as it is. Karaoke loads it again once the iPhone cools. "
+                       @"Ignore heat warnings keeps Karaoke going.");
         case SGSingStateFailed: {
             SGSingEngine *engine = atomic_load(&sg_engine);
-            if (sg_stopped ?: sg_refused) return sg_stopped ?: sg_refused;
-            NSString *error = SGSingLoaderError() ?: (engine ? SGSingEngineError(engine) : sg_setupError);
-            if (SGSingLoaderError()) return [error stringByAppendingString:@" Switch Karaoke off and on again to try again."];
+            if (sg_stopped ?: sg_refused) return sg_stopped ?: SGL(sg_refused);
+            if (SGSingLoaderError()) return [@[SGSingLoaderError(), tryAgainNote()] componentsJoinedByString:@" "];
+            // The engine's own errors are English, and Core ML's come in the iPhone's language, which no table has.
+            NSString *error = engine ? SGL(SGSingEngineError(engine)) : sg_setupError;
             if (error) return error;
-            if (!sg_outputReachable) return @"Spotify's output could not be reached.";
-            if (!atomic_load(&sg_staged) && !SGPlayerSpeedAllowed()) return @"Spotify's output could not be taken over, so Karaoke cannot reach its sound.";
+            if (!sg_outputReachable) return SGL(@"Spotify's output could not be reached.");
+            if (!atomic_load(&sg_staged) && !SGPlayerSpeedAllowed()) return SGL(@"Spotify's output could not be taken over, so Karaoke cannot reach its sound.");
             // Only rate and channels can be what Sing refuses: the stage runs only where Speed and pitch took the output
             // over, which it does only for float with a buffer per channel.
             double rate = atomic_load(&sg_refusedRate);
             unsigned channels = atomic_load(&sg_refusedChannels);
             if (rate > 0 && channels > 0) {
-                return [NSString stringWithFormat:@"Spotify's output is %g kHz, %u %@, not 44.1 or 48 kHz stereo, which the voice model needs, so the song plays as it is.",
-                        rate / 1000, channels, channels == 1 ? @"channel" : @"channels"];
+                return [NSString stringWithFormat:SGL(@"Spotify's output is %g kHz with this many channels: %u. The voice model needs 44.1 or 48 kHz stereo, so the song plays as it is."),
+                        rate / 1000, channels];
             }
-            return @"Spotify's output is not 44.1 or 48 kHz stereo, which the voice model needs, so the song plays as it is.";
+            return SGL(@"Spotify's output is not 44.1 or 48 kHz stereo, which the voice model needs, so the song plays as it is.");
         }
         default:
             return nil;
@@ -1224,7 +1231,7 @@ BOOL SGSingCanRetry(void) {
 
 NSString *SGStageStatusDetail(void) {
     // The same engine and the same reasons, told under the name the user switched on.
-    return [detailOf(SGStageCurrentState()) stringByReplacingOccurrencesOfString:@"Karaoke" withString:@"Stage"];
+    return [detailOf(SGStageCurrentState()) stringByReplacingOccurrencesOfString:SGL(@"Karaoke") withString:SGL(@"Stage")];
 }
 
 NSString *SGSingSummary(void) {
@@ -1808,11 +1815,10 @@ static void tick(void) {
     if (engine && SGSingRuns() && !sg_stopped && SGSingEngineGaveUp(engine)) {
         BOOL forGood = ++sg_giveUps >= kGiveUpsKept;
         sg_stopKind = forGood ? SGSingStopForGood : SGSingStopBehind;
-        sg_stopped = forGood ? [NSString stringWithFormat:@"Karaoke could not keep up on this iPhone %d times in a row, so it stopped and songs play as they are. "
-                                                          @"Switch Karaoke off and on, or choose another Runs on, to try again.", sg_giveUps]
-                             : @"Karaoke could not keep up with this song on this iPhone, so it plays as it is. Karaoke tries again with the next song.";
-        SGLog(@"sing: stopped, the vocals fell short for 8 s, %d in a row%@; %@", sg_giveUps, forGood ? @", so until switched off and on" : @"",
-              detailOf(stateNow()));
+        sg_stopped = forGood ? [NSString stringWithFormat:SGL(@"Karaoke could not keep up on this iPhone %d times in a row, so it stopped and songs play as they are. "
+                                                              @"Switch Karaoke off and on, or choose another Runs on, to try again."), sg_giveUps]
+                             : SGL(@"Karaoke could not keep up with this song on this iPhone, so it plays as it is. Karaoke tries again with the next song.");
+        SGLog(@"sing: stopped, the vocals fell short for 8 s, %d in a row%@", sg_giveUps, forGood ? @", so until switched off and on" : @", until the next song");
         apply();
     }
     // Now and then while on, what the model costs on this iPhone.
@@ -2076,8 +2082,8 @@ static void readHeat(void) {
             // Over a stop for falling behind, which would load the model again with the next track whatever the memory.
             if (!SGSingRuns() || (sg_stopped && sg_stopKind != SGSingStopBehind)) return;
             sg_stopKind = SGSingStopMemory;
-            sg_stopped = @"Karaoke stopped to free memory, so the song plays as it is. It loads the voice model again with the next song if there is room, "
-                         @"or switch Karaoke off and on.";
+            sg_stopped = SGL(@"Karaoke stopped to free memory, so the song plays as it is. It loads the voice model again with the next song if there is room, "
+                             @"or switch Karaoke off and on.");
             apply();
             announce();
         }];

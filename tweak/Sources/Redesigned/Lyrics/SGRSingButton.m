@@ -194,7 +194,7 @@ static char kButtonGlassKey, kPanelGlassKey;
 #pragma mark - VoiceOver
 
 - (NSString *)accessibilityValue {
-    return [NSString stringWithFormat:@"%@. Vocals level: %@", SGSingStatusText(), SGSingLevelText(SGSingLevel())];
+    return [NSString stringWithFormat:SGL(@"%@. Vocals level: %@"), SGSingStatusText(), SGSingLevelText(SGSingLevel())];
 }
 
 - (BOOL)accessibilityActivate {
@@ -229,7 +229,7 @@ static void tell(NSString *message, NSString *action, void (^then)(void)) {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Karaoke") message:message preferredStyle:UIAlertControllerStyleAlert];
     // Over the player, which is dark whatever the system's appearance.
     if (action) [alert addAction:[UIAlertAction actionWithTitle:action style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { then(); }]];
-    [alert addAction:[UIAlertAction actionWithTitle:action ? SGL(@"Cancel") : @"OK" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:SGL(action ? @"Cancel" : @"OK") style:UIAlertActionStyleCancel handler:nil]];
     SGPresentDark(alert);
     [SGTopController() presentViewController:alert animated:YES completion:nil];
 }

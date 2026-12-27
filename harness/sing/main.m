@@ -73,6 +73,8 @@
 static int sg_failures;
 static NSString *sg_outDir;
 
+NSString *SGL(NSString *english) { return english; }   // Core/SGLanguage.m: the loader says why it failed in the app language
+
 #define CHECK(ok, ...) do { bool _ok = (ok); if (!_ok) sg_failures++; printf("%s ", _ok ? "  ok  " : "FAILED"); printf(__VA_ARGS__); printf("\n"); } while (0)
 
 #pragma mark - audio
