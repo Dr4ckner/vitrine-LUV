@@ -1,20 +1,26 @@
-// The mod's looks on Spotify's own lyrics share screen, which Share Lyrics opens (KaraokePage.x). Spotify's card is the
-// first look and what the screen opens with: nothing of the mod's is on it then but the button that picks another.
+// The mod's looks on Spotify's own lyrics share screen, which Share Lyrics opens (SpotifyShare.m). Spotify's card is the
+// first look and what the screen opens with: nothing of the mod's is on it then but the Style button, next to Spotify's
+// Edit lyrics. It opens the mod's editor (LyricsShare.m) for the look, size, weight, side and color.
 //
-// The card is Share_ECMKit.ShareLyricsForegroundView (9.2.10's binary). The picture of another look goes over the whole of
-// that view, inside it, so whatever Spotify makes its shared picture from takes it along, and its lines, its destinations
-// and its link stay Spotify's. Not proven on a phone: a destination that draws the card some other way gets Spotify's.
+// The card is Share_ECMKit.ShareLyricsForegroundView (9.2.10's binary). The picture of the look goes over it, inside it. What
+// Spotify shares is a picture it made of the card earlier, seen on a phone with 9.2.10: the look was on the screen and the
+// story had Spotify's card. So the picture is changed where Spotify hands it over (ShareExport.m). Its lines, its
+// destinations and its link stay Spotify's.
 #import "Core/SGCore.h"
 #import "Core/SGLanguage.h"
 #import "Redesigned/Kit/SGRBridges.h"
+#import "Redesigned/Kit/SGRRestyle.h"
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Shared/Player/PlayerState.h"
 #import "LyricsCards.h"
+#import "LyricsShare.h"
+#import "ShareExport.h"
 
-static char kPictureKey, kButtonKey;
+static char kPictureKey, kButtonKey, kPaintKey;
 
-// For as long as one share screen is open; the next opens with Spotify's card again.
-static SGRCardLook sgr_look = SGRCardLookOriginal;
+// For as long as one share screen is open; the next opens with Spotify's card again. nil is Spotify's.
+static SGRCardStyle *sgr_style;
+static UIImage *sgr_picture;   // of sgr_style, as last drawn for the card on screen
 static __weak UIViewController *sgr_screen;
 
 @interface SGRSharePictureView : UIImageView
@@ -52,40 +58,62 @@ static NSArray<NSString *> *linesOn(UIView *card) {
     return lines;
 }
 
-static UIImage *pictureFor(NSArray<NSString *> *lines, CGFloat shape) {
-    // The last one: the card is laid out again and again, and drawn once more to be shared.
+static UIImage *pictureFor(NSArray<NSString *> *lines, CGFloat shape, BOOL square) {
+    // The last one: the card is laid out again and again.
     static NSString *last;
     static UIImage *picture, *backdrop, *backdropOf;
+    static SGRCardStyle *style;
     SPTPlayerTrack *track = SGPlayerState().track;
     UIImage *cover = playingCover();
-    NSString *key = [NSString stringWithFormat:@"%ld %.2f %p %@ %@", (long)sgr_look, shape, cover, SGURIString(track.URI), [lines componentsJoinedByString:@"\n"]];
-    if ([key isEqualToString:last]) return picture;
+    NSString *key = [NSString stringWithFormat:@"%d %.2f %p %@ %@", square, shape, cover, SGURIString(track.URI), [lines componentsJoinedByString:@"\n"]];
+    if (style == sgr_style && [key isEqualToString:last]) return picture;
     if (cover != backdropOf) {
         backdropOf = cover;
         backdrop = SGRCardBackdrop(cover);
     }
-    UIColor *ground = SGRCardShade(SGRCardColorOf(cover) ?: SGRNeutralField(), 0.68, 1.2);
-    SGRCardType type = {26, sgr_look == SGRCardLookPoster ? UIFontWeightBlack : UIFontWeightBold, NSTextAlignmentLeft, shape};
-    picture = SGRCardPicture(sgr_look, lines, track.trackTitle ?: @"", track.artistName ?: @"", cover, backdrop, ground, type);
+    SGRCardType type = sgr_style.type;
+    type.shape = shape;
+    type.square = square;
+    picture = SGRCardPicture(sgr_style.look, lines, track.trackTitle ?: @"", track.artistName ?: @"", cover, backdrop, sgr_style.ground, type);
+    style = sgr_style;
     last = key;
     return picture;
 }
 
-%hook _TtC12Share_ECMKit25ShareLyricsForegroundView
-- (void)layoutSubviews {
-    %orig;
-    UIView *card = (UIView *)self;
-    SGRSharePictureView *over = objc_getAssociatedObject(card, &kPictureKey);
-    if (sgr_look == SGRCardLookOriginal) {
-        [over removeFromSuperview];
-        return;
+// Between a square and twice as tall as wide: the looks need room under one another.
+static CGFloat shapeOf(UIView *card) {
+    CGSize size = card.bounds.size;
+    return size.width > 0 ? MIN(2, MAX(1, size.height / size.width)) : 1;
+}
+
+// Spotify's own card out of sight under the look, or back: its parts, and the paint of the card and of what lies right
+// behind it at the card's size.
+static void hideOwn(UIView *card, UIView *over, BOOL hidden) {
+    for (UIView *part in card.subviews) if (part != over) part.alpha = hidden ? 0 : 1;
+    UIView *view = card;
+    for (int up = 0; view && up < 4; up++, view = view.superview) {
+        if (fabs(view.bounds.size.width - card.bounds.size.width) > 30 || fabs(view.bounds.size.height - card.bounds.size.height) > 30) break;
+        UIColor *paint = objc_getAssociatedObject(view, &kPaintKey);
+        if (hidden && view.backgroundColor && !CGColorEqualToColor(view.backgroundColor.CGColor, UIColor.clearColor.CGColor)) {
+            objc_setAssociatedObject(view, &kPaintKey, view.backgroundColor, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            view.backgroundColor = UIColor.clearColor;
+        } else if (!hidden && paint) {
+            view.backgroundColor = paint;
+            objc_setAssociatedObject(view, &kPaintKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
     }
+}
+
+static void dress(UIView *card) {
+    SGRSharePictureView *over = objc_getAssociatedObject(card, &kPictureKey);
+    if (!sgr_style && !over.superview) return;
     CGSize size = card.bounds.size;
     if (size.width < 40 || size.height < 40) return;
-    NSArray<NSString *> *lines = linesOn(card);
+    NSArray<NSString *> *lines = sgr_style ? linesOn(card) : nil;
     if (!lines.count) {
-        SGLog(@"lyrics share: Spotify's card has no lines to read");
+        if (sgr_style) SGLog(@"lyrics share: Spotify's card has no lines to read");
         [over removeFromSuperview];
+        hideOwn(card, nil, NO);
         return;
     }
     if (!over) {
@@ -93,12 +121,18 @@ static UIImage *pictureFor(NSArray<NSString *> *lines, CGFloat shape) {
         over.contentMode = UIViewContentModeScaleAspectFit;
         objc_setAssociatedObject(card, &kPictureKey, over, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    // Not much wider than tall: the looks need room under one another.
-    UIImage *picture = pictureFor(lines, MIN(2, MAX(1.1, size.height / size.width)));
-    if (over.image != picture) over.image = picture;
+    sgr_picture = pictureFor(lines, shapeOf(card), NO);
+    if (over.image != sgr_picture) over.image = sgr_picture;
     if (!CGRectEqualToRect(over.frame, card.bounds)) over.frame = card.bounds;
     if (over.superview != card) [card addSubview:over];
     else if (card.subviews.lastObject != over) [card bringSubviewToFront:over];
+    hideOwn(card, over, YES);
+}
+
+%hook _TtC12Share_ECMKit25ShareLyricsForegroundView
+- (void)layoutSubviews {
+    %orig;
+    dress((UIView *)self);
 }
 %end
 
@@ -112,67 +146,155 @@ static UIView *cardIn(UIView *root) {
     return SGFirstView(root, ^BOOL(UIView *view) { return isCard(view); });
 }
 
-static void pick(SGRCardLook look) {
-    sgr_look = look;
-    UIView *root = sgr_screen.view;
-    __block NSUInteger cards = 0;
-    SGForEachView(root, ^(UIView *view) {
-        if (!isCard(view)) return;
-        [view setNeedsLayout];
-        cards++;
+@interface SGRPasteboard : UIPasteboard
+@end
+
+#pragma mark - the button
+
+static void pickStyle(void) {
+    UIView *card = cardIn(sgr_screen.view);
+    NSArray<NSString *> *lines = card ? linesOn(card) : nil;
+    if (!lines.count) return;
+    SPTPlayerTrack *track = SGPlayerState().track;
+    UIImage *cover = playingCover();
+    SGRCardStyle *style = sgr_style ?: [[SGRCardStyle alloc] initWithCover:cover];
+    SGRCardType type = style.type;
+    type.shape = shapeOf(card);
+    style.type = type;
+    SGRStyleLyricsCard(lines, track.trackTitle ?: @"", track.artistName ?: @"", cover, style, ^(SGRCardStyle *chosen) {
+        sgr_style = chosen.plain ? nil : chosen;
+        if (!sgr_style) sgr_picture = nil;
+        __block NSUInteger cards = 0;
+        SGForEachView(sgr_screen.view, ^(UIView *view) {
+            if (!isCard(view)) return;
+            dress(view);
+            cards++;
+        });
+        SGLog(@"lyrics share: look %ld on %lu cards of Spotify's", (long)chosen.look, (unsigned long)cards);
     });
-    SGLog(@"lyrics share: look %ld on %lu cards of Spotify's", (long)look, (unsigned long)cards);
 }
 
-static UIButton *lookButton(void) {
+static UIButton *styleButton(void) {
     UIButtonConfiguration *look = [UIButtonConfiguration filledButtonConfiguration];
-    look.baseBackgroundColor = [UIColor colorWithWhite:0.16 alpha:0.95];
+    look.baseBackgroundColor = [UIColor colorWithWhite:1 alpha:0.12];
     look.baseForegroundColor = UIColor.whiteColor;
     look.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
     look.image = [UIImage systemImageNamed:@"paintpalette"];
+    look.preferredSymbolConfigurationForImage = [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightSemibold];
     look.imagePadding = 6;
-    look.title = SGL(@"Style");
-    UIButton *button = [UIButton buttonWithConfiguration:look primaryAction:nil];
-    button.showsMenuAsPrimaryAction = YES;
+    look.contentInsets = NSDirectionalEdgeInsetsMake(6, 12, 6, 12);
+    look.attributedTitle = [[NSAttributedString alloc] initWithString:SGL(@"Style") attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:13 weight:UIFontWeightBold]}];
+    UIButton *button = [UIButton buttonWithConfiguration:look primaryAction:[UIAction actionWithHandler:^(UIAction *action) { pickStyle(); }]];
     button.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    // Asked as the menu opens, for its mark on the look that is on.
-    button.menu = [UIMenu menuWithChildren:@[[UIDeferredMenuElement elementWithUncachedProvider:^(void (^done)(NSArray<UIMenuElement *> *)) {
-        NSArray<NSString *> *names = @[SGL(@"Original"), SGL(@"Cover"), SGL(@"Blur"), SGL(@"Poster"), SGL(@"Vinyl")];
-        NSMutableArray<UIAction *> *looks = [NSMutableArray array];
-        for (NSInteger i = 0; i < SGRCardLookCount; i++) {
-            UIAction *action = [UIAction actionWithTitle:names[i] image:nil identifier:nil handler:^(UIAction *chosen) { pick(i); }];
-            action.state = i == sgr_look ? UIMenuElementStateOn : UIMenuElementStateOff;
-            [looks addObject:action];
-        }
-        done(looks);
-    }]]];
     return button;
+}
+
+static BOOL seenIn(UIView *view, UIView *root) {
+    for (; view && view != root; view = view.superview) if (view.hidden || view.alpha < 0.01) return NO;
+    return YES;
+}
+
+// Next to Edit lyrics, the two in the middle together; where that is not found, over the card's upper corner.
+static void place(UIViewController *screen) {
+    UIButton *button = objc_getAssociatedObject(screen, &kButtonKey);
+    UIView *root = screen.view, *window = root.window, *card = cardIn(root);
+    UIView *edit = SGFirstView(window, ^BOOL(UIView *view) { return [view.accessibilityIdentifier isEqualToString:@"LyricsShareFormat.editButton"]; });
+    button.hidden = !card || !window || (edit && !seenIn(edit, window));
+    if (button.hidden) return;
+    CGSize size = [button systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
+    BOOL mirrored = root.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    CGFloat gap = 8, aside = (mirrored ? 1 : -1) * (size.width + gap) / 2;
+    UIView *home = root;
+    CGRect at = [card convertRect:card.bounds toView:root];
+    CGRect frame = CGRectMake(mirrored ? CGRectGetMinX(at) + gap : CGRectGetMaxX(at) - gap - size.width, CGRectGetMinY(at) + gap, size.width, size.height);
+    // One as wide as the screen has no room next to it.
+    if (edit && edit.bounds.size.width + gap + size.width < window.bounds.size.width - 32) {
+        CGAffineTransform moved = CGAffineTransformMakeTranslation(aside, 0);
+        if (!CGAffineTransformEqualToTransform(edit.transform, moved)) edit.transform = moved;
+        CGRect beside = [edit convertRect:edit.bounds toView:window];
+        beside.origin.x = mirrored ? CGRectGetMinX(beside) - gap - size.width : CGRectGetMaxX(beside) + gap;
+        beside.size.width = size.width;
+        // In the first view that has room for it: a touch outside its parent would not reach it.
+        home = edit.superview;
+        while (home.superview && !CGRectContainsRect(CGRectInset(home.bounds, -0.5, -0.5), [window convertRect:beside toView:home])) home = home.superview;
+        frame = [window convertRect:beside toView:home];
+        void (^again)(UIView *) = ^(UIView *view) {
+            if (sgr_screen) place(sgr_screen);
+        };
+        SGRWatchLayout(edit.superview, again);
+    }
+    if (button.superview != home) {
+        [home addSubview:button];
+        SGLog(@"lyrics share: the Style button is %@", home == root ? @"on the card" : @"next to Edit lyrics");
+    } else if (home.subviews.lastObject != button) [home bringSubviewToFront:button];
+    if (!CGRectEqualToRect(button.frame, frame)) button.frame = frame;
+}
+
+#pragma mark - what leaves
+
+// The card to share in place of Spotify's: while a look is on and the lyrics card is the one in sight, not the song's next to it.
+static UIImage *cardToShare(BOOL square) {
+    if (!sgr_style || !sgr_picture) return nil;
+    UIView *card = cardIn(sgr_screen.view);
+    UIWindow *window = card.window;
+    if (!window) return nil;
+    CGRect at = [card convertRect:card.bounds toView:window];
+    CGFloat middle = CGRectGetMidX(window.bounds);
+    if (CGRectGetMinX(at) > middle || CGRectGetMaxX(at) < middle) return nil;
+    return square ? pictureFor(linesOn(card), shapeOf(card), YES) : sgr_picture;
+}
+
+%group Leaving
+%hook SGRPasteboard
+- (void)setItems:(NSArray<NSDictionary<NSString *, id> *> *)items options:(NSDictionary *)options {
+    UIImage *card = NSThread.isMainThread ? cardToShare(NO) : nil;
+    if (card) {
+        NSArray *changed = SGRShareSwappedItems(items, card);
+        SGLog(@"lyrics share: an app is handed %@", changed == items ? @"no card to change" : @"the look");
+        items = changed;
+    }
+    %orig(items, options);
+}
+- (void)setItems:(NSArray<NSDictionary<NSString *, id> *> *)items {
+    UIImage *card = NSThread.isMainThread ? cardToShare(NO) : nil;
+    %orig(card ? SGRShareSwappedItems(items, card) : items);
+}
+- (void)setData:(NSData *)data forPasteboardType:(NSString *)type {
+    UIImage *card = NSThread.isMainThread ? cardToShare(NO) : nil;
+    %orig(card ? SGRShareSwappedData(data, type, card) : data, type);
+}
+%end
+
+%hook UIActivityViewController
+- (instancetype)initWithActivityItems:(NSArray *)items applicationActivities:(NSArray<__kindof UIActivity *> *)activities {
+    UIImage *card = cardToShare(YES);
+    if (!card) return %orig;
+    NSMutableArray *changed = [NSMutableArray array];
+    for (id item in items) [changed addObject:[item isKindOfClass:UIImage.class] ? card : item];
+    return %orig(changed, activities);
+}
+%end
+%end
+
+// The pasteboard's own class is a private one under UIPasteboard, with these methods of its own. Hooked as the first share
+// screen opens.
+static void hookLeaving(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ %init(Leaving, SGRPasteboard = object_getClass(UIPasteboard.generalPasteboard)); });
 }
 
 %hook _TtC16Share_LyricsImpl31LyricsShareFormatViewController
 - (void)viewDidLayoutSubviews {
     %orig;
     UIViewController *screen = (UIViewController *)self;
-    UIView *root = screen.view;
-    UIButton *button = objc_getAssociatedObject(screen, &kButtonKey);
-    if (!button) {
+    if (!objc_getAssociatedObject(screen, &kButtonKey)) {
         sgr_screen = screen;
-        sgr_look = SGRCardLookOriginal;
-        button = lookButton();
-        objc_setAssociatedObject(screen, &kButtonKey, button, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        [button sizeToFit];
+        sgr_style = nil;
+        sgr_picture = nil;
+        objc_setAssociatedObject(screen, &kButtonKey, styleButton(), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        hookLeaving();
     }
-    UIView *card = cardIn(root);
-    button.hidden = !card;
-    if (!card) return;
-    if (button.superview != root) [root addSubview:button];
-    else if (root.subviews.lastObject != button) [root bringSubviewToFront:button];
-    // Under the card where there is room for it, else over the card's foot.
-    CGRect at = [card convertRect:card.bounds toView:root];
-    CGFloat high = MAX(44, button.bounds.size.height), floor = CGRectGetMaxY(root.bounds) - root.safeAreaInsets.bottom;
-    CGFloat y = MIN(CGRectGetMaxY(at) + 8, floor - high);
-    CGRect frame = CGRectMake(CGRectGetMidX(at) - button.bounds.size.width / 2, y, button.bounds.size.width, high);
-    if (!CGRectEqualToRect(button.frame, frame)) button.frame = frame;
+    place(screen);
 }
 %end
 

@@ -17,6 +17,7 @@ typedef struct {
     UIFontWeight weight;
     NSTextAlignment alignment;
     CGFloat shape;         // how tall one of the four is for its width, 0 for SGRCardShape
+    BOOL square;           // no round corners, for an app that takes the picture without its see-through parts, as black
 } SGRCardType;
 
 // How tall the four are for their width; the original is as tall as its lines.

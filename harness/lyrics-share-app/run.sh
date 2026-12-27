@@ -7,7 +7,7 @@ APP="$HERE/build/LetraTeste.app"
 mkdir -p "$APP"
 cp "$HERE/Info.plist" "$APP/"
 xcrun -sdk iphonesimulator clang -target "$(uname -m)-apple-ios17.0-simulator" -isysroot "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
-    -fobjc-arc -g -Wno-deprecated-declarations -I"$SRC" "$HERE/main.m" "$HERE/spotify.m" "$SRC/Redesigned/Lyrics/SpotifyShare.m" "$SRC/Core/SGViewTree.m" "$SRC/Core/Languages/pt_BR.m" "$SRC/Redesigned/Lyrics/LyricsShare.m" "$SRC/Redesigned/Lyrics/LyricsCards.m" \
+    -fobjc-arc -g -Wno-deprecated-declarations -I"$SRC" "$HERE/main.m" "$HERE/spotify.m" "$SRC/Redesigned/Lyrics/SpotifyShare.m" "$SRC/Redesigned/Lyrics/ShareExport.m" "$SRC/Core/SGViewTree.m" "$SRC/Core/Languages/pt_BR.m" "$SRC/Redesigned/Lyrics/LyricsShare.m" "$SRC/Redesigned/Lyrics/LyricsCards.m" \
     "$SRC/Shared/Lyrics/KaraokeLines.m" "$SRC/Shared/Lyrics/KaraokeTiming.m" "$SRC/Shared/Lyrics/KaraokeBody.m" "$SRC/Shared/Lyrics/Romanise.m" "$SRC/Shared/AdBlock/Protobuf.m" \
     -framework UIKit -framework CoreImage -framework CoreGraphics -framework QuartzCore -framework CoreText -framework NaturalLanguage -framework Foundation -o "$APP/LetraTeste"
 codesign -s - -f "$APP"
@@ -19,7 +19,7 @@ PHONE=${UDID:-}
 xcrun simctl boot "$PHONE" || true
 xcrun simctl bootstatus "$PHONE"
 xcrun simctl install "$PHONE" "$APP"
-for page in lista editor cartoes opcoes; do
+for page in lista editor estilo cartoes opcoes; do
     xcrun simctl launch --terminate-running-process "$PHONE" teste.vitrine.letra "$page"
     READY="$(xcrun simctl get_app_container "$PHONE" teste.vitrine.letra data)/Documents/pronto-$page"
     for _ in $(seq 180); do [ -f "$READY" ] && break; sleep 1; done
