@@ -4,7 +4,8 @@
 // Spotify's own views still are as described: that takes Spotify.
 //
 // Launch words: `duo-closed`, `duo-open` (a window of that size and its safe area, scaled down to this phone's screen),
-// `second` (the next cover, by the shelf's own snap), `down` (scrolled), `rtl`. Settings go in as -key value.
+// `second` (the next cover, by the shelf's own snap), `down` (scrolled), `rtl`,
+// `mosaic` (a playlist with four covers for one), `small` (no larger picture to be had). Settings go in as -key value.
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 #import "Core/SGPrefs.h"
@@ -30,6 +31,44 @@ static NSArray<NSArray<NSString *> *> *albums(void) {   // the picture, the name
              @[@"domingo", @"Domingo Lento", @"Vários artistas"], @[@"liquido", @"Líquido", @"Orbe"], @[@"foco", @"Foco profundo", @"Vários artistas"],
              @[@"rodo", @"Rodoviária 82", @"Os Cometas"], @[@"treino", @"Treino", @"Vários artistas"], @[@"curtidas", @"Músicas Curtidas", @"Playlist"]];
 }
+
+#pragma mark - Spotify's pictures
+
+// Answers for Spotify's embed and its pictures, whose id ends in the place in albums(): an album's cover at 640 pixels, and no
+// original. With `small` nothing is to be had.
+@interface Network : NSURLProtocol
+@end
+@implementation Network
++ (BOOL)canInitWithRequest:(NSURLRequest *)request { return [request.URL.scheme isEqualToString:@"https"]; }
++ (NSURLRequest *)canonicalRequestForRequest:(NSURLRequest *)request { return request; }
+- (NSData *)answer {
+    NSString *address = self.request.URL.absoluteString;
+    if (word(@"small")) return nil;
+    NSRange embed = [address rangeOfString:@"harness-"];
+    if (embed.length) {
+        NSString *name = [address substringFromIndex:NSMaxRange(embed)];
+        NSUInteger index = [albums() indexOfObjectPassingTest:^BOOL(NSArray<NSString *> *album, NSUInteger i, BOOL *stop) { return [album[0] isEqualToString:name]; }];
+        if (index == NSNotFound) return nil;
+        return [NSJSONSerialization dataWithJSONObject:@{@"thumbnail_url": [NSString stringWithFormat:@"https://i.scdn.co/image/ab67616d00001e02%024lx", (unsigned long)index]} options:0 error:nil];
+    }
+    if (![address containsString:@"ab67616d0000b273"] || [address containsString:@"mosaic"]) return nil;
+    unsigned long index = strtoul([address substringFromIndex:address.length - 8].UTF8String, NULL, 16);
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 1;
+    UIImage *cover = coverNamed(albums()[index % albums().count][0]);
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(640, 640) format:format] JPEGDataWithCompressionQuality:0.9 actions:^(UIGraphicsImageRendererContext *context) {
+        [cover drawInRect:CGRectMake(0, 0, 640, 640)];
+    }];
+}
+- (void)startLoading {
+    NSData *data = [self answer];
+    NSHTTPURLResponse *response = [[NSHTTPURLResponse alloc] initWithURL:self.request.URL statusCode:data ? 200 : 404 HTTPVersion:@"HTTP/1.1" headerFields:nil];
+    [self.client URLProtocol:self didReceiveResponse:response cacheStoragePolicy:NSURLCacheStorageNotAllowed];
+    if (data) [self.client URLProtocol:self didLoadData:data];
+    [self.client URLProtocolDidFinishLoading:self];
+}
+- (void)stopLoading {}
+@end
 
 #pragma mark - Spotify's classes, by name
 
@@ -144,7 +183,8 @@ static UIImage *round_(UIImage *cover) {
     [self.contentView.subviews.firstObject removeFromSuperview];
     SGHarnessSimpleCard *element = [[SGHarnessSimpleCard alloc] initWithFrame:self.contentView.bounds];
     BOOL artist = [album[2] isEqualToString:@"Artista"];
-    [element show:[artist ? @"spotify:artist:harness-" : @"spotify:album:harness-" stringByAppendingString:album[0]] title:album[1]];
+    BOOL playlist = word(@"mosaic") && [album[0] isEqualToString:@"mare"];
+    [element show:[playlist ? @"spotify:playlist:harness-" : artist ? @"spotify:artist:harness-" : @"spotify:album:harness-" stringByAppendingString:album[0]] title:album[1]];
     Backing *card = [[Backing alloc] initWithFrame:element.bounds];
     element.autoresizingMask = card.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     card.accessibilityIdentifier = @"Components.UI.HomeCard";
@@ -427,6 +467,7 @@ NAMED("_TtC19Home_FunkisPageImpl20FunkisViewController") @interface HomeControll
     return configuration;
 }
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
+    [NSURLProtocol registerClass:Network.class];
     if (word(@"rtl")) UIView.appearance.semanticContentAttribute = UISemanticContentAttributeForceRightToLeft;
     HomeController *home = [HomeController new];
     self.window = [[HarnessWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
@@ -511,6 +552,13 @@ NAMED("_TtC19Home_FunkisPageImpl20FunkisViewController") @interface HomeControll
         UILabel *name = [sub isKindOfClass:UIButton.class] ? ((UIButton *)sub).titleLabel : nil;
         if (name.text.length && name.alpha < 1) NSLog(@"[harness] WRONG: the shelf's name \"%@\" does not show", name.text);
     }
+    // The mosaic is drawn of four covers across the page, any other is 640 wide, and one that stayed small stands in a square.
+    SGRHomeHeroView *shown = (SGRHomeHeroView *)hero;
+    CGFloat pixels = shown.picture.size.width * shown.picture.scale;
+    BOOL square = NO;
+    for (UIView *sub in hero.subviews) if (sub != shown.coverView && [sub.subviews.firstObject isKindOfClass:UIImageView.class] && sub.class == UIView.class) square = YES;
+    if (hero) NSLog(@"[harness] the picture is %.0f pixels wide%@", pixels, square ? @", in a square" : @"");
+    if (hero && (square != word(@"small") || pixels < (word(@"small") ? 1 : word(@"mosaic") ? 1000 : 640))) NSLog(@"[harness] WRONG: not the picture that is to be had");
     BOOL top = word(@"down") || word(@"reuse") || (hero && fabs(CGRectGetMinY(at)) < 1), sides = word(@"down") || word(@"reuse") || (hero && fabs(CGRectGetMinX(at)) < 1 && fabs(CGRectGetMaxX(at) - view.bounds.size.width) < 1);
     NSLog(@"[harness] %@", !SGRHomeHero() ? @"done, without the cover" : top && sides ? @"done, the cover is at the edges" : @"done, WRONG: the cover is not at the edges");
 }

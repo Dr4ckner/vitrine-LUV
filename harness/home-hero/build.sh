@@ -27,7 +27,7 @@ done
 xcrun -sdk iphonesimulator swiftc -target "$TARGET" -sdk "$SDK" -module-name Harness -parse-as-library -wmo -emit-library -static -o "$OUT/libcards.a" \
     "$HERE"/Card.swift "$HOME_"/HomeCardAlbum.swift "$HOME_"/HomeFeed.swift
 xcrun -sdk iphonesimulator swiftc -target "$TARGET" -sdk "$SDK" "$OUT"/obj/*.o -Xlinker -force_load -Xlinker "$OUT/libcards.a" -Xlinker -ObjC \
-    -framework UIKit -framework QuartzCore -framework CoreGraphics -framework CoreImage -framework CoreText -framework Foundation -framework Symbols \
+    -framework UIKit -framework QuartzCore -framework CoreGraphics -framework CoreImage -framework CoreText -framework Foundation -framework ImageIO -framework Symbols \
     -o "$APP/HomeHeroHarness"
 cp "$HERE"/covers/*.jpg "$APP/covers/"
 

@@ -50,6 +50,10 @@ page second-row second orthogonal
 page down down
 page reuse reuse
 page back back
+page mosaic mosaic
+page small small
+page small-duo-closed small duo-closed
+page small-duo-open small duo-open
 page off -spotifyglass.redesign.home.hero NO
 page rtl rtl
 page duo-closed duo-closed

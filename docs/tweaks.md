@@ -1576,8 +1576,9 @@ Redesigned:
                   Devices is on the now playing bar. The shelf rests on one card (targetContentOffset of its layout), and
                   the card's height goes by the page's width and height, for a closed iPhone Duo. A page wider than tall (an
                   open one) has the cover in its leading half and the text past the fold. The larger picture and what Play plays come from
-                  the address in Spotify's model of the card (HomeCardAlbum.swift) and Spotify's public embed; Low Data Mode
-                  keeps the small one. harness/home-hero/ draws it in the simulator (scripts/sim-home.sh), without Spotify
+                  the address in Spotify's model of the card (HomeCardAlbum.swift) and Spotify's public embed (a playlist's of Spotify's server);
+                  a playlist's mosaic is drawn of its four covers. Low Data Mode
+                  keeps the small one, which then stands in a square over itself out of focus, as one with no larger version does. harness/home-hero/ draws it in the simulator (scripts/sim-home.sh), without Spotify
                   Animated covers on Home and Search (Kit/SGRRestingCovers.h, off until switched on, its row on the Albums
                   page) moves the albums' covers, one at a time and once through, when Home has been still for a second:
                   at most two a rest, the largest first, none it has shown again before the app has been in the
