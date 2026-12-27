@@ -11,6 +11,7 @@ on:
       - harness/lyrics-share-app/**
       - tweak/Sources/Redesigned/Lyrics/LyricsShare.*
       - tweak/Sources/Redesigned/Lyrics/LyricsCards.*
+      - tweak/Sources/Redesigned/Lyrics/SpotifyShare.*
 
 permissions:
   contents: read

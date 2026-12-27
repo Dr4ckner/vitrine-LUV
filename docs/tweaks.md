@@ -1489,9 +1489,11 @@ Redesigned:
                   them with the cover, title and artist. Its editor has a row of looks (LyricsCards.m: Spotify's own first, then the cover over the whole card, the
                   cover out of focus, a poster and a vinyl record), and the picture over the controls, or beside them where it comes
                   out larger there, as on an open iPhone Duo (LyricsShareLayout.h, checked for every size of iPhone by harness/lyrics-share-layout, and
-                  laid out at each by harness/lyrics-share-app). On Spotify's full screen lyrics page Share Lyrics presses
-                  Spotify's own share button, which is still there under the karaoke view, so its picker and cards open; the
-                  mod's list is for a page without that button, or a press that opens nothing (KaraokePage.x). A Style button on Spotify's share screen lays the mod's looks
+                  laid out at each by harness/lyrics-share-app). In the player Share Lyrics presses the
+                  share button of Spotify's lyrics card, which is there at no height, or else opens Spotify's lyrics page and
+                  presses the one there; on that page it presses its button under the karaoke view. Spotify's picker and cards
+                  open then (SpotifyShare.m). The mod's list is for a press that opens nothing, and for the player on its
+                  side, whose lines have a window over Spotify's. A Style button on Spotify's share screen lays the mod's looks
                   over its card, whose own look stays the first (SpotifyShareCards.x). Neither has been seen on a phone yet. With the Lyrics page's Romanized lyrics on, a line in another alphabet has the same
                   again in Latin letters right under its words (the source's own pronunciation where it is hidden, none
                   where it shows), before the translation, at the pronunciation's size, lit with its line but never swept.

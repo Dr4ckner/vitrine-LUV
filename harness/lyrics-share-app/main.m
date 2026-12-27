@@ -2,7 +2,7 @@
 // Launched with "editor" it goes on to the second page; with "opcoes" it also moves that page's controls, taps Copy
 // and writes what reached the pasteboard to Documents/copiada.png. With "tamanhos" it lays the editor out at the size of
 // every iPhone, in windows of its own, and writes a picture of each and Documents/tamanhos.txt, whose last line says
-// whether everything had room. With "cartoes" it writes each look's picture, on this cover and on a white one, to
+// whether everything had room. With "spotify" it runs spotify.m's checks and writes Documents/spotify.txt. With "cartoes" it writes each look's picture, on this cover and on a white one, to
 // Documents/cartao-….png. A real iPhone Duo's bars and fold are not in it.
 #import "Redesigned/Lyrics/LyricsCards.h"
 #import "Redesigned/Lyrics/LyricsShare.h"
@@ -10,6 +10,8 @@
 #import "Redesigned/Kit/SGRPalette.h"
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Settings/SGPageStyle.h"
+
+void SGRTestSpotifyShare(UIViewController *root, void (^done)(NSString *report));   // spotify.m
 
 // The mod's own Portuguese, so the pictures show the words the phone will.
 extern const char *const SGLanguage_pt_BR[];
@@ -36,7 +38,7 @@ void SGShareFile(NSURL *file, UIActivityViewControllerCompletionWithItemsHandler
 void SGShowNotice(UIViewController *owner, NSString *title, NSString *message) {}
 UITableViewCell *SGDequeueCell(UITableView *table, NSString *identifier) { return nil; }
 void SGCheckCell(UITableViewCell *cell, BOOL checked, UIColor *color) {}
-void SGLogWrite(NSString *message) {}
+void SGLogWrite(NSString *message) { NSLog(@"%@", message); }
 static NSString *const kSong = @"spotify:track:teste";
 UIImage *SGRNowPlayingArtwork(NSString **trackURI, NSString **identity) {
     if (trackURI) *trackURI = kSong;
@@ -233,6 +235,12 @@ static void writeCards(void) {
         @"A noite acende devagar", @"O vento sabe o caminho", @"Quem guarda o mar no bolso", @"Nunca navega sozinho",
         @"Deixa a janela aberta", @"Que a manhã já vem", @"Tem café na mesa", @"E o rádio toca também"]);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if ([NSProcessInfo.processInfo.arguments containsObject:@"spotify"]) {
+            SGRTestSpotifyShare(root, ^(NSString *report) {
+                [report writeToFile:[documents() stringByAppendingPathComponent:@"spotify.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+            });
+            return;
+        }
         if ([NSProcessInfo.processInfo.arguments containsObject:@"tamanhos"]) {
             laySizesFrom(0, [NSMutableString string], YES);
             return;
