@@ -471,7 +471,7 @@ NAMED("_TtC19Home_FunkisPageImpl20FunkisViewController") @interface HomeControll
         shelf.contentOffset = to;
         NSLog(@"[harness] a flick lands on %.1f, a page is %.1f", to.x, shelf.bounds.size.width);
     }
-    if (word(@"reuse")) {
+    if (word(@"reuse") || word(@"back")) {
         // Spotify gives the top shelf's view to another shelf once the page has scrolled past it.
         Source *last = home.feed.sources.lastObject;
         [home.feed.roots replaceObjectAtIndex:1 withObject:shelfWith(home.feed.sources[1])];
@@ -481,6 +481,8 @@ NAMED("_TtC19Home_FunkisPageImpl20FunkisViewController") @interface HomeControll
             shelf.dataSource = last;
             [shelf reloadData];
         });
+        // And back up, where the cover has to be again.
+        if (word(@"back")) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ list.contentOffset = CGPointMake(0, -list.adjustedContentInset.top); });
     }
     if (word(@"down")) list.contentOffset = CGPointMake(0, 330);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self tell:home]; });
