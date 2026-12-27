@@ -7,5 +7,8 @@ An app for the simulator that runs the hooks of Home's files (`HomeTopPicks.x`, 
 tree those files describe. The covers and names in it are made up. The script takes the pictures and fails when the cover does
 not reach the top and the sides of the page, on an iPhone and in windows of an iPhone Duo's two sizes.
 
+The cards' lines are written and placed late and at the sizes seen on an iPhone 15 (2026-12-26), and `reuse` hands the top
+shelf's view to another shelf, as Spotify does.
+
 Spotify is not in it, so it does not show whether Spotify's own views are still as described, how its filters look, or whether
 Play starts anything.
