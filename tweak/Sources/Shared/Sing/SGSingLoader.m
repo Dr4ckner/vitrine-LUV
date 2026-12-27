@@ -2,6 +2,7 @@
 #if TARGET_OS_IPHONE
 #import <os/proc.h>
 #endif
+#import "Core/SGLanguage.h"
 #import "Core/SGLog.h"
 #import "SGSingLoader.h"
 #import "SGSingSeparator.h"
@@ -326,9 +327,10 @@ static void dropParts(NSString *why) {
     changed();
 }
 
-static void partsFailed(NSString *why, BOOL noRoom) {
+// `why` is shown, in the app language; `logged` is the same for the log, in English.
+static void partsFailed(NSString *why, NSString *logged, BOOL noRoom) {
     sg_partsLoad = nil;
-    SGLog(@"sing: no Instruments beside the voice model: %@", why);
+    SGLog(@"sing: no Instruments beside the voice model: %@", logged);
     if (!sg_wanted || sg_urls.count < 2) return;   // nobody needs it by now: the next one who does tries again
     sg_partsError = why;
     sg_partsNoRoom = noRoom;
@@ -343,7 +345,8 @@ static void startParts(void) {
         if (sg_partsLoad || sg_partsError) return;
         unsigned long long room = firstRoom(urls);
         if (!roomFor(room)) {
-            partsFailed([NSString stringWithFormat:@"iOS leaves Spotify too little memory for the Instruments model: %@, and it needs %.1f GB.", memoryText(), room / 1e9], YES);
+            partsFailed([NSString stringWithFormat:SGL(@"iOS leaves Spotify too little memory for the Instruments model: %.2f GB is left, and it needs %.1f GB."), memoryLeft() / 1e9, room / 1e9],
+                        [NSString stringWithFormat:@"%@, it wants %.2f GB", memoryText(), room / 1e9], YES);
             return;
         }
         sg_partsURL = sg_urls[1];
@@ -352,15 +355,17 @@ static void startParts(void) {
             sg_pair = sg_parts ? [[SGSingSeparator alloc] initWithVoice:sg_separator instruments:sg_parts] : nil;
             if (!sg_pair) {
                 sg_parts = nil;
-                partsFailed(models ? @"Karaoke could not set aside memory for the Instruments model."
-                                   : [NSString stringWithFormat:@"The Instruments model did not load: %@", error.localizedDescription ?: @"Core ML gave no reason."], NO);
+                partsFailed(models ? SGL(@"Karaoke could not set aside memory for the Instruments model.")
+                                   : [NSString stringWithFormat:SGL(@"The Instruments model did not load: %@"), error.localizedDescription ?: SGL(@"Core ML gave no reason.")],
+                            models ? @"no memory for its buffers" : [NSString stringWithFormat:@"it did not load (%@)", SGErrorCode(error)], NO);
                 return;
             }
             sg_partsLoad = nil;
             changed();
             startParts();
         }, ^{
-            partsFailed([NSString stringWithFormat:@"The Instruments model did not load in %.0f s, so that load was given up.", SGSingLoaderCPUDeadline], NO);
+            partsFailed([NSString stringWithFormat:SGL(@"The Instruments model did not load in %.0f s, so that load was given up."), SGSingLoaderCPUDeadline],
+                        [NSString stringWithFormat:@"its load was given up after %.0f s", SGSingLoaderCPUDeadline], NO);
         });
         changed();
         return;
@@ -420,9 +425,10 @@ static void startCPU(void) {
         }
         sg_state = SGSingLoaderFailed;
         sg_error = sg_outstanding
-            ? [NSString stringWithFormat:@"A load abandoned earlier still holds memory, and %@. Close Spotify and open it again to load the voice model.", memoryText()]
-            : [NSString stringWithFormat:@"iOS leaves Spotify too little memory for the voice model: %@, and it needs %.1f GB. Closing Spotify and opening it again can free some.", memoryText(), room / 1e9];
-        SGLog(@"sing: no new load: %@", sg_error);
+            ? [NSString stringWithFormat:SGL(@"A load given up earlier still holds memory, and only %.2f GB is left. Close Spotify and open it again to load the voice model."), memoryLeft() / 1e9]
+            : [NSString stringWithFormat:SGL(@"iOS leaves Spotify too little memory for the voice model: %.2f GB is left, and it needs %.1f GB. Closing Spotify and opening it again can free some."),
+               memoryLeft() / 1e9, room / 1e9];
+        SGLog(@"sing: no new load: %@, it wants %.2f GB, %u loads out", memoryText(), room / 1e9, sg_outstanding);
         changed();
         return;
     }
@@ -435,8 +441,8 @@ static void startCPU(void) {
             sg_state = SGSingLoaderReady;
         } else {
             sg_state = SGSingLoaderFailed;
-            sg_error = models ? @"Karaoke could not set aside memory for the voice model."
-                             : [NSString stringWithFormat:@"The voice model did not load: %@", error.localizedDescription ?: @"Core ML gave no reason."];
+            sg_error = models ? SGL(@"Karaoke could not set aside memory for the voice model.")
+                             : [NSString stringWithFormat:SGL(@"The voice model did not load: %@"), error.localizedDescription ?: SGL(@"Core ML gave no reason.")];
         }
         changed();
         startFast();
@@ -444,7 +450,7 @@ static void startCPU(void) {
     }, ^{
         sg_cpuLoad = nil;
         sg_state = SGSingLoaderFailed;
-        sg_error = [NSString stringWithFormat:@"The voice model did not load in %.0f s, so that load was given up.", SGSingLoaderCPUDeadline];
+        sg_error = [NSString stringWithFormat:SGL(@"The voice model did not load in %.0f s, so that load was given up."), SGSingLoaderCPUDeadline];
         changed();
     });
     changed();
