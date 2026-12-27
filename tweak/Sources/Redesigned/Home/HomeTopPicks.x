@@ -995,7 +995,7 @@ static BOOL styleLargeCard(UIView *card) {
         for (UILabel *label in parts.theirs) if (![theirs containsObject:label]) label.alpha = 1;
         parts.theirs = theirs;
         NSMutableArray<NSString *> *texts = [NSMutableArray array];
-        for (UILabel *label in theirs) if (![label.accessibilityIdentifier containsString:@"SponsoredLabel"]) [texts addObject:label.text];
+        for (UILabel *label in theirs) if (![label.accessibilityIdentifier containsString:@"SponsoredLabel"]) [texts addObject:label.text ?: @""];
         styleHero(card, parts, cover, texts);
         return YES;
     }

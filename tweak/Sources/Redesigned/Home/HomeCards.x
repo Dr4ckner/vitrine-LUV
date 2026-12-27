@@ -121,7 +121,7 @@ static void sheetLines(UIView *card, SGRCardSheet *sheet) {
     UIFont *small = nil;
     for (UILabel *label in theirs) {
         if (label == name || [label.accessibilityIdentifier containsString:@"SponsoredLabel"]) continue;
-        [rest addObject:label.text];
+        [rest addObject:label.text ?: @""];
         small = small ?: label.font;
     }
     writeLine(sheet.lead, name.text ?: sheet.name, name.font);

@@ -418,8 +418,8 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
         UIImageSymbolConfiguration *size = [UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightBold];
         [_kind setImage:opens ? [UIImage systemImageNamed:rtl ? @"chevron.left" : @"chevron.right" withConfiguration:size] : nil forState:UIControlStateNormal];
     }
-    if (title != _title.text && ![title isEqualToString:_title.text]) _title.text = title;
-    if (line != _line.text && ![line isEqualToString:_line.text]) _line.text = line;
+    if (title != _title.text && ![title isEqualToString:_title.text ?: @""]) _title.text = title;
+    if (line != _line.text && ![line isEqualToString:_line.text ?: @""]) _line.text = line;
     _play.link = link;
     BOOL hidden = !plays(link);
     if (_play.hidden != hidden) _play.hidden = hidden;

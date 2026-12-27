@@ -143,7 +143,7 @@ static UIColor *groundOf(UIImage *cover, UIColor *without) {
 
 - (instancetype)initWithCover:(UIImage *)cover {
     if (!(self = [super init])) return nil;
-    _type = (SGRCardType){kWordsUsual, UIFontWeightBold, NSTextAlignmentLeft};
+    _type = (SGRCardType){.size = kWordsUsual, .weight = UIFontWeightBold, .alignment = NSTextAlignmentLeft};
     _ground = groundOf(cover, SGRNeutralField());
     return self;
 }
@@ -188,7 +188,7 @@ static UIColor *groundOf(UIImage *cover, UIColor *without) {
     UIColor *own = SGRCardColorOf(cover) ?: ground;
     _grounds = @[groundOf(cover, ground), SGRCardShade(own, 0.27, 0.8), [UIColor colorWithWhite:0.36 alpha:1], [UIColor colorWithWhite:0 alpha:1], [UIColor colorWithWhite:1 alpha:1]];
     _ground = _grounds.firstObject;
-    _type = (SGRCardType){kWordsUsual, UIFontWeightBold, NSTextAlignmentLeft};
+    _type = (SGRCardType){.size = kWordsUsual, .weight = UIFontWeightBold, .alignment = NSTextAlignmentLeft};
     self.title = SGL(@"Share Lyrics");
     return self;
 }
@@ -292,7 +292,10 @@ static UILabel *letter(CGFloat size) {
     for (NSNumber *weight in weights()) [samples addObject:sample(weight.doubleValue)];
     UISegmentedControl *fonts = _fonts = segments(samples, [weights() indexOfObject:@(_type.weight)], self, @selector(weighted:));
     fonts.accessibilityLabel = SGL(@"Font");
-    UISegmentedControl *sides = segments(@[[UIImage systemImageNamed:@"text.alignleft"], [UIImage systemImageNamed:@"text.aligncenter"], [UIImage systemImageNamed:@"text.alignright"]],
+    NSMutableArray<UIImage *> *marks = [NSMutableArray array];
+    // An empty picture for a symbol this iOS lacks, so that each side keeps its place.
+    for (NSString *symbol in @[@"text.alignleft", @"text.aligncenter", @"text.alignright"]) [marks addObject:[UIImage systemImageNamed:symbol] ?: [UIImage new]];
+    UISegmentedControl *sides = segments(marks,
                                          _type.alignment == NSTextAlignmentLeft ? 0 : _type.alignment == NSTextAlignmentCenter ? 1 : 2, self, @selector(aligned:));
     sides.accessibilityLabel = SGL(@"Alignment");
     UIStackView *type = [[UIStackView alloc] initWithArrangedSubviews:@[fonts, sides]];
@@ -533,7 +536,7 @@ static UILabel *letter(CGFloat size) {
     __weak SGRLyricsShareLook *weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         for (NSInteger look = 0; look < SGRCardLookCount; look++) {
-            SGRCardType type = {kWordsUsual, look == SGRCardLookPoster ? UIFontWeightBlack : UIFontWeightBold, NSTextAlignmentLeft};
+            SGRCardType type = {.size = kWordsUsual, .weight = look == SGRCardLookPoster ? UIFontWeightBlack : UIFontWeightBold, .alignment = NSTextAlignmentLeft};
             UIImage *picture = SGRCardPicture(look, texts, song, artist, cover, backdrop, ground, type);
             CGFloat fill = MAX(kLookWide / picture.size.width, kLookTall / picture.size.height) * 3;
             UIImage *card = [picture imageByPreparingThumbnailOfSize:CGSizeMake(picture.size.width * fill, picture.size.height * fill)];
