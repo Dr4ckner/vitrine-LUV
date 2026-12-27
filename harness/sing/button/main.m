@@ -9,7 +9,6 @@
 #import "Redesigned/Lyrics/SGRSingButton.h"
 
 UIColor *SGRAccentColor(void) { return nil; }
-NSString *SGL(NSString *english) { return english; }   // Core/SGLanguage.m
 void SGRHoldClear(UIView *view) {}
 void SGRSetSheetPaintRoot(UIView *root) {}
 BOOL SGRSetTemporaryAlphaGuard(UIView *view, BOOL (^guard)(void)) { return NO; }
