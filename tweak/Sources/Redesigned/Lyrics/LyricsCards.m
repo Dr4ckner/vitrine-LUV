@@ -427,6 +427,9 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
             CGFloat veil = veilOver(cover, deep);
             return drawCard(tall, type.square, deep, ^(CGContextRef context, CGRect card) {
                 drawFilling(cover, card);
+                // A little over all of it, for white strips to stand out from a white cover.
+                [[deep colorWithAlphaComponent:0.15] setFill];
+                UIRectFillUsingBlendMode(card, kCGBlendModeNormal);
                 // The strips carry the words, so only the song at the foot needs the cover darker.
                 drawFade(context, [deep colorWithAlphaComponent:veil], foot - 130, foot - 6, card);
                 drawFade(context, [deep colorWithAlphaComponent:0.6], foot - 30, tall, card);
