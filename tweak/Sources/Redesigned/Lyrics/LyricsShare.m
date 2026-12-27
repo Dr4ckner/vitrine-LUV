@@ -59,6 +59,7 @@ static NSString *nameOf(SGRCardLook look) {
         case SGRCardLookBlur: return SGL(@"Blur");
         case SGRCardLookPoster: return SGL(@"Poster");
         case SGRCardLookVinyl: return SGL(@"Vinyl");
+        case SGRCardLookStrips: return SGL(@"Strips");
         default: return SGL(@"Original");
     }
 }
@@ -513,6 +514,7 @@ static UILabel *letter(CGFloat size) {
     UIColor *ground = _ground;
     SGRCardLook look = _look;
     SGRCardType type = _type;
+    type.picked = _colored;
     __weak SGRLyricsShareLook *weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         UIImage *backdrop = kept ?: SGRCardBackdrop(cover);
@@ -599,6 +601,7 @@ static UILabel *letter(CGFloat size) {
 - (void)sharePicture {
     SGRCardType type = _type;
     type.square = YES;
+    type.picked = _colored;
     UIImage *picture = SGRCardPicture(_look, _texts, _song, _artist, _cover, _backdrop, _ground, type);
     NSURL *file = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"Lyrics.png"]];
     NSError *error;

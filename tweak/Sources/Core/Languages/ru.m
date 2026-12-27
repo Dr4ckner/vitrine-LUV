@@ -235,6 +235,7 @@ const char *const SGLanguage_ru[] = {
     "Animated", "Анимированный",
     "CD cover", "Обложка с диском",
     "Vinyl", "Винил",
+    "Strips", "Полосы",
     "Animated covers", "Анимированные обложки",
     "Animated mini player cover", "Анимированная обложка в мини-плеере",
     "Only the names of albums and artists are sent to Apple Music. The cover stays still in Low Power Mode.", "В Apple Music отправляются только названия альбомов и имена исполнителей. В режиме энергосбережения обложка не движется.",

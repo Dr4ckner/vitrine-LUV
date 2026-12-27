@@ -74,6 +74,7 @@ static UIImage *pictureFor(NSArray<NSString *> *lines, CGFloat shape, BOOL squar
     SGRCardType type = sgr_style.type;
     type.shape = shape;
     type.square = square;
+    type.picked = sgr_style.colored;
     picture = SGRCardPicture(sgr_style.look, lines, track.trackTitle ?: @"", track.artistName ?: @"", cover, backdrop, sgr_style.ground, type);
     style = sgr_style;
     last = key;

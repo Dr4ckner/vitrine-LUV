@@ -234,6 +234,7 @@ const char *const SGLanguage_es[] = {
     "Animated", "Animado",
     "CD cover", "Portada con CD",
     "Vinyl", "Vinilo",
+    "Strips", "Franjas",
     "Animated covers", "Portadas animadas",
     "Animated mini player cover", "Portada animada en el minirreproductor",
     "Only the names of albums and artists are sent to Apple Music. The cover stays still in Low Power Mode.", "Solo se envían a Apple Music los nombres de álbumes y artistas. La portada no se mueve en modo de bajo consumo.",

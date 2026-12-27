@@ -207,7 +207,7 @@ static void writeCards(void) {
         for (NSInteger look = 0; look < SGRCardLookCount; look++) {
             // As square as Spotify's card of two lines, with the square corners a file has.
             UIImage *square = SGRCardPicture(look, lines, @"Barco de Papel", @"Artista de Teste", covers[i], SGRCardBackdrop(covers[i]), ground,
-                                             (SGRCardType){26, look == SGRCardLookPoster ? UIFontWeightBlack : UIFontWeightBold, NSTextAlignmentLeft, 1, YES});
+                                             (SGRCardType){26, look == SGRCardLookPoster ? UIFontWeightBlack : UIFontWeightBold, NSTextAlignmentLeft, 1, NO, YES});
             if (!i) [UIImagePNGRepresentation(square) writeToFile:[documents() stringByAppendingFormat:@"/cartao-%ld-quadrado.png", (long)look] atomically:YES];
             UIImage *picture = SGRCardPicture(look, lines, @"Barco de Papel", @"Artista de Teste", covers[i], SGRCardBackdrop(covers[i]), ground,
                                               (SGRCardType){26, look == SGRCardLookPoster ? UIFontWeightBlack : UIFontWeightBold, NSTextAlignmentLeft});
