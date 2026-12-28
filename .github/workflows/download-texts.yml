@@ -1,0 +1,46 @@
+name: Test the download texts (test branch)
+
+on:
+  push:
+    branches: ['claude/madrugada-2026-12-28-downloads-teste']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: download-texts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The checks of harness/sing/download, built for this Intel Mac, which runs no arm64 program.
+  mac:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+      - name: Download checks
+        run: |
+          sed -i '' 's/-target arm64-/-target x86_64-/' harness/sing/download/build.sh
+          sh harness/sing/download/build.sh
+
+  texts:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+      - name: Take the pictures
+        run: ./scripts/sim-download-texts.sh
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: download-texts
+          path: out/downloads/
+          retention-days: 14
