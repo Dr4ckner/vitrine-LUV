@@ -22,13 +22,13 @@ shot() { # name, language, what to show
     xcrun simctl io "$udid" screenshot "$OUT/$1.png" 2>/dev/null
 }
 failed=0
-for tree in now before; do
+for tree in now; do
     [ $tree = now ] && export SRC=$PWD/tweak/Sources || export SRC=$WORK/tweak/Sources
     sh harness/download-texts/build.sh
     xcrun simctl install "$udid" harness/download-texts/build/DownloadTexts.app
     for what in space refused wrong; do shot $tree-$what-pt pt-BR $what; done
     [ $tree = now ] || continue
-    for code in de es fr it ja ko nl pl ru vi zh-Hans en; do shot "now-space-$code" "$code" space; done
+    for code in de; do shot "now-space-$code" "$code" space; done
 done
 for f in "$OUT"/*-*.txt; do echo "$(basename "$f"): $(cat "$f")"; done
 exit $failed

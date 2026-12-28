@@ -41,6 +41,8 @@
     _store.tag = @"texts";
     _store.owner = @"Karaoke";
     _store.noun = @"the voice model";
+    // Spotify has it; a new app does not yet.
+    [NSFileManager.defaultManager createDirectoryAtURL:_store.folder.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(tell) name:@"harness" object:nil];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self->_store downloadOverCellular]; });
     return YES;
