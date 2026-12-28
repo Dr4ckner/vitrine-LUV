@@ -546,6 +546,7 @@ removal and its own each leave the other alone. Before that it sets the key dire
 model and removes Light at once (the stop's late resume data must not bring a file of it back); built on the code
 before these fixes (a663fcf8), both fail. `drops` needs no network: a server
 in the harness breaks the connection four times, which ends the download, and the next one must carry on from there.
+`refused` needs none either: it checks what the listener reads when the iPhone is full, the server refuses a file, or another file comes in.
 Every mode starts on the full model: the defaults outlive the
 `CFFIXED_USER_HOME` folder.
 
@@ -554,6 +555,7 @@ Every mode starts on the full model: the defaults outlive the
     download/build.sh && CFFIXED_USER_HOME="$(mktemp -d)" build/download dev
     download/build.sh && CFFIXED_USER_HOME="$(mktemp -d)" build/download light
     download/build.sh && CFFIXED_USER_HOME="$(mktemp -d)" build/download drops
+    download/build.sh && CFFIXED_USER_HOME="$(mktemp -d)" build/download refused
 
 Those runs keep the requests in the process. In the tweak iOS runs them, so that a download goes on while Spotify is suspended
 or iOS has closed it, and two more checks cover that, against a server of their own on this Mac (`download/background/server.py`, no network):
