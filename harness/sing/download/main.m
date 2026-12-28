@@ -329,6 +329,9 @@ static int checkRefused(void) {
                                                        folder:@"Refused" key:@"spotifyglass.harness.model"];
     store.notification = @"harness";
     store.tag = @"refused";
+    // There on an iPhone, not yet in a check's new home: the free space is asked of it.
+    [NSFileManager.defaultManager createDirectoryAtURL:store.folder.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent
+                           withIntermediateDirectories:YES attributes:nil error:nil];
     store.owner = @"the harness";
     store.noun = @"the file";
     [store downloadOverCellular];
