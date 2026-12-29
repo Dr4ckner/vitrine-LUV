@@ -6,7 +6,7 @@
 // Launch words: `duo-closed`, `duo-open` (a window of that size and its safe area, scaled down to this phone's screen),
 // `second` (the next cover, by the shelf's own snap), `down` (scrolled), `rtl`,
 // `mosaic` (a playlist with four covers for one), `small` (no larger picture to be had), `swipes` (the covers swiped back and
-// forth for 12 s, and what that took of the main thread). Settings go in as -key value.
+// forth for 12 s, and what that took of the main thread; with `profile`, where). Settings go in as -key value.
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 #import "Core/SGPrefs.h"
@@ -22,6 +22,8 @@
 
 extern NSUInteger HarnessCalls[SGRHomeProbeCount];
 extern CFTimeInterval HarnessTime[SGRHomeProbeCount];
+void HarnessProfileStart(void);   // profile.m
+void HarnessProfileEnd(void);
 static NSUInteger sectionsMeasured;
 
 static BOOL word(NSString *word) { return [NSProcessInfo.processInfo.arguments containsObject:word]; }
@@ -467,9 +469,7 @@ NAMED("_TtC19Home_FunkisPageImpl20FunkisViewController") @interface HomeControll
     CFTimeInterval _time[SGRHomeProbeCount];
     CFRunLoopObserverRef _observer;
 }
-static const CFTimeInterval kSwipe = 0.25, kRest = 0.45;
-// `long` is for the script's sample, which takes seconds to begin.
-static CFTimeInterval swiping(void) { return word(@"long") ? 45 : 12; }
+static const CFTimeInterval kSwipe = 0.25, kRest = 0.45, kSwiping = 12;
 - (void)start {
     memcpy(_calls, HarnessCalls, sizeof(_calls));
     memcpy(_time, HarnessTime, sizeof(_time));
@@ -488,18 +488,20 @@ static CFTimeInterval swiping(void) { return word(@"long") ? 45 : 12; }
         if (took > 1 / 60.0) self->_late++;
     });
     CFRunLoopAddObserver(CFRunLoopGetMain(), _observer, kCFRunLoopCommonModes);
+    if (word(@"profile")) HarnessProfileStart();
     _start = CACurrentMediaTime();
-    // repeats: every frame of a swipe moves the shelf; ends after swiping()
+    // repeats: every frame of a swipe moves the shelf; ends after kSwiping
     _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick)];
     [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
 }
 - (void)tick {
     CFTimeInterval at = CACurrentMediaTime() - _start;
-    if (at >= swiping()) {
+    if (at >= kSwiping) {
         [_link invalidate];
         CFRunLoopObserverInvalidate(_observer);
         CFRelease(_observer);
         [self tell];
+        if (word(@"profile")) HarnessProfileEnd();
         self.done();
         return;
     }

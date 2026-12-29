@@ -3,7 +3,7 @@
 # one, scrolled, without it, right to left, and in windows of an iPhone Duo's two sizes. It fails when a page does not finish
 # or its cover does not reach the edges of the page.
 #
-#   scripts/sim-home.sh
+#   scripts/sim-home.sh [swipes]
 #
 # Needs a Mac, Intel or Apple silicon, with a full Xcode, and THEOS. No Spotify in it.
 set -euo pipefail
@@ -44,6 +44,12 @@ page() {
     grep -F "[harness] done" "$OUT/$name.txt" >/dev/null || { echo "failed: $name did not finish" | tee -a "$OUT/result.txt"; status=1; }
     ! grep -F "WRONG" "$OUT/$name.txt" >/dev/null || status=1
 }
+# What a swipe from cover to cover takes of the main thread, in result.txt, and where, in swipes-profile.txt. The last of the
+# three is without the cover: what the stand-ins take by themselves. `scripts/sim-home.sh swipes` stops here.
+page swipes swipes
+page swipes-profile swipes profile
+page swipes-off swipes -spotifyglass.redesign.home.hero NO
+[ "${1:-}" != swipes ] || exit $status
 page first
 page second second
 page second-row second orthogonal
@@ -58,13 +64,4 @@ page off -spotifyglass.redesign.home.hero NO
 page rtl rtl
 page duo-closed duo-closed
 page duo-open duo-open
-
-# What a swipe from cover to cover takes of the main thread, and where: the numbers are in result.txt, the call tree in
-# swipes-sample.txt. The second page is the same without the cover, which is what the stand-ins take by themselves.
-page swipes swipes
-xcrun simctl launch --terminate-running-process --stderr="$OUT/swipes-long.txt" "$udid" "$ID" swipes long -spotifyglass.redesign YES >/dev/null
-sleep 8
-pid=$(pgrep -f 'HomeHeroHarness.app/HomeHeroHarness' | head -1 || true)
-[ -z "$pid" ] || sample "$pid" 10 1 -mayDie -file "$OUT/swipes-sample.txt" >/dev/null 2>&1 || true
-page swipes-off swipes -spotifyglass.redesign.home.hero NO
 exit $status

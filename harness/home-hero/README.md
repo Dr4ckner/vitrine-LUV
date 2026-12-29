@@ -9,8 +9,8 @@ not reach the top and the sides of the page, on an iPhone and in windows of an i
 
 The cards' lines are written and placed late and at the sizes seen on an iPhone 15 (2026-12-26), and `reuse` hands the top
 shelf's view to another shelf, as Spotify does. `swipes` moves the covers back and forth for 12 s and says how long the main
-thread was busy, how often for more than a frame, and what each hook took; the script samples it meanwhile, so
-`swipes-sample.txt` says where. The simulator's times are a Mac's: compare two versions on it, not it with a phone. Spotify's pictures are answered by the app itself (`Network` in main.m): `mosaic` is a
+thread was busy, how often for more than a frame, and what each hook took; `profile` says where, in
+`swipes-profile.txt` (samples of a millisecond that each function was in). The simulator's times are a Mac's: compare two versions on it, not it with a phone. Spotify's pictures are answered by the app itself (`Network` in main.m): `mosaic` is a
 playlist shown with four covers, `small` has no larger picture to be had. That the addresses asked for exist takes Spotify.
 
 Spotify is not in it, so it does not show whether Spotify's own views are still as described, how its filters look, or whether

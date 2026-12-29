@@ -5,6 +5,12 @@ name: Test Home in the simulator
 
 on:
   workflow_dispatch:
+    inputs:
+      pages:
+        description: "What to open: all, or only the swipes from cover to cover"
+        default: all
+        type: choice
+        options: [all, swipes]
   push:
     branches: ['claude/**']
     paths:
@@ -42,7 +48,9 @@ jobs:
           submodules: recursive
 
       - name: Take the pictures
-        run: ./scripts/sim-home.sh
+        env:
+          PAGES: ${{ inputs.pages }}
+        run: ./scripts/sim-home.sh "$PAGES"
 
       - uses: actions/upload-artifact@v5
         if: always()
