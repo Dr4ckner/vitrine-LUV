@@ -19,6 +19,13 @@ Só o que mudou neste fork. As mudanças do projeto original estão em [CHANGELO
 - O que foi guardado antes desta versão continua valendo para a primeira conta que entrar.
 - Teste novo: `harness/account/`. Falha com o código antigo e passa com o novo. Falta ver a troca de conta dentro do Spotify.
 
+## 2026-12-28: rodada da madrugada, erros de download
+
+- **Corrigido:** quando o download do modelo do Karaokê ou do arquivo do Vitrine DJ falhava, o motivo saía em inglês em
+  qualquer idioma e citava nomes de arquivos internos. Agora são frases simples, nas 12 línguas: falta de espaço, servidor
+  que não mandou o arquivo, arquivo errado e falha ao salvar. Os detalhes técnicos continuam no registro, em inglês.
+- Teste novo: `harness/sing/download/build.sh`, parte `refused`.
+
 ## 2026-12-26: rodada da madrugada, textos da letra
 
 - **Corrigido:** dois avisos da tela de letra do visual Redesenhado saíam em inglês em qualquer idioma: a folha com o

@@ -28,6 +28,10 @@
 // download, and the next one carries on from there (checkDrops).
 //
 //     ./build.sh && CFFIXED_USER_HOME=<empty dir> ../build/download drops
+//
+// `refused` checks what is said of a full iPhone, a server that refuses and a wrong file (checkRefused).
+//
+//     ./build.sh && CFFIXED_USER_HOME=<empty dir> ../build/download refused
 #import <CommonCrypto/CommonDigest.h>
 #import <Foundation/Foundation.h>
 #import <netinet/in.h>
@@ -235,6 +239,7 @@ static int checkLight(NSURL *sing) {
 
 // Serves `body` on a port of its own, which it returns: each of the first `drops` answers breaks off after `most` bytes.
 static int sg_served;
+static int sg_refuses;          // the status every answer has instead, 0 for none
 static long long sg_from[16];   // where each answer began
 static int serve(NSData *body, int drops, long long most) {
     int listener = socket(AF_INET, SOCK_STREAM, 0);
@@ -258,6 +263,13 @@ static int serve(NSData *body, int drops, long long most) {
             const char *range = strcasestr(request, "range: bytes=");
             long long total = (long long)body.length, from = range ? atoll(range + strlen("range: bytes=")) : 0;
             int number = sg_served++;
+            if (sg_refuses) {
+                NSString *refusal = [NSString stringWithFormat:@"HTTP/1.1 %d Refused\r\nContent-Length: 4\r\nConnection: close\r\n\r\nnope", sg_refuses];
+                write(client, refusal.UTF8String, strlen(refusal.UTF8String));
+                usleep(300000);
+                close(client);
+                continue;
+            }
             if (number < 16) sg_from[number] = from;
             NSMutableString *head = [NSMutableString stringWithFormat:@"HTTP/1.1 %@\r\nContent-Type: application/octet-stream\r\nAccept-Ranges: bytes\r\n"
                                      @"ETag: \"weights\"\r\nContent-Length: %lld\r\nConnection: close\r\n", range ? @"206 Partial Content" : @"200 OK", total - from];
@@ -305,6 +317,42 @@ static int checkDrops(void) {
     return failures ? 1 : 0;
 }
 
+// What the listener reads when the iPhone is full, the server refuses, or another file comes in. None of it names a file.
+static int checkRefused(void) {
+    NSMutableData *body = [NSMutableData dataWithLength:4096];
+    static SGModelFile file;
+    file = (SGModelFile){.path = @"weights.bin", .size = 1ll << 60, .sha256 = "0"};
+    static SGModelFiles model;
+    model = (SGModelFiles){.folder = @"m", .staging = @"download-m", .pausedKey = @"spotifyglass.harness.paused", .files = &file, .count = 1};
+    int port = serve(body, 0, 0);
+    SGModelStore *store = [[SGModelStore alloc] initWithModels:&model count:1 repo:[NSString stringWithFormat:@"http://127.0.0.1:%d/", port]
+                                                       folder:@"Refused" key:@"spotifyglass.harness.model"];
+    store.notification = @"harness";
+    store.tag = @"refused";
+    // There on an iPhone, not yet in a check's new home: the free space is asked of it.
+    [NSFileManager.defaultManager createDirectoryAtURL:store.folder.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent
+                           withIntermediateDirectories:YES attributes:nil error:nil];
+    store.owner = @"the harness";
+    store.noun = @"the file";
+    [store downloadOverCellular];
+    CHECK(!store.downloading && !sg_served && [store.error hasPrefix:@"The iPhone has "] && [store.error containsString:@"the download needs"],
+          @"a full iPhone starts no download (%@)", store.error);
+
+    file.size = (long long)body.length;
+    sg_refuses = 404;
+    [store download];
+    runUntil(^BOOL { return !store.downloading; }, 60);
+    CHECK([store.error isEqualToString:@"The server did not send the file (error 404). Try again later."], @"a refusal is told with its status (%@)", store.error);
+
+    sg_refuses = 0;
+    [store download];
+    runUntil(^BOOL { return !store.downloading; }, 60);
+    CHECK([store.error isEqualToString:@"The file that came in is not the right one. Try again later."], @"a file of the right size and another checksum is told (%@)", store.error);
+    CHECK(!store.url && !store.pausedBytes, @"and it is not kept");
+    printf("%s\n", failures ? "FAILED" : "all passed");
+    return failures ? 1 : 0;
+}
+
 int main(int argc, char **argv) {
     @autoreleasepool {
         setvbuf(stdout, NULL, _IOLBF, 0);
@@ -319,6 +367,7 @@ int main(int argc, char **argv) {
         if (argc > 1 && !strcmp(argv[1], "light")) return checkLight(sing);
 
         if (argc > 1 && !strcmp(argv[1], "drops")) return checkDrops();
+        if (argc > 1 && !strcmp(argv[1], "refused")) return checkRefused();
 
         if (argc > 1 && !strcmp(argv[1], "update")) return checkUpdate(sing);
 

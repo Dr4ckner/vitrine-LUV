@@ -21,6 +21,11 @@ NSString *SGModelBytes(long long bytes) {
     return [NSByteCountFormatter stringFromByteCount:bytes countStyle:NSByteCountFormatterCountStyleFile];
 }
 
+// iOS words the reason in the app's language.
+static NSString *notSaved(NSError *error) {
+    return [NSString stringWithFormat:SGL(@"The download could not be saved: %@"), error.localizedDescription];
+}
+
 // By size only: the hashes were checked as each came in.
 BOOL SGModelFilesIn(NSURL *folder, const SGModelFile *files, int count) {
     for (int i = 0; i < count; i++) {
@@ -114,7 +119,7 @@ BOOL SGModelInBackground;
 @property (nonatomic) BOOL resumed;           // it carries on from resume data
 @property (nonatomic) BOOL restart;           // resume data the server no longer takes: the file again from the start
 @property (nonatomic) int attempts;
-@property (nonatomic, copy) NSString *error;
+@property (nonatomic, copy) NSString *error;  // as the listener reads it; the log has the details
 @end
 
 @implementation SGModelPiece
@@ -264,7 +269,7 @@ BOOL SGModelInBackground;
 
 // `resume` is what came in of a file given up on, kept for the next download as a stop keeps it.
 - (void)give:(SGModelPiece *)piece upWithError:(NSString *)error resumeData:(NSData *)resume {
-    SGLog(@"%@: the download of %@ failed: %@", self.store.tag, piece.name, error);
+    SGLog(@"%@: the download of %@ failed", self.store.tag, piece.name);
     dispatch_async(dispatch_get_main_queue(), ^{
         // Not once stopped meanwhile: the model may be removed since.
         if (self.store.running != self) return;
@@ -325,15 +330,17 @@ BOOL SGModelInBackground;
     if (big) dispatch_async(dispatch_get_main_queue(), ^{ self.store.checkingNow = NO; [self.store announce]; });
     SGLog(@"%@: %@ came in, %ld, %lld bytes", self.store.tag, file.path, (long)status, size);
     if (!answered || size != file.size || ![hash isEqualToString:@(file.sha256)]) {
-        piece.error = !answered ? [NSString stringWithFormat:@"The server answered %ld for %@", (long)status, file.path]
-                                : [NSString stringWithFormat:@"%@ is not the file %@ expects (%lld bytes%@)", file.path, self.store.owner, size, hash ? @", another checksum" : @""];
+        if (answered) SGLog(@"%@: %@ is not the file %@ expects (%lld bytes%@)", self.store.tag, file.path, self.store.owner, size, hash ? @", another checksum" : @"");
+        piece.error = !answered ? [NSString stringWithFormat:SGL(@"The server did not send the file (error %ld). Try again later."), (long)status]
+                                : SGL(@"The file that came in is not the right one. Try again later.");
         return;
     }
     [NSFileManager.defaultManager createDirectoryAtURL:piece.staged.URLByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
     [NSFileManager.defaultManager removeItemAtURL:piece.staged error:nil];
     NSError *error;
     if (![NSFileManager.defaultManager moveItemAtURL:location toURL:piece.staged error:&error]) {
-        piece.error = [NSString stringWithFormat:@"%@ could not be kept (%@)", file.path, error.localizedDescription];
+        SGLog(@"%@: %@ could not be kept (%@)", self.store.tag, file.path, SGErrorCode(error));
+        piece.error = notSaved(error);
     }
 }
 
@@ -363,6 +370,7 @@ BOOL SGModelInBackground;
         [self ask:piece resumeData:resume];
         return;
     }
+    SGLog(@"%@: %@ stopped for good (%@)", self.store.tag, piece.file.path, SGErrorCode(error));
     [self give:piece upWithError:error.localizedDescription resumeData:resume];
 }
 
@@ -535,7 +543,8 @@ static NSURL *noteIn(NSURL *folder) { return [folder URLByAppendingPathComponent
     [files removeItemAtURL:[self modelFolder:model] error:nil];
     NSError *error;
     if (![files moveItemAtURL:[self stagingFolder:model] toURL:[self modelFolder:model] error:&error]) {
-        [self failed:download error:[NSString stringWithFormat:@"The download could not be put in place (%@)", error.localizedDescription]];
+        SGLog(@"%@: %@ could not be put in place (%@)", self.tag, model->folder, SGErrorCode(error));
+        [self failed:download error:notSaved(error)];
         return;
     }
     SGLog(@"%@: %@ is downloaded and checked", self.tag, model->folder);
@@ -672,8 +681,9 @@ static NSURL *noteIn(NSURL *folder) { return [folder URLByAppendingPathComponent
     NSNumber *free = [support resourceValuesForKeys:@[NSURLVolumeAvailableCapacityForImportantUsageKey] error:nil][NSURLVolumeAvailableCapacityForImportantUsageKey];
     long long wanted = [self bytesToCome] + kSpareSpace;
     if (free && free.longLongValue < wanted) {
-        _error = [NSString stringWithFormat:@"The iPhone has %@ free, and %@ needs %@ more.", SGModelBytes(free.longLongValue), self.noun, SGModelBytes(wanted - free.longLongValue)];
-        SGLog(@"%@: the download does not start: %@", self.tag, _error);
+        NSString *has = SGModelBytes(free.longLongValue), *needs = SGModelBytes(wanted - free.longLongValue);
+        SGLog(@"%@: the download does not start: %@ free, and %@ needs %@ more", self.tag, has, self.noun, needs);
+        _error = [NSString stringWithFormat:SGL(@"The iPhone has %@ free, and the download needs %@ more."), has, needs];
         [self announce];
         return;
     }

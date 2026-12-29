@@ -49,7 +49,7 @@ typedef NS_ENUM(NSInteger, SGModelState) {
 - (instancetype)initWithModels:(const SGModelFiles *)models count:(NSInteger)count repo:(NSString *)repo folder:(NSString *)folder key:(NSString *)key;
 @property (nonatomic, copy) NSString *notification;   // posted on the main thread whenever anything below changes
 @property (nonatomic, copy) NSString *tag;            // the log lines' prefix
-@property (nonatomic, copy) NSString *owner, *noun;   // as an error names them: "Karaoke", "the voice model"
+@property (nonatomic, copy) NSString *owner, *noun;   // as the log names them: "Karaoke", "the voice model"
 // More files that belong to a model, removed and counted with it; and what runs once a download is in place, before
 // the notification.
 @property (nonatomic, copy) NSArray<NSURL *> *(^more)(NSInteger model);
@@ -87,7 +87,7 @@ typedef NS_ENUM(NSInteger, SGModelState) {
 @property (nonatomic, readonly) BOOL checking;
 // Bytes a stopped download kept for the next one to carry on from.
 @property (nonatomic, readonly) long long pausedBytes;
-// The last download's failure, nil when there was none. Too little free space is one: the download does not start then.
+// The last download's failure in the app language, nil when there was none. Too little free space is one: the download does not start then.
 @property (nonatomic, readonly) NSString *error;
 @property (nonatomic, readonly) NSString *sizeText;
 // The size of what the running download brings, or the next one would: the whole model, or a choice's missing parts.
