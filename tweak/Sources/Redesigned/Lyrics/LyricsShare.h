@@ -7,6 +7,8 @@
 #import "Shared/Lyrics/Lyrics.h"
 #import "LyricsCards.h"
 
+@class SPTPlayerTrack;
+
 // How many lines one picture takes.
 enum { SGRLyricsShareMost = 5 };
 
@@ -30,5 +32,7 @@ void SGRStyleLyricsCard(NSArray<NSString *> *texts, NSString *song, NSString *ar
 
 // A line as text, its translation under it when that is shown.
 NSString *SGRLyricsCopyText(SGKaraokeLine *line, BOOL translated);
+// Every artist of the song, as Spotify's own card names them; empty for none.
+NSString *SGRLyricsArtists(SPTPlayerTrack *track);
 // Takes `row` into the choice or out of it. NO, and no change, for one more than a picture takes.
 BOOL SGRLyricsShareToggle(NSMutableIndexSet *chosen, NSUInteger row);
