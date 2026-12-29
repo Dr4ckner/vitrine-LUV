@@ -69,6 +69,7 @@ static char kSheetKey;
 @property (nonatomic, strong) UILabel *lead, *second;
 @property (nonatomic, copy) NSArray<UILabel *> *theirs;
 @property (nonatomic, copy) NSString *item, *name;   // the button's label, and what Spotify's model names the item it was read for
+@property (nonatomic, weak) UIImage *seen;    // the picture the card was last styled for
 @property (nonatomic) NSUInteger tries;       // how often the model was not there to read
 @property (nonatomic) BOOL round;             // an artist's picture, a circle in its square
 @end
@@ -193,6 +194,8 @@ static void sheet(UIView *card, BOOL shown) {
             SGRCardSheet *on = now ? objc_getAssociatedObject(now, &kSheetKey) : nil;
             if (!on || ![view isDescendantOfView:now]) return;
             sheetPicture(on, view);
+            if (!view.image || on.seen == view.image) return;   // set again by a pass of the button's own: another would follow it
+            on.seen = view.image;
             on.tries = 0;
             [now setNeedsLayout];   // a new picture may be a new item
         });
@@ -259,11 +262,21 @@ static void style(UIView *button) {
 // SPTEncoreLabel is KVO-observed, so the Kit's per-instance observers cannot take it (SGRRestyle.h).
 static void relayoutButtonAround(UIView *view);
 
+// Whether `label` has words its button was not told of. A button's own pass can write the same ones again, or lay the label
+// out: marked for that, the button had pass after pass, each with all its labels. None at all is not news: what the label
+// has next is.
+static BOOL isNews(UIView *label, NSString *text) {
+    static char kToldKey;
+    if (!text.length || [text isEqualToString:objc_getAssociatedObject(label, &kToldKey)]) return NO;
+    objc_setAssociatedObject(label, &kToldKey, text, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    return YES;
+}
+
 static void retextedUnder(UIView *label) {
     CFTimeInterval began = SGRHomeProbeBegin();
     NSString *identifier = label.accessibilityIdentifier;
     BOOL ours = [identifier hasSuffix:@"-internal"] || [identifier hasSuffix:@".playback"];
-    if (ours) relayoutButtonAround(label);
+    if (ours && isNews(label, ((UILabel *)label).text)) relayoutButtonAround(label);
     SGRHomeProbeEnd(SGRHomeProbeLabels, began);
     if (ours) SGRHomeProbeEnd(SGRHomeProbeLabelsMatched, began);
 }
@@ -318,14 +331,11 @@ static void relayoutButtonAround(UIView *label) {
     if (!SGRHomeHero()) return;
     UIView *label = (UIView *)self;
     if (![label.accessibilityIdentifier hasPrefix:@"Encore.Label"]) return;
-    // Once for each text: a card's pass lays its labels out itself (settle), and would ask for another each time.
-    static char kToldKey;
-    NSString *text = nil;
-    for (UIView *sub in label.subviews) if ([sub isKindOfClass:UILabel.class]) text = ((UILabel *)sub).text;
-    NSString *told = objc_getAssociatedObject(label, &kToldKey);
-    if (text == told || [text isEqualToString:told]) return;
-    objc_setAssociatedObject(label, &kToldKey, text, OBJC_ASSOCIATION_COPY_NONATOMIC);
-    relayoutButtonAround(label);
+    for (UIView *sub in label.subviews) {
+        if (![sub isKindOfClass:UILabel.class] || !isNews(sub, ((UILabel *)sub).text)) continue;
+        relayoutButtonAround(label);
+        return;
+    }
 }
 %end
 

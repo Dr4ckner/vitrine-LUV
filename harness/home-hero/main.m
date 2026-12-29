@@ -80,9 +80,21 @@ static NSArray<NSArray<NSString *> *> *albums(void) {   // the picture, the name
 
 #pragma mark - Spotify's classes, by name
 
+static void writeAgain(UIView *view) {
+    if ([view isKindOfClass:SGRHomeHeroView.class] || [NSStringFromClass(view.class) hasPrefix:@"SGR"]) return;
+    if ([view isKindOfClass:UILabel.class]) ((UILabel *)view).text = ((UILabel *)view).text;
+    if ([view isKindOfClass:UIImageView.class]) ((UIImageView *)view).image = ((UIImageView *)view).image;
+    if ([NSStringFromClass(view.class) isEqualToString:@"SPTEncoreLabel"]) [view setNeedsLayout];
+    for (UIView *sub in view.subviews) writeAgain(sub);
+}
+
 NAMED("_TtC19LegacyUI_ECMCoreKit31InteractableLayoutBackingButton") @interface Backing : UIButton @end
 @implementation Backing
-- (void)layoutSubviews { [super layoutSubviews]; }
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    // With `restless` a pass of the button writes its card again as it is, which Spotify's may do.
+    if (word(@"restless")) writeAgain(self);
+}
 - (void)didMoveToWindow { [super didMoveToWindow]; }
 @end
 @interface Label : UILabel @end
@@ -670,7 +682,7 @@ static const CFTimeInterval kSwipe = 0.25, kRest = 0.45, kSwiping = 12;
     // Play is one for the shelf, at the card's trailing side while the shelf rests.
     for (UIView *sub in shelf.subviews) {
         if (![NSStringFromClass(sub.class) isEqualToString:@"SGRHomeHeroPlay"]) continue;
-        CGRect play = [sub convertRect:sub.bounds toView:view], meant = [hero convertRect:((SGRHomeHeroView *)hero).playFrame toView:view];
+        CGRect play = [sub convertRect:sub.bounds toView:view], meant = [hero convertRect:[[hero valueForKey:@"playFrame"] CGRectValue] toView:view];
         NSLog(@"[harness]   Play %@%@", NSStringFromCGRect(play), sub.hidden ? @" hidden" : @"");
         if (hero && (fabs(play.origin.x - meant.origin.x) > 1 || fabs(play.origin.y - meant.origin.y) > 1)) NSLog(@"[harness] WRONG: Play is not on the card, %@", NSStringFromCGRect(meant));
         if (shelf.subviews.lastObject != sub) NSLog(@"[harness] WRONG: Play is under a card");

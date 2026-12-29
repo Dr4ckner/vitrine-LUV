@@ -698,6 +698,7 @@ CGFloat SGRHomeCardRadius = 16;
 @property (nonatomic, strong) UIImage *sharp;          // the item's larger picture, in place of Spotify's
 @property (nonatomic) BOOL settled;                    // no larger picture is on its way
 @property (nonatomic, copy) NSString *link, *name, *linkOf;   // the item's address and name in Spotify's model, and the button's label they were read for
+@property (nonatomic, weak) UIImage *seen;     // Spotify's picture the hero was last styled for
 @property (nonatomic) NSUInteger tries;        // how often the model was not there to read
 @property (nonatomic, strong) UIColor *tint;   // the shown cover's color, once it is read
 @property (nonatomic, copy) NSArray<UILabel *> *theirs;   // Spotify's labels made transparent, to bring back
@@ -990,6 +991,9 @@ static BOOL styleLargeCard(UIView *card) {
         if (!strongCard || ![view isDescendantOfView:strongCard]) return;
         SGRLargeCardParts *now = objc_getAssociatedObject(strongCard, &kPartsKey);
         if (now.hero) {
+            // Set again with the same picture, as a pass of the button's own can, it would ask for a pass after every pass.
+            if (!view.image || now.seen == view.image) return;
+            now.seen = view.image;
             now.linkOf = nil;   // a new picture may be a new item
             now.tries = 0;
             [strongCard setNeedsLayout];

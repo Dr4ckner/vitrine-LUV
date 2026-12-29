@@ -3,7 +3,8 @@
 # ARCH is the simulator's, arm64 unless it says x86_64 (an Intel Mac).
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
-SRC=$(cd "$HERE/../../tweak/Sources" && pwd)
+# SOURCES is another version's tweak/Sources, to compare with (scripts/sim-home.sh swipes <commit>).
+SRC=$(cd "${SOURCES:-$HERE/../../tweak/Sources}" && pwd)
 OUT=$HERE/build
 APP=$OUT/HomeHeroHarness.app
 rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/obj" "$APP/covers"

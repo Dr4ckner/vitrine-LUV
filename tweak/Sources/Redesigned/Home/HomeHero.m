@@ -368,7 +368,10 @@ void SGRHomeHeroScrim(UIScrollView *page, CGFloat scrolled) {
 @implementation SGRHomeHeroView {
     SGRHeroShade _shade;
     CGFloat _lift, _textTop;
-    BOOL _wide, _opens, _settled;
+    BOOL _wide, _opens, _settled, _written;   // `_written`: new words since they were last placed
+    UIEdgeInsets _sides;
+    CGFloat _coverEnd;
+    UIContentSizeCategory _textSize;
     NSString *_name;
 }
 
@@ -552,15 +555,25 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
     if (opens != _opens || (kind != _name && ![kind isEqualToString:_name])) {
         _name = [kind copy];
         _opens = opens;
+        _written = YES;
         [_kind setTitle:opens ? [kind stringByAppendingString:@"\u00a0"] : kind forState:UIControlStateNormal];
         // By side, not `chevron.forward`: the button is turned round to have it after the name (placeOver).
         BOOL rtl = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
         UIImageSymbolConfiguration *size = [UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightBold];
         [_kind setImage:opens ? [UIImage systemImageNamed:rtl ? @"chevron.left" : @"chevron.right" withConfiguration:size] : nil forState:UIControlStateNormal];
     }
-    if (title != _title.text && ![title isEqualToString:_title.text]) _title.text = title;
-    if (line != _line.text && ![line isEqualToString:_line.text]) _line.text = line;
-    if (link != _link && ![link isEqualToString:_link]) _link = [link copy];
+    if (title != _title.text && ![title isEqualToString:_title.text]) {
+        _title.text = title;
+        _written = YES;
+    }
+    if (line != _line.text && ![line isEqualToString:_line.text]) {
+        _line.text = line;
+        _written = YES;
+    }
+    if (link != _link && ![link isEqualToString:_link]) {
+        _link = [link copy];
+        _written = YES;
+    }
 }
 
 - (void)placeOver:(UIView *)card shelf:(UIView *)shelf page:(UIScrollView *)page {
@@ -595,6 +608,13 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
         [CATransaction commit];
         [self paintShade];
     }
+    // Most of a card's passes change nothing here, and the fonts and the words' sizes are most of what one costs.
+    UIContentSizeCategory textSize = self.traitCollection.preferredContentSizeCategory;
+    if (!moved && !_written && UIEdgeInsetsEqualToEdgeInsets(sides, _sides) && coverEnd == _coverEnd && [textSize isEqualToString:_textSize]) return;
+    _written = NO;
+    _sides = sides;
+    _coverEnd = coverEnd;
+    _textSize = textSize;
     UIFont *small = SGRFont(UIFontTextStyleFootnote, UIFontWeightSemibold, UIContentSizeCategoryExtraExtraLarge);
     UIFont *base = SGRFont(UIFontTextStyleLargeTitle, UIFontWeightHeavy, UIContentSizeCategoryExtraLarge);
     UIFont *large = [base fontWithSize:round(base.pointSize * (wide ? 1.5 : 1.2))];
