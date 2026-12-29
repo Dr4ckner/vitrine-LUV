@@ -621,6 +621,7 @@ static void heroShelf(UICollectionView *shelf, BOOL large) {
     if (shelf.decelerationRate != rate) shelf.decelerationRate = rate;
     if (!large) {
         if (!shelf.clipsToBounds) shelf.clipsToBounds = YES;
+        SGRHomeRemovePlay(shelf);
         return;
     }
     SGRUnclipUpTo(shelf, ^BOOL(UIView *ancestor) { return ancestor != shelf && [ancestor.superview isKindOfClass:UICollectionView.class]; });
@@ -749,6 +750,7 @@ static BOOL isShownCard(UIView *card) {
 
 static void showPage(UIView *card) {
     SGRLargeCardParts *parts = objc_getAssociatedObject(card, &kPartsKey);
+    if (parts.hero.superview) SGRHomePlacePlay(sg_largeShelf, card, parts.hero);
     // One with no picture yet leaves the page as it is until it has.
     if (!parts.hero.picture) return;
     SGRHomeShowBackdrop(SGEnabled(SGRKeyHomeTopPicksColour) ? parts.hero.picture : nil);

@@ -222,57 +222,73 @@ void SGRHomeShowBackdrop(UIImage *cover) {
 
 #pragma mark - Play
 
-// Glass, with Pause on it while its item is what plays.
-@interface SGRHomeHeroPlay : UIButton <SGPlayerStateObserver>
-@property (nonatomic, copy) NSString *link;
-@end
-
-@implementation SGRHomeHeroPlay
-
-- (instancetype)initWithFrame:(CGRect)frame {
-    if (!(self = [super initWithFrame:frame])) return nil;
-    self.tintColor = UIColor.whiteColor;
-    [self addTarget:self action:@selector(tapped) forControlEvents:UIControlEventTouchUpInside];
-    SGAddPlayerStateObserver(self);
-    [self draw:SGPlayerState()];
-    return self;
+static BOOL plays(NSString *link) {
+    for (NSString *kind in @[@"spotify:album:", @"spotify:playlist:", @"spotify:artist:", @"spotify:show:"]) if ([link hasPrefix:kind]) return YES;
+    return NO;
 }
 
 // An artist plays as a list of Spotify's named after them (as SearchTopCard.x has it).
-- (BOOL)isCurrent:(SPTPlayerState *)state {
+static BOOL isCurrent(NSString *link, SPTPlayerState *state) {
     NSString *now = SGURIString(state.contextURI), *artist = @"spotify:artist:";
-    if (!now || !_link) return NO;
-    return [now isEqualToString:_link] || ([_link hasPrefix:artist] && [now hasSuffix:[@"artist_" stringByAppendingString:[_link substringFromIndex:artist.length]]]);
+    if (!now || !link) return NO;
+    return [now isEqualToString:link] || ([link hasPrefix:artist] && [now hasSuffix:[@"artist_" stringByAppendingString:[link substringFromIndex:artist.length]]]);
 }
 
-- (void)draw:(SPTPlayerState *)state {
-    BOOL playing = !state.isPaused && [self isCurrent:state];
-    NSString *name = playing ? SGL(@"Pause") : SGL(@"Play");
-    if ([self.accessibilityLabel isEqualToString:name]) return;
-    self.accessibilityLabel = name;
-    UIImageSymbolConfiguration *size = [UIImageSymbolConfiguration configurationWithPointSize:kPlaySymbol weight:UIImageSymbolWeightBold];
-    [self setImage:[UIImage systemImageNamed:playing ? @"pause.fill" : @"play.fill" withConfiguration:size] forState:UIControlStateNormal];
+static BOOL isPlaying(NSString *link) {
+    SPTPlayerState *state = SGPlayerState();
+    return !state.isPaused && isCurrent(link, state);
 }
 
-- (void)setLink:(NSString *)link {
-    if (link == _link || [link isEqualToString:_link]) return;
-    _link = [link copy];
-    [self draw:SGPlayerState()];
-}
-
-- (void)playerStateDidChange:(SPTPlayerState *)state { [self draw:state]; }
-
-- (void)tapped {
+static void playOrPause(NSString *link) {
     SPTPlayerState *state = SGPlayerState();
     id<SPTPlayer> player = SGPlayer();
-    if (![self isCurrent:state]) {
-        if (!SGPlayContext(_link)) SGLog(@"redesign home: the cover's Play has no player yet");
+    if (!isCurrent(link, state)) {
+        if (!SGPlayContext(link)) SGLog(@"redesign home: the cover's Play has no player yet");
     } else if (state.isPaused) {
         [player resume:nil];
     } else {
         [player pause:nil];
     }
 }
+
+// Glass, with Pause on it while its item is what plays. One for the shelf, which stays where it is while the covers go by
+// under it: made with each card, its glass took more of the main thread than all the rest of a card that came in, and the
+// swipe stopped for it (harness/home-hero, `swipes`).
+@interface SGRHomeHeroPlay : UIButton <SGPlayerStateObserver>
+@property (nonatomic, copy) NSString *link;
+@end
+
+@implementation SGRHomeHeroPlay {
+    NSString *_symbol;
+}
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    self.tintColor = UIColor.whiteColor;
+    self.accessibilityElementsHidden = YES;   // an action of the card it plays (SGRHomeHeroView's actions)
+    [self addTarget:self action:@selector(tapped) forControlEvents:UIControlEventTouchUpInside];
+    SGAddPlayerStateObserver(self);
+    [self draw];
+    return self;
+}
+
+- (void)draw {
+    NSString *symbol = isPlaying(_link) ? @"pause.fill" : @"play.fill";
+    if ([symbol isEqualToString:_symbol]) return;
+    _symbol = symbol;
+    UIImageSymbolConfiguration *size = [UIImageSymbolConfiguration configurationWithPointSize:kPlaySymbol weight:UIImageSymbolWeightBold];
+    [self setImage:[UIImage systemImageNamed:symbol withConfiguration:size] forState:UIControlStateNormal];
+}
+
+- (void)setLink:(NSString *)link {
+    if (link == _link || [link isEqualToString:_link]) return;
+    _link = [link copy];
+    [self draw];
+}
+
+- (void)playerStateDidChange:(SPTPlayerState *)state { [self draw]; }
+
+- (void)tapped { playOrPause(_link); }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
@@ -282,9 +298,28 @@ void SGRHomeShowBackdrop(UIImage *cover) {
 
 @end
 
-static BOOL plays(NSString *link) {
-    for (NSString *kind in @[@"spotify:album:", @"spotify:playlist:", @"spotify:artist:", @"spotify:show:"]) if ([link hasPrefix:kind]) return YES;
-    return NO;
+static char kShelfPlayKey;
+
+void SGRHomePlacePlay(UIScrollView *shelf, UIView *card, SGRHomeHeroView *hero) {
+    SGRHomeHeroPlay *play = objc_getAssociatedObject(shelf, &kShelfPlayKey);
+    if (!play) {
+        play = [SGRHomeHeroPlay new];
+        objc_setAssociatedObject(shelf, &kShelfPlayKey, play, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    play.link = hero.link;
+    BOOL hidden = !plays(hero.link);
+    if (play.hidden != hidden) play.hidden = hidden;
+    // Where the card at rest has it, on the shelf's own sight: it moves with the shelf's bounds, and so not on the screen.
+    CGRect frame = CGRectOffset(hero.playFrame, shelf.bounds.origin.x + hero.frame.origin.x, [card convertPoint:CGPointZero toView:shelf].y + hero.frame.origin.y);
+    if (!CGRectEqualToRect(play.frame, frame)) play.frame = frame;
+    if (shelf.subviews.lastObject != play) [shelf addSubview:play];   // over a cell that has just come in
+}
+
+void SGRHomeRemovePlay(UIScrollView *shelf) {
+    SGRHomeHeroPlay *play = objc_getAssociatedObject(shelf, &kShelfPlayKey);
+    if (!play) return;
+    [play removeFromSuperview];
+    objc_setAssociatedObject(shelf, &kShelfPlayKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 #pragma mark - under the clock
@@ -324,7 +359,8 @@ void SGRHomeHeroScrim(UIScrollView *page, CGFloat scrolled) {
 @property (nonatomic, strong) CAGradientLayer *dark;
 @property (nonatomic, strong) UIButton *kind;   // the shelf's name, and its Show all where Spotify offers one
 @property (nonatomic, strong) UILabel *title, *line;
-@property (nonatomic, strong) SGRHomeHeroPlay *play;
+@property (nonatomic, copy) NSString *link;
+@property (nonatomic) CGRect playFrame;
 @property (nonatomic, strong) UIView *square;   // a small picture, in a view of its own for the shadow
 @property (nonatomic, strong) UIImage *picture, *soft;
 @end
@@ -391,8 +427,6 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
     _title.adjustsFontSizeToFitWidth = YES;
     _title.minimumScaleFactor = 0.55;
     _line = heroLabel(self, [UIColor colorWithWhite:1 alpha:0.85]);
-    _play = [SGRHomeHeroPlay new];
-    [self addSubview:_play];
     return self;
 }
 
@@ -402,7 +436,7 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
 }
 
 - (BOOL)playNow {
-    [_play tapped];
+    playOrPause(_link);
     return YES;
 }
 
@@ -414,15 +448,14 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
 // What is on the card besides opening it, for VoiceOver, which reads Spotify's button as one.
 - (NSArray<UIAccessibilityCustomAction *> *)actions {
     NSMutableArray *actions = [NSMutableArray array];
-    if (!_play.hidden) [actions addObject:[[UIAccessibilityCustomAction alloc] initWithName:_play.accessibilityLabel ?: SGL(@"Play") target:self selector:@selector(playNow)]];
+    if (plays(_link)) [actions addObject:[[UIAccessibilityCustomAction alloc] initWithName:isPlaying(_link) ? SGL(@"Pause") : SGL(@"Play") target:self selector:@selector(playNow)]];
     if (_opens) [actions addObject:[[UIAccessibilityCustomAction alloc] initWithName:SGL(@"Show all") target:self selector:@selector(openShelf)]];
     return actions;
 }
 
-// Play and the shelf's name take a touch: the rest of the card is Spotify's button under it.
+// The shelf's name takes a touch: the rest of the card is Spotify's button under it.
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     if (self.hidden || self.alpha < 0.01) return nil;
-    if (!_play.hidden && CGRectContainsPoint(_play.frame, point)) return _play;
     CGRect name = _kind.frame;
     name.origin.y -= 44 - name.size.height;
     name.size.height = 44;
@@ -469,7 +502,7 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
     if (picture.image != _picture) picture.image = _picture;
     if (_square.superview != self) [self insertSubview:_square aboveSubview:_cover];   // clear of the cover's fade
     CGRect frame = CGRectMake(round(CGRectGetMidX(_cover.frame) - side / 2), round(top + MAX(0, room - side) / 2), side, side);
-    CGFloat radius = [_play.link hasPrefix:@"spotify:artist:"] ? side / 2 : 12;
+    CGFloat radius = [_link hasPrefix:@"spotify:artist:"] ? side / 2 : 12;
     if (CGRectEqualToRect(_square.frame, frame) && picture.layer.cornerRadius == radius) return;
     _square.frame = frame;
     picture.frame = _square.bounds;
@@ -527,9 +560,7 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
     }
     if (title != _title.text && ![title isEqualToString:_title.text]) _title.text = title;
     if (line != _line.text && ![line isEqualToString:_line.text]) _line.text = line;
-    _play.link = link;
-    BOOL hidden = !plays(link);
-    if (_play.hidden != hidden) _play.hidden = hidden;
+    if (link != _link && ![link isEqualToString:_link]) _link = [link copy];
 }
 
 - (void)placeOver:(UIView *)card shelf:(UIView *)shelf page:(UIScrollView *)page {
@@ -578,7 +609,7 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
     CGFloat leading = wide ? textStart : SGRSideMargin + (rtl ? sides.right : sides.left);
     CGFloat trailing = SGRSideMargin + (rtl ? sides.left : sides.right);
     CGFloat playX = all.size.width - trailing - kPlaySide;
-    CGFloat room = MAX(0, (_play.hidden ? playX + kPlaySide : playX - kTextGap) - leading);
+    CGFloat room = MAX(0, (plays(_link) ? playX - kTextGap : playX + kPlaySide) - leading);
     CGFloat lineHeight = _line.text.length ? ceil(line.lineHeight) : 0, titleHeight = ceil(large.lineHeight), kindHeight = ceil(small.lineHeight);
     CGFloat block = lineHeight + titleHeight + kindHeight;
     // Beside the cover the block is in the middle of what is under the header.
@@ -591,7 +622,9 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
     [self place:_kind at:CGRectMake(leading, y - kindHeight, name, kindHeight) rtl:rtl];
     _textTop = y - kindHeight;
     [self placePicture];
-    [self place:_play at:CGRectMake(playX, round((y + foot) / 2 - kPlaySide / 2), kPlaySide, kPlaySide) rtl:rtl];
+    CGRect play = CGRectMake(playX, round((y + foot) / 2 - kPlaySide / 2), kPlaySide, kPlaySide);
+    if (rtl) play.origin.x = all.size.width - CGRectGetMaxX(play);
+    _playFrame = play;
 }
 
 - (void)place:(UIView *)view at:(CGRect)frame rtl:(BOOL)rtl {

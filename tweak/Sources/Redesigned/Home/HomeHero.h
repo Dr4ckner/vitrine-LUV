@@ -13,8 +13,13 @@ CGFloat SGRHomeHeroBody(CGSize page);            // a card's height under the he
 - (void)showCover:(UIImage *)image settled:(BOOL)settled;
 - (void)setKind:(NSString *)kind title:(NSString *)title line:(NSString *)line link:(NSString *)link;
 - (void)placeOver:(UIView *)card shelf:(UIView *)shelf page:(UIScrollView *)page;   // over the card, on to the page's top and sides
+@property (nonatomic, readonly) NSString *link;
+@property (nonatomic, readonly) CGRect playFrame;       // where Play is on the card, in this view
 - (NSArray<UIAccessibilityCustomAction *> *)actions;   // Play and Show all, for the button that VoiceOver reads the card by
 @end
+// Play for the card shown, over the shelf: one that stays put while the cards move. On every pass of the shelf.
+void SGRHomePlacePlay(UIScrollView *shelf, UIView *card, SGRHomeHeroView *hero);
+void SGRHomeRemovePlay(UIScrollView *shelf);
 void SGRHomePlaceBackdrop(UIView *page);         // at the back of the page's view
 void SGRHomeShowBackdrop(UIImage *cover);        // nil takes the color away
 // The item's picture as large as Spotify has it, up to the page's width, at once when it is known. nil when it cannot be had

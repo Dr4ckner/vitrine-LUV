@@ -636,6 +636,14 @@ static const CFTimeInterval kSwipe = 0.25, kRest = 0.45, kSwiping = 12;
         NSString *text = [sub isKindOfClass:UILabel.class] ? ((UILabel *)sub).text : [sub isKindOfClass:UIButton.class] ? ((UIButton *)sub).currentTitle : nil;
         NSLog(@"[harness]   %@ %@ %@%@", NSStringFromClass(sub.class), NSStringFromCGRect(sub.frame), text ?: @"", sub.hidden ? @" hidden" : @"");
     }
+    // Play is one for the shelf, at the card's trailing side while the shelf rests.
+    for (UIView *sub in shelf.subviews) {
+        if (![NSStringFromClass(sub.class) isEqualToString:@"SGRHomeHeroPlay"]) continue;
+        CGRect play = [sub convertRect:sub.bounds toView:view], meant = [hero convertRect:((SGRHomeHeroView *)hero).playFrame toView:view];
+        NSLog(@"[harness]   Play %@%@", NSStringFromCGRect(play), sub.hidden ? @" hidden" : @"");
+        if (hero && (fabs(play.origin.x - meant.origin.x) > 1 || fabs(play.origin.y - meant.origin.y) > 1)) NSLog(@"[harness] WRONG: Play is not on the card, %@", NSStringFromCGRect(meant));
+        if (shelf.subviews.lastObject != sub) NSLog(@"[harness] WRONG: Play is under a card");
+    }
     for (UIView *sub in hero.subviews) {
         UILabel *name = [sub isKindOfClass:UIButton.class] ? ((UIButton *)sub).titleLabel : nil;
         if (name.text.length && name.alpha < 1) NSLog(@"[harness] WRONG: the shelf's name \"%@\" does not show", name.text);
