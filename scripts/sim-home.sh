@@ -58,4 +58,18 @@ page off -spotifyglass.redesign.home.hero NO
 page rtl rtl
 page duo-closed duo-closed
 page duo-open duo-open
+
+# What a swipe from cover to cover takes of the main thread, and where: the numbers are in result.txt, the call tree in
+# swipes-sample.txt. The second page is the same without the cover, which is what the stand-ins take by themselves.
+page swipes swipes &
+swiping=$!
+for _ in $(seq 60); do
+    if grep -F "[harness] swiping" "$OUT/swipes.txt" >/dev/null 2>&1; then break; fi
+    sleep 0.5
+done
+pid=$(pgrep -f 'HomeHeroHarness.app/HomeHeroHarness' | head -1 || true)
+[ -z "$pid" ] || sample "$pid" 10 1 -mayDie -file "$OUT/swipes-sample.txt" >/dev/null 2>&1 || true
+wait "$swiping"
+grep -F "[harness] done" "$OUT/swipes.txt" >/dev/null || status=1
+page swipes-off swipes -spotifyglass.redesign.home.hero NO
 exit $status

@@ -5,7 +5,8 @@
 //
 // Launch words: `duo-closed`, `duo-open` (a window of that size and its safe area, scaled down to this phone's screen),
 // `second` (the next cover, by the shelf's own snap), `down` (scrolled), `rtl`,
-// `mosaic` (a playlist with four covers for one), `small` (no larger picture to be had). Settings go in as -key value.
+// `mosaic` (a playlist with four covers for one), `small` (no larger picture to be had), `swipes` (the covers swiped back and
+// forth for 12 s, and what that took of the main thread). Settings go in as -key value.
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 #import "Core/SGPrefs.h"
@@ -18,6 +19,10 @@
 @end
 
 #define NAMED(name) __attribute__((objc_runtime_name(name)))
+
+extern NSUInteger HarnessCalls[SGRHomeProbeCount];
+extern CFTimeInterval HarnessTime[SGRHomeProbeCount];
+static NSUInteger sectionsMeasured;
 
 static BOOL word(NSString *word) { return [NSProcessInfo.processInfo.arguments containsObject:word]; }
 
@@ -132,6 +137,7 @@ NAMED("_TtC12Element_List18CollectionViewCell") @interface Section : UICollectio
     [self.contentView addSubview:element];
 }
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes {
+    sectionsMeasured++;
     UICollectionViewLayoutAttributes *fitting = [attributes copy];
     [self layoutIfNeeded];
     [self.root layoutIfNeeded];
@@ -446,6 +452,73 @@ NAMED("_TtC19Home_FunkisPageImpl20FunkisViewController") @interface HomeControll
 - (void)viewSafeAreaInsetsDidChange { [super viewSafeAreaInsetsDidChange]; }
 @end
 
+#pragma mark - swipes
+
+// The shelf moved from cover to cover as a finger would, 0.25 s each and 0.45 s at rest. A turn of the run loop is what the main
+// thread did without a break: one longer than a frame is a hitch, whoever's work it was.
+@interface Swiper : NSObject
+@property (nonatomic, strong) UICollectionView *shelf;
+@property (nonatomic, copy) void (^done)(void);
+@end
+@implementation Swiper {
+    CADisplayLink *_link;
+    CFTimeInterval _start, _woke, _worst, _busy;
+    NSUInteger _turns, _late, _calls[SGRHomeProbeCount], _measured;
+    CFTimeInterval _time[SGRHomeProbeCount];
+    CFRunLoopObserverRef _observer;
+}
+static const CFTimeInterval kSwipe = 0.25, kRest = 0.45, kSwiping = 12;
+- (void)start {
+    memcpy(_calls, HarnessCalls, sizeof(_calls));
+    memcpy(_time, HarnessTime, sizeof(_time));
+    _measured = sectionsMeasured;
+    _observer = CFRunLoopObserverCreateWithHandler(NULL, kCFRunLoopAfterWaiting | kCFRunLoopBeforeWaiting, YES, LONG_MAX, ^(CFRunLoopObserverRef observer, CFRunLoopActivity activity) {
+        CFTimeInterval now = CACurrentMediaTime();
+        if (activity == kCFRunLoopAfterWaiting) {
+            self->_woke = now;
+            return;
+        }
+        if (self->_woke <= 0) return;
+        CFTimeInterval took = now - self->_woke;
+        self->_turns++;
+        self->_busy += took;
+        self->_worst = MAX(self->_worst, took);
+        if (took > 1 / 60.0) self->_late++;
+    });
+    CFRunLoopAddObserver(CFRunLoopGetMain(), _observer, kCFRunLoopCommonModes);
+    _start = CACurrentMediaTime();
+    // repeats: every frame of a swipe moves the shelf; ends after kSwiping
+    _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick)];
+    [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+- (void)tick {
+    CFTimeInterval at = CACurrentMediaTime() - _start;
+    if (at >= kSwiping) {
+        [_link invalidate];
+        CFRunLoopObserverInvalidate(_observer);
+        CFRelease(_observer);
+        [self tell];
+        self.done();
+        return;
+    }
+    NSInteger pages = [self.shelf numberOfItemsInSection:0], swipe = (NSInteger)(at / (kSwipe + kRest)), period = 2 * (pages - 1);
+    NSInteger (^page)(NSInteger) = ^NSInteger(NSInteger i) { return i % period < pages ? i % period : period - i % period; };
+    CGFloat along = MIN(1, (at - swipe * (kSwipe + kRest)) / kSwipe), eased = 1 - pow(1 - along, 3);
+    CGFloat x = (page(swipe) + (page(swipe + 1) - page(swipe)) * eased) * self.shelf.bounds.size.width;
+    if (fabs(self.shelf.contentOffset.x - x) > 0.01) self.shelf.contentOffset = CGPointMake(x, self.shelf.contentOffset.y);
+}
+- (void)tell {
+    static const char *const names[SGRHomeProbeCount] = {"section sizing", "header", "headings", "cards", "tiles", "labels", "labels matched",
+        "indicator shown", "list attrs", "shelf layout", "large card", "tint asks", "feed model"};
+    NSLog(@"[harness] swipes: main thread busy %.0f ms in %lu turns, %lu over a frame, the longest %.1f ms; %lu sections measured", _busy * 1000, (unsigned long)_turns,
+          (unsigned long)_late, _worst * 1000, (unsigned long)(sectionsMeasured - _measured));
+    for (NSUInteger i = 0; i < SGRHomeProbeCount; i++) {
+        NSUInteger calls = HarnessCalls[i] - _calls[i];
+        if (calls) NSLog(@"[harness]   %s: %lu calls, %.1f ms", names[i], (unsigned long)calls, (HarnessTime[i] - _time[i]) * 1000);
+    }
+}
+@end
+
 #pragma mark - the app
 
 // A window as large as an iPhone Duo's, shrunk to this screen, with the side that has its clock kept free.
@@ -524,6 +597,17 @@ NAMED("_TtC19Home_FunkisPageImpl20FunkisViewController") @interface HomeControll
         });
         // And back up, where the cover has to be again.
         if (word(@"back")) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ list.contentOffset = CGPointMake(0, -list.adjustedContentInset.top); });
+    }
+    if (word(@"swipes")) {
+        Swiper *swiper = [Swiper new];
+        swiper.shelf = shelf;
+        swiper.done = ^{
+            shelf.contentOffset = CGPointZero;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self tell:home]; });
+        };
+        NSLog(@"[harness] swiping");
+        [swiper start];
+        return;
     }
     if (word(@"down")) list.contentOffset = CGPointMake(0, 330);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self tell:home]; });
