@@ -61,6 +61,7 @@ static void settle(UIView *button) {
 // not: the picture is 2pt in, and a line has no frame yet, or one as tall as the room under the picture, when this runs, which
 // left cards without text on the phone (2026-12-26).
 static const CGFloat kSheetFill = 0.12, kSheetEdge = 0.18, kSheetText = 10, kSheetGap = 2;
+static const NSUInteger kModelTries = 6;
 static char kSheetKey;
 
 @interface SGRCardSheet : UIView
@@ -68,6 +69,7 @@ static char kSheetKey;
 @property (nonatomic, strong) UILabel *lead, *second;
 @property (nonatomic, copy) NSArray<UILabel *> *theirs;
 @property (nonatomic, copy) NSString *item, *name;   // the button's label, and what Spotify's model names the item it was read for
+@property (nonatomic) NSUInteger tries;       // how often the model was not there to read
 @property (nonatomic) BOOL round;             // an artist's picture, a circle in its square
 @end
 @implementation SGRCardSheet
@@ -171,10 +173,12 @@ static void sheet(UIView *card, BOOL shown) {
 
     NSString *item = card.accessibilityLabel;
     if (!sheet.item || ![sheet.item isEqualToString:item]) {
-        NSString *link = SGRHomeCardLink(card);
+        NSString *name, *link = SGRHomeCardModel(card, &name);
         sheet.round = [link hasPrefix:@"spotify:artist:"];
-        sheet.name = SGRHomeCardName(card);
-        sheet.item = link ? item : nil;   // no model yet: read again on the next pass
+        sheet.name = name;
+        BOOL read = link || ++sheet.tries >= kModelTries;   // no model yet: read again on the next pass, a few times
+        sheet.item = read ? item : nil;
+        if (read) sheet.tries = 0;
     }
     // A cover comes with rounded corners in its bitmap (HomeTopPicks.x): 1.5% of each side is left out.
     CGFloat width = card.bounds.size.width, in = sheet.round ? kSheetText : 0;
@@ -189,6 +193,7 @@ static void sheet(UIView *card, BOOL shown) {
             SGRCardSheet *on = now ? objc_getAssociatedObject(now, &kSheetKey) : nil;
             if (!on || ![view isDescendantOfView:now]) return;
             sheetPicture(on, view);
+            on.tries = 0;
             [now setNeedsLayout];   // a new picture may be a new item
         });
         sheetPicture(sheet, picture);
@@ -312,7 +317,15 @@ static void relayoutButtonAround(UIView *label) {
     %orig;
     if (!SGRHomeHero()) return;
     UIView *label = (UIView *)self;
-    if ([label.accessibilityIdentifier hasPrefix:@"Encore.Label"]) relayoutButtonAround(label);
+    if (![label.accessibilityIdentifier hasPrefix:@"Encore.Label"]) return;
+    // Once for each text: a card's pass lays its labels out itself (settle), and would ask for another each time.
+    static char kToldKey;
+    NSString *text = nil;
+    for (UIView *sub in label.subviews) if ([sub isKindOfClass:UILabel.class]) text = ((UILabel *)sub).text;
+    NSString *told = objc_getAssociatedObject(label, &kToldKey);
+    if (text == told || [text isEqualToString:told]) return;
+    objc_setAssociatedObject(label, &kToldKey, text, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    relayoutButtonAround(label);
 }
 %end
 

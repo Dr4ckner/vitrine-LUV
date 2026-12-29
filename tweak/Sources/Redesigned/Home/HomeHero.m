@@ -14,7 +14,8 @@
 // and any other's of Spotify's public embed, and the largest size there is of it is fetched. Low Data Mode keeps Spotify's.
 // Where only a small one is to be had it stands at a size it is sharp at, over itself out of focus.
 //
-// Threading: main thread only; the backdrop is drawn on a utility queue.
+// Threading: main thread only, but for what reads a cover's pixels (lightOf): a cover is up to the page's width, and reading
+// one on the main thread held up the swipe that brought it in.
 #import <ImageIO/ImageIO.h>
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
@@ -98,6 +99,73 @@ static BOOL soften(CGImageRef cover, uint8_t *pixels, SGRHeroShade *shade) {
     return YES;
 }
 
+// What is read off a cover, once, and kept on it.
+@interface SGRCoverLight : NSObject {
+    @public SGRHeroShade shade;
+}
+@property (nonatomic, strong) UIImage *soft, *page;   // the cover out of focus, and the page behind drawn from it
+@end
+@implementation SGRCoverLight
+@end
+
+static UIImage *drawnSoft(CGImageRef pixels, CGSize size, void (^over)(CGContextRef context)) {
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 1;
+    format.opaque = over != nil;
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:size format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        // Drawn up once with a smooth curve between its few pixels. A view's own stretch from there is even.
+        CGContextSetInterpolationQuality(context.CGContext, kCGInterpolationHigh);
+        [[UIImage imageWithCGImage:pixels] drawInRect:(CGRect){CGPointZero, size}];
+        if (over) over(context.CGContext);
+    }];
+}
+
+static char kLightKey;
+
+static SGRCoverLight *lightOf(UIImage *cover) {
+    SGRCoverLight *known = objc_getAssociatedObject(cover, &kLightKey);
+    if (known || !cover.CGImage) return known;
+    uint8_t pixels[kSoft * kSoft * 4] = {0};
+    SGRHeroShade shade;
+    if (!soften(cover.CGImage, pixels, &shade)) return nil;
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef small = CGBitmapContextCreate(pixels, kSoft, kSoft, 8, kSoft * 4, space, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    CGImageRef soft = small ? CGBitmapContextCreateImage(small) : NULL;
+    CGContextRelease(small);
+    SGRCoverLight *light = nil;
+    if (soft) {
+        light = [SGRCoverLight new];
+        light->shade = shade;
+        light.soft = drawnSoft(soft, CGSizeMake(96, 96), nil);
+        light.page = drawnSoft(soft, CGSizeMake(96, 208), ^(CGContextRef context) {
+            NSArray *colors = @[(id)[UIColor colorWithWhite:0 alpha:shade.all].CGColor, (id)[UIColor colorWithWhite:0 alpha:MAX(shade.all, 0.5)].CGColor];
+            CGGradientRef dark = CGGradientCreateWithColors(space, (__bridge CFArrayRef)colors, NULL);
+            CGContextDrawLinearGradient(context, dark, CGPointMake(0, 208 * 0.4), CGPointMake(0, 208), kCGGradientDrawsBeforeStartLocation);
+            CGGradientRelease(dark);
+        });
+        objc_setAssociatedObject(cover, &kLightKey, light, OBJC_ASSOCIATION_RETAIN);
+    }
+    CGImageRelease(soft);
+    CGColorSpaceRelease(space);
+    return light;
+}
+
+// At once for a cover read before, else a moment later. One queue, so a cover the card and the page both ask for is read once.
+static void readLight(UIImage *cover, void (^done)(SGRCoverLight *light)) {
+    SGRCoverLight *known = objc_getAssociatedObject(cover, &kLightKey);
+    if (known) {
+        done(known);
+        return;
+    }
+    static dispatch_queue_t queue;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ queue = dispatch_queue_create("vitrine.home.light", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0)); });
+    dispatch_async(queue, ^{
+        SGRCoverLight *light = lightOf(cover);
+        if (light) dispatch_async(dispatch_get_main_queue(), ^{ done(light); });
+    });
+}
+
 #pragma mark - the page behind
 
 @interface SGRHomeBackdropView : UIImageView
@@ -140,41 +208,15 @@ void SGRHomePlaceBackdrop(UIView *page) {
 void SGRHomeShowBackdrop(UIImage *cover) {
     if (cover && cover == sg_backdropCover) return;
     sg_backdropCover = cover;
-    CGImageRef bitmap = cover.CGImage;
-    if (!bitmap) {
+    if (!cover.CGImage) {
         sg_backdrop = nil;
         showBackdrop(YES);
         return;
     }
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        uint8_t pixels[kSoft * kSoft * 4] = {0};
-        SGRHeroShade shade;
-        if (!soften(cover.CGImage, pixels, &shade)) return;
-        CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-        CGContextRef small = CGBitmapContextCreate(pixels, kSoft, kSoft, 8, kSoft * 4, space, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
-        CGImageRef soft = small ? CGBitmapContextCreateImage(small) : NULL;
-        // Drawn up once with a smooth curve between its few pixels. The view's own stretch from there is even.
-        UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
-        format.scale = 1;
-        format.opaque = YES;
-        CGRect all = CGRectMake(0, 0, 96, 208);
-        UIImage *drawn = !soft ? nil : [[[UIGraphicsImageRenderer alloc] initWithSize:all.size format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
-            CGContextSetInterpolationQuality(context.CGContext, kCGInterpolationHigh);
-            [[UIImage imageWithCGImage:soft] drawInRect:all];
-            NSArray *colors = @[(id)[UIColor colorWithWhite:0 alpha:shade.all].CGColor, (id)[UIColor colorWithWhite:0 alpha:MAX(shade.all, 0.5)].CGColor];
-            CGGradientRef dark = CGGradientCreateWithColors(space, (__bridge CFArrayRef)colors, NULL);
-            CGContextDrawLinearGradient(context.CGContext, dark, CGPointMake(0, all.size.height * 0.4), CGPointMake(0, all.size.height),
-                                        kCGGradientDrawsBeforeStartLocation);
-            CGGradientRelease(dark);
-        }];
-        CGImageRelease(soft);
-        CGContextRelease(small);
-        CGColorSpaceRelease(space);
-        dispatch_async(dispatch_get_main_queue(), ^{
-            if (!drawn || sg_backdropCover != cover) return;
-            sg_backdrop = drawn;
-            showBackdrop(YES);
-        });
+    readLight(cover, ^(SGRCoverLight *light) {
+        if (sg_backdropCover != cover) return;
+        sg_backdrop = light.page;
+        showBackdrop(YES);
     });
 }
 
@@ -389,27 +431,6 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
 
 - (UIImageView *)coverView { return _cover; }
 
-// The picture as a few pixels drawn up smooth, as the page behind is.
-static UIImage *outOfFocus(UIImage *image) {
-    uint8_t pixels[kSoft * kSoft * 4] = {0};
-    SGRHeroShade shade;
-    if (!image.CGImage || !soften(image.CGImage, pixels, &shade)) return nil;
-    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    CGContextRef small = CGBitmapContextCreate(pixels, kSoft, kSoft, 8, kSoft * 4, space, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
-    CGImageRef soft = small ? CGBitmapContextCreateImage(small) : NULL;
-    CGContextRelease(small);
-    CGColorSpaceRelease(space);
-    if (!soft) return nil;
-    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
-    format.scale = 1;
-    UIImage *drawn = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(96, 96) format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
-        CGContextSetInterpolationQuality(context.CGContext, kCGInterpolationHigh);
-        [[UIImage imageWithCGImage:soft] drawInRect:CGRectMake(0, 0, 96, 96)];
-    }];
-    CGImageRelease(soft);
-    return drawn;
-}
-
 // Over the whole cover, or for a small one with no larger to come, in the middle of what the header and the text leave.
 - (void)placePicture {
     CGSize all = _cover.bounds.size;
@@ -417,7 +438,6 @@ static UIImage *outOfFocus(UIImage *image) {
     CGFloat side = floor(MIN(kSquareMost, MIN(room, all.width * 0.62)));
     BOOL small = _settled && _picture && side >= kSquareLeast
         && _picture.size.width * _picture.scale < all.width * (self.traitCollection.displayScale ?: 3) * kLeastSharp;
-    if (small && !_soft) _soft = outOfFocus(_picture);
     UIImage *shown = small && _soft ? _soft : _picture;
     if (_cover.image != shown) {
         BOOL fades = self.window && _cover.image && !small != !_square.superview;
@@ -462,21 +482,22 @@ static UIImage *outOfFocus(UIImage *image) {
     BOOL other = image != _picture;
     _picture = image;
     _settled = settled;
-    if (other) {
-        _soft = nil;
-        [self readLight:image];
-    }
+    if (other) _soft = nil;
     [self placePicture];
+    if (!other || !image) return;
+    __weak SGRHomeHeroView *weakSelf = self;
+    readLight(image, ^(SGRCoverLight *light) {
+        SGRHomeHeroView *card = weakSelf;
+        if (!card || card.picture != image) return;
+        [card takeLight:light];
+    });
 }
 
-- (void)readLight:(UIImage *)image {
-    uint8_t pixels[kSoft * kSoft * 4] = {0};
-    SGRHeroShade shade;
-    // 144 pixels, drawn once for each picture.
-    if (image.CGImage && soften(image.CGImage, pixels, &shade)) {
-        _shade = (SGRHeroShade){MAX(shade.top, kLeastShade), MAX(shade.bottom, kLeastShade), shade.all};
-        [self paintShade];
-    }
+- (void)takeLight:(SGRCoverLight *)light {
+    _shade = (SGRHeroShade){MAX(light->shade.top, kLeastShade), MAX(light->shade.bottom, kLeastShade), light->shade.all};
+    [self paintShade];
+    _soft = light.soft;
+    if (_settled) [self placePicture];
 }
 
 - (void)paintShade {
@@ -735,8 +756,9 @@ static NSCache<NSString *, UIImage *> *sharpCovers(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         cache = [NSCache new];
-        cache.countLimit = 6;
-        cache.totalCostLimit = 24 * 1024 * 1024;
+        // A cover across an iPhone's page is about 5.5 MB: eight of them, so one swiped back to is there at once.
+        cache.countLimit = 8;
+        cache.totalCostLimit = 46 * 1024 * 1024;
     });
     return cache;
 }
