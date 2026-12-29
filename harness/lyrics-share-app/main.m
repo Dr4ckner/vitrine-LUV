@@ -64,6 +64,7 @@ SPTPlayerState *SGPlayerState(void) { return nil; }
 NSString *SGURIString(id uri) { return kSong; }
 @interface TestTrack : NSObject
 @property (nonatomic, copy) NSString *trackTitle, *artistName;
+@property (nonatomic, copy) NSDictionary *metadata;
 @end
 @implementation TestTrack
 @end
@@ -71,6 +72,7 @@ SPTPlayerTrack *SGKaraokeTrackFor(NSString *trackID) {
     TestTrack *track = [TestTrack new];
     track.trackTitle = @"Barco de Papel";
     track.artistName = @"Artista de Teste";
+    track.metadata = @{@"artist_name:1": @"Convidada"};
     return (SPTPlayerTrack *)track;
 }
 @implementation SGRPalette
@@ -202,6 +204,12 @@ static void writeCards(void) {
     }];
     NSArray<NSString *> *lines = @[@"Um barco de papel no quintal", @"Desceu a rua com a chuva", @"Levou meu nome escrito a giz", @"E um bilhete pra lua"];
     NSArray<UIImage *> *covers = @[SGRNowPlayingArtwork(NULL, NULL), white];
+    // Two lines, a title and artists too long for the usual type, and a word wider than the card at the largest size.
+    for (NSInteger look = 0; look < SGRCardLookCount; look++) {
+        UIImage *longest = SGRCardPicture(look, @[@"Evite passar pela minha rua", @"Extraordinariamente"], @"Um barco de papel pra voltar", @"Artista de Teste, Convidada", covers[0], SGRCardBackdrop(covers[0]),
+                                          SGRCardShade(SGRCardColorOf(covers[0]), 0.68, 1.2), (SGRCardType){44, UIFontWeightBlack, NSTextAlignmentLeft, 1});
+        [UIImagePNGRepresentation(longest) writeToFile:[documents() stringByAppendingFormat:@"/cartao-%ld-longo.png", (long)look] atomically:YES];
+    }
     for (NSUInteger i = 0; i < covers.count; i++) {
         UIColor *ground = SGRCardShade(SGRCardColorOf(covers[i]), 0.68, 1.2);
         for (NSInteger look = 0; look < SGRCardLookCount; look++) {

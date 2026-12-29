@@ -168,14 +168,25 @@ static void drawWords(NSAttributedString *words, CGRect box) {
     [words drawWithRect:box options:NSStringDrawingUsesLineFragmentOrigin context:nil];
 }
 
+// The font at which `text` fits `width`, no smaller than three quarters of `size`: past that its end gives way to an ellipsis.
+static UIFont *fontFitting(NSString *text, CGFloat size, UIFontWeight weight, CGFloat width) {
+    CGFloat least = size * 0.75;
+    UIFont *font = [UIFont systemFontOfSize:size weight:weight];
+    while (size - 0.5 >= least && [text sizeWithAttributes:@{NSFontAttributeName: font}].width > width) font = [UIFont systemFontOfSize:size -= 0.5 weight:weight];
+    return font;
+}
+
 // The song over its artist, 42 high.
 static void drawSong(NSString *title, NSString *artist, CGFloat x, CGFloat y, CGFloat width, UIColor *ink) {
     NSMutableParagraphStyle *oneLine = [NSMutableParagraphStyle new];
     oneLine.lineBreakMode = NSLineBreakByTruncatingTail;
-    [title drawInRect:CGRectMake(x, y, width, 22) withAttributes:@{
-        NSFontAttributeName: [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: ink, NSParagraphStyleAttributeName: oneLine}];
+    UIFont *over = fontFitting(title, 17, UIFontWeightSemibold, width), *under = fontFitting(artist, 15, UIFontWeightRegular, width);
+    // A smaller title stands down on the artist.
+    CGFloat down = 22 - MIN(22, ceil(over.lineHeight) + 1);
+    [title drawInRect:CGRectMake(x, y + down, width, 22) withAttributes:@{
+        NSFontAttributeName: over, NSForegroundColorAttributeName: ink, NSParagraphStyleAttributeName: oneLine}];
     [artist drawInRect:CGRectMake(x, y + 22, width, 20) withAttributes:@{
-        NSFontAttributeName: [UIFont systemFontOfSize:15], NSForegroundColorAttributeName: [ink colorWithAlphaComponent:0.8], NSParagraphStyleAttributeName: oneLine}];
+        NSFontAttributeName: under, NSForegroundColorAttributeName: [ink colorWithAlphaComponent:0.8], NSParagraphStyleAttributeName: oneLine}];
 }
 
 static NSDictionary *markType(UIColor *ink) {
@@ -438,6 +449,8 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
             });
         }
         default: {
+            // As tall as its lines, so only a word wider than the card makes them smaller.
+            while (type.size > kWordsLeast && widestWord(lines, type) > inside) type.size--;
             NSAttributedString *words = wordsOf(lines, ink, nil, type, 1);
             CGFloat top = kSide + kThumb + 20, high = heightOf(words, inside);
             return drawCard(top + high + 20 + kMark + kSide, type.square, ground, ^(CGContextRef context, CGRect card) {

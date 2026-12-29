@@ -75,7 +75,7 @@ static UIImage *pictureFor(NSArray<NSString *> *lines, CGFloat shape, BOOL squar
     type.shape = shape;
     type.square = square;
     type.picked = sgr_style.colored;
-    picture = SGRCardPicture(sgr_style.look, lines, track.trackTitle ?: @"", track.artistName ?: @"", cover, backdrop, sgr_style.ground, type);
+    picture = SGRCardPicture(sgr_style.look, lines, track.trackTitle ?: @"", SGRLyricsArtists(track), cover, backdrop, sgr_style.ground, type);
     style = sgr_style;
     last = key;
     return picture;
@@ -162,7 +162,7 @@ static void pickStyle(void) {
     SGRCardType type = style.type;
     type.shape = shapeOf(card);
     style.type = type;
-    SGRStyleLyricsCard(lines, track.trackTitle ?: @"", track.artistName ?: @"", cover, style, ^(SGRCardStyle *chosen) {
+    SGRStyleLyricsCard(lines, track.trackTitle ?: @"", SGRLyricsArtists(track), cover, style, ^(SGRCardStyle *chosen) {
         sgr_style = chosen.plain ? nil : chosen;
         if (!sgr_style) sgr_picture = nil;
         __block NSUInteger cards = 0;
