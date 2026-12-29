@@ -81,17 +81,30 @@ SPTPlayerTrack *SGKaraokeTrackFor(NSString *trackID) {
 @end
 
 
-// Tells run.sh that a page is on screen: an Intel Mac can take a minute to open the app, a new one a second.
-static void ready(NSString *page) {
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-        NSString *documents = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
-        [NSData.data writeToFile:[documents stringByAppendingPathComponent:[@"pronto-" stringByAppendingString:page]] atomically:YES];
-    });
-}
-
 static void each(UIView *view, void (^visit)(UIView *)) {
     visit(view);
     for (UIView *inner in view.subviews) each(inner, visit);
+}
+
+// Whether every small card of the editor has its picture; they come after the large one. YES on a page without them.
+static BOOL drawn(void) {
+    __block BOOL all = YES;
+    each(root.view.window, ^(UIView *view) {
+        if ([view isKindOfClass:NSClassFromString(@"SGRLyricsLookButton")] && ![view valueForKey:@"card"]) all = NO;
+    });
+    return all;
+}
+
+// Tells run.sh that a page is on screen: an Intel Mac can take a minute to open the app, a new one a second. The cards are
+// drawn off the main thread, so it waits for those too; run.sh gives up on a page whose cards never come.
+static void ready(NSString *page) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (!drawn()) {
+            ready(page);
+            return;
+        }
+        [NSData.data writeToFile:[NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:[@"pronto-" stringByAppendingString:page]] atomically:YES];
+    });
 }
 
 static void moveControls(UIView *page) {
