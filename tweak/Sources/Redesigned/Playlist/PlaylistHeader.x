@@ -601,6 +601,13 @@ static NSString *modelString(id model, NSString *name) {
     return [value isKindOfClass:NSString.class] ? value : nil;
 }
 
+static NSURL *modelLink(id model) {
+    SEL sel = NSSelectorFromString(@"playlistURL");
+    if (![model respondsToSelector:sel]) return nil;
+    id value = ((id (*)(id, SEL))objc_msgSend)(model, sel);
+    return [value isKindOfClass:NSURL.class] ? value : nil;
+}
+
 static BOOL modelFlag(id model, NSString *name, BOOL fallback) {
     SEL sel = NSSelectorFromString(name);
     if (![model respondsToSelector:sel]) return fallback;
@@ -1532,6 +1539,7 @@ static void applyHeader(UIView *layout) {
             box.view = hero;
             objc_setAssociatedObject(tracks, &kListHeroKey, box, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
+        SGRMatchFit(headerVC, block, hero.picture, modelString(model, @"playlistName"), modelLink(model));
     } else if (drawn) {
         // Spotify has no cover for these pages; one is drawn here (PlaylistLiked.x). An artist's photo still being
         // fetched lays the header out again when it is in, and the page waits for it as a playlist's does for its cover.

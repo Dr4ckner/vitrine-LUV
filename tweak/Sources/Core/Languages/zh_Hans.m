@@ -2972,5 +2972,7 @@ const char *const SGLanguage_zh_Hans[] = {
     "Could not save the translations", "无法保存翻译",
     "Could not translate songs", "无法翻译歌曲",
     "Could not read reply", "无法读取回复",
+    "You made a Blend.", "你们创建了 Blend。",
+    "Show the Blend stories", "显示 Blend 快拍",
     0,
 };

@@ -2972,5 +2972,7 @@ const char *const SGLanguage_nl[] = {
     "Could not save the translations", "Vertalingen niet bewaard",
     "Could not translate songs", "Nummers niet vertaald",
     "Could not read reply", "Antwoord niet leesbaar",
+    "You made a Blend.", "Jullie hebben een Blend.",
+    "Show the Blend stories", "Toon de Blend-verhalen",
     0,
 };

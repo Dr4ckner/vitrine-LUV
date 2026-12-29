@@ -16,6 +16,8 @@
 //                       headers have none of: their pictures, and each header's height made room for one
 //     PlaylistRows.x    the track rows on the field with no surface of their own, rounded artwork, a
 //                       hairline between them, and the curation pills collapsed unless Glass playlist chips is on
+//     Match.x           a Match, the playlist made for two: the circles of its cover move (MatchCircles.m), a tap on them opens
+//                       Spotify's stories of it, and they open by themselves the first time
 //     PlaylistMenu.x    Sort, Mix and Select, the curation pills the ⋯ menu does not already offer,
 //                       put on that menu's own sheet
 //
@@ -78,6 +80,9 @@ UIViewController *SGRPlaylistHeaderOf(UIView *view);
 @end
 
 NSString *SGRPlaylistFormatListType(UIViewController *headerVC);
+// Match.x. The header of a playlist with a cover was laid out, the cover drawn in `picture`: for a Match its circles move and
+// a tap on them opens the stories. Does nothing for any other playlist.
+void SGRMatchFit(UIViewController *header, UIView *block, UIImageView *picture, NSString *name, NSURL *link);
 BOOL SGRPlaylistIsLikedSongs(UIViewController *headerVC);
 // The page `view` is on -- FTPViewController's own view, the one the field and the pinned ⋯ belong to --
 // or nil when it is on no playlist page.

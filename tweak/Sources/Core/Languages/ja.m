@@ -2972,5 +2972,7 @@ const char *const SGLanguage_ja[] = {
     "Could not save the translations", "翻訳を保存できませんでした",
     "Could not translate songs", "曲を翻訳できませんでした",
     "Could not read reply", "応答を読み取れませんでした",
+    "You made a Blend.", "Blendができました。",
+    "Show the Blend stories", "Blendのストーリーを表示",
     0,
 };
