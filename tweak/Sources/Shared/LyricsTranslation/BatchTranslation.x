@@ -344,7 +344,7 @@ static void filterCandidateSongs(NSArray<NSString *> *trackIDs, NSString *target
 // What a batch left out, nil for nothing. `why` stands in for the count of songs not translated, which the title has too.
 static NSString *missedText(NSUInteger untranslated, NSString *why, NSUInteger partly, NSUInteger unloaded, BOOL cut) {
     NSMutableArray<NSString *> *parts = [NSMutableArray array];
-    if (untranslated) [parts addObject:why ? SGL(why) : [NSString stringWithFormat:SGL(@"%lu not translated"), (unsigned long)untranslated]];
+    if (untranslated) [parts addObject:why ? SGLyricsErrorText(why) : [NSString stringWithFormat:SGL(@"%lu not translated"), (unsigned long)untranslated]];
     if (partly) [parts addObject:[NSString stringWithFormat:SGL(@"%lu partly translated"), (unsigned long)partly]];
     if (unloaded) [parts addObject:[NSString stringWithFormat:SGL(@"lyrics of %lu did not load"), (unsigned long)unloaded]];
     if (cut) [parts addObject:SGL(@"some songs did not load")];
@@ -357,7 +357,7 @@ static void showBatchErrorAlert(NSString *error) {
     dispatch_async(dispatch_get_main_queue(), ^{
         NSString *title = SGL(SGLyricsErrorTitle(error));
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
-                                                                       message:SGL(error) preferredStyle:UIAlertControllerStyleAlert];
+                                                                       message:SGLyricsErrorText(error) preferredStyle:UIAlertControllerStyleAlert];
         if ([error hasPrefix:@"Download "]) {
             [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
             UIAlertAction *open = [UIAlertAction actionWithTitle:SGL(@"Open Settings") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {

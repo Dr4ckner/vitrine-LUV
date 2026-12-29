@@ -363,6 +363,7 @@ void SGPlayerRememberSpeedPitchChanged(BOOL on) {}
 BOOL SGSingButtonShown(void) { return YES; }
 BOOL SGKaraokeInAnotherLanguage(NSArray<SGKaraokeLine *> *lines, NSString *language) { return NO; }
 NSString *SGLyricsErrorTitle(NSString *error) { return @"Translation Failed"; }
+NSString *SGLyricsErrorText(NSString *error) { return error; }
 @implementation SGSponsorBlockOverlay
 + (void)attachToSlider:(UIView *)slider {}
 + (void)sliderLaidOut:(UIView *)slider {}

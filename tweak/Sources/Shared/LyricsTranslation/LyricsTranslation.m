@@ -640,6 +640,106 @@ NSArray<NSString *> *SGAITranslationsIn(NSString *provider, id root, NSInteger s
     return nil;
 }
 
+// Every sentence a translation can fail with, here and in OnDeviceTranslation.swift, as it is before the names and numbers
+// are in it. The first that fits is taken, so one that holds another comes before it.
+static NSString *const kErrorForms[] = {
+    @"%@ timed out. Try a longer wait or a faster model in Vitrine settings > API keys.",
+    @"%@ timed out. Try a longer wait in Vitrine settings > API keys.",
+    @"%@ could not be reached.",
+    @"%@ turned the key down. Check it in Vitrine settings > API keys.",
+    @"%@ turned the key down: %@",
+    @"%@ did not take the request: %@. This model may be retired; choose another model in Vitrine settings > API keys.",
+    @"%@ did not take the request: %@",
+    @"%@ did not take the request (%ld).",
+    @"The selected model was not found on %@. Choose an active model in Vitrine settings > API keys.",
+    @"%@'s limit for this key is reached for now. Wait a moment, or switch to a lighter model in Vitrine settings > API keys.",
+    @"%@'s limit for this key is reached for now. Wait a moment and try again.",
+    @"%@'s quota for this key is used up for this billing period.",
+    @"%@ is busy experiencing high demand for this model right now. Try again in a moment, or choose another model in Vitrine settings > API keys.",
+    @"%@ is busy right now. Try again in a minute, or choose another model in Vitrine settings > API keys.",
+    @"%@ is busy right now. Try again in a minute.",
+    @"%@ did not answer (%ld).",
+    @"%@ did not translate the song (%ld).",
+    @"%@ answered %lu lines for the song's %lu. Try again.",
+    @"%@'s answer could not be read. Try again.",
+    @"%@'s filters blocked this song's lyrics.",
+    @"The song is too long for one answer from %@.",
+    @"%@ declined to translate the song.",
+    @"%@ stopped because its answer repeated published lyrics.",
+    @"%@ stopped before translating the song (%@).",
+    @"%@ stopped early",
+    @"%@ translated %lu of %lu songs",
+    @"%@ cannot translate into this language.",
+    @"%@ cannot translate into %@.",
+    @"%@ named no songs. Try other words.",
+    @"Add a %@ API key and choose a model in Vitrine settings > API keys first.",
+    @"Add a %@ API key in Vitrine settings > API keys first.",
+    @"Set up %@ in Vitrine settings",
+    @"Invalid server URL",
+    @"The server URL is invalid. Check it in Vitrine settings > API keys.",
+    @"Translating on this iPhone needs iOS 26.",
+    @"The song's language could not be told from its words.",
+    @"The song is already in %@.",
+    @"Apple's Translate does not translate %@ into %@.",
+    @"Download %@ and %@ in Settings > Apps > Translate > Languages, then try again.",
+    @"Apple's Translate could not translate the song (%@).",
+    @"Apple Intelligence needs iOS 26.",
+    @"Apple Intelligence left %lu of the song's %lu lines untranslated. Ask again to try those lines once more.",
+    @"Apple Intelligence declined to translate this song's lyrics.",
+    @"The song is too long for Apple Intelligence.",
+    @"Apple Intelligence does not work in this language.",
+    @"Apple Intelligence could not translate the song (%@).",
+};
+
+static NSRegularExpression *specifiers(void) {
+    static NSRegularExpression *found;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ found = [NSRegularExpression regularExpressionWithPattern:@"%(?:@|l[ud])" options:0 error:nil]; });
+    return found;
+}
+
+// The names and numbers `error` has where `form` has its specifiers, nil when it is another sentence.
+static NSArray<NSString *> *valuesIn(NSString *error, NSString *form) {
+    NSMutableString *pattern = [NSMutableString stringWithString:@"^"];
+    NSUInteger from = 0;
+    for (NSTextCheckingResult *place in [specifiers() matchesInString:form options:0 range:NSMakeRange(0, form.length)]) {
+        [pattern appendString:[NSRegularExpression escapedPatternForString:[form substringWithRange:NSMakeRange(from, place.range.location - from)]]];
+        [pattern appendString:[form characterAtIndex:place.range.location + 1] == '@' ? @"(.+?)" : @"(-?[0-9]+)"];
+        from = NSMaxRange(place.range);
+    }
+    [pattern appendString:[NSRegularExpression escapedPatternForString:[form substringFromIndex:from]]];
+    [pattern appendString:@"$"];
+    NSRegularExpression *sentence = [NSRegularExpression regularExpressionWithPattern:pattern options:NSRegularExpressionDotMatchesLineSeparators error:nil];
+    NSTextCheckingResult *match = [sentence firstMatchInString:error options:0 range:NSMakeRange(0, error.length)];
+    if (!match) return nil;
+    NSMutableArray<NSString *> *values = [NSMutableArray array];
+    for (NSUInteger i = 1; i < match.numberOfRanges; i++) [values addObject:[error substringWithRange:[match rangeAtIndex:i]]];
+    return values;
+}
+
+// Put in one by one, never as a format: a value can be a server's own words, with a % in them.
+static NSString *filledIn(NSString *form, NSArray<NSString *> *values) {
+    NSMutableString *text = [NSMutableString string];
+    NSUInteger from = 0, next = 0;
+    for (NSTextCheckingResult *place in [specifiers() matchesInString:form options:0 range:NSMakeRange(0, form.length)]) {
+        if (next >= values.count) break;
+        [text appendString:[form substringWithRange:NSMakeRange(from, place.range.location - from)]];
+        [text appendString:values[next++]];
+        from = NSMaxRange(place.range);
+    }
+    [text appendString:[form substringFromIndex:from]];
+    return text;
+}
+
+NSString *SGLyricsErrorText(NSString *error) {
+    if (!error.length) return error;
+    for (NSUInteger i = 0; i < sizeof(kErrorForms) / sizeof(kErrorForms[0]); i++) {
+        NSArray<NSString *> *values = valuesIn(error, kErrorForms[i]);
+        if (values) return filledIn(SGL(kErrorForms[i]), values);
+    }
+    return SGL(error);
+}
+
 NSString *SGLyricsErrorTitle(NSString *error) {
     if (!error.length) return @"Translation Failed";
     if ([error hasPrefix:@"Download "]) return @"Language Not Downloaded";
@@ -800,8 +900,9 @@ static void machineSong(const SGAIProvider *p, NSString *key, NSArray<NSString *
                         void (^done)(NSArray<NSString *> *translations, NSString *error, BOOL everySong)) {
     NSString *target = machineTarget(p, languageTag);
     if (!target) {
-        NSString *language = languageTag.length ? englishName(languageTag) : nil;
-        NSString *problem = [NSString stringWithFormat:@"%@ cannot translate into %@.", p->name, language ?: @"this language"];
+        NSString *language = languageTag.length ? [NSLocale.currentLocale localizedStringForLocaleIdentifier:languageTag] ?: languageTag : nil;
+        NSString *problem = language ? [NSString stringWithFormat:@"%@ cannot translate into %@.", p->name, language]
+                                     : [NSString stringWithFormat:@"%@ cannot translate into this language.", p->name];
         dispatch_async(dispatch_get_main_queue(), ^{ done(nil, problem, YES); });
         return;
     }
@@ -939,13 +1040,13 @@ NSString *SGAIProviderName(NSString *tag) {
 
 NSString *SGAIProviderProblem(NSString *tag) {
     const SGAIProvider *p = providerFor(tag);
-    return p && !ready(p) ? notReady(p) : nil;
+    return p && !ready(p) ? SGLyricsErrorText(notReady(p)) : nil;
 }
 
 void SGAIAskForList(NSString *tag, NSString *prompt, NSUInteger count, NSString *things, void (^done)(NSArray<NSString *> *list, NSString *error)) {
     const SGAIProvider *p = providerFor(tag);
     if (!ready(p)) {
-        done(nil, notReady(p));
+        done(nil, SGLyricsErrorText(notReady(p)));
         return;
     }
     NSString *key = storedSecret(p, kKeyAccount), *modelID = model(p);
@@ -961,7 +1062,7 @@ void SGAIAskForList(NSString *tag, NSString *prompt, NSUInteger count, NSString 
         if (!problem && !list.count) problem = [NSString stringWithFormat:@"%@ named no %@. Try other words.", speaker(p), things];
         // Not `problem`: it can hold the server's own words, which can repeat what was asked.
         SGLog(@"ai: %@ named %lu %@, status %ld", p->tag, (unsigned long)list.count, things, (long)status);
-        dispatch_async(dispatch_get_main_queue(), ^{ done(problem ? nil : list, problem); });
+        dispatch_async(dispatch_get_main_queue(), ^{ done(problem ? nil : list, SGLyricsErrorText(problem)); });
     });
 }
 

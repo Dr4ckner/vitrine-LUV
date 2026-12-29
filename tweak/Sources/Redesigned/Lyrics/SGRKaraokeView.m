@@ -1436,7 +1436,7 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
             BOOL needsDownload = [source.by isEqualToString:SGTranslatedOnDevice] && [error hasPrefix:@"Download "];
             NSString *title = SGL(translations ? @"Partly Translated" : SGLyricsErrorTitle(error));
             UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
-                                                                           message:SGL(error) preferredStyle:UIAlertControllerStyleAlert];
+                                                                           message:SGLyricsErrorText(error) preferredStyle:UIAlertControllerStyleAlert];
             // Over the player, which is dark whatever the system's appearance.
             if (needsDownload) {
                 [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];

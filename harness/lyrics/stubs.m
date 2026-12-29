@@ -74,6 +74,7 @@ BOOL SGKaraokeInAnotherLanguage(NSArray<SGKaraokeLine *> *lines, NSString *langu
 }
 // The harness's translators never fail, so the alert's title is never read.
 NSString *SGLyricsErrorTitle(NSString *error) { return @"Translation Failed"; }
+NSString *SGLyricsErrorText(NSString *error) { return error; }
 void SGLyricsTranslateWithAI(NSString *trackID, NSArray<SGKaraokeLine *> *lines, NSString *languageTag,
                              void (^done)(NSArray<NSString *> *translations, NSString *error)) {
     NSMutableArray<NSString *> *translations = [NSMutableArray array];
