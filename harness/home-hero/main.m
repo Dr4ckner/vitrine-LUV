@@ -25,6 +25,7 @@ extern CFTimeInterval HarnessTime[SGRHomeProbeCount];
 void HarnessProfileStart(void);   // profile.m
 void HarnessProfileEnd(void);
 static NSUInteger sectionsMeasured;
+static NSMutableDictionary<NSString *, NSNumber *> *layoutTime;
 
 static BOOL word(NSString *word) { return [NSProcessInfo.processInfo.arguments containsObject:word]; }
 
@@ -429,7 +430,7 @@ NAMED("_TtC19Home_FunkisPageImpl20FunkisViewController") @interface HomeControll
     NSMutableArray<UIView *> *parts = [NSMutableArray arrayWithObject:face];
     for (NSString *name in @[@"Tudo", @"Música", @"Podcasts"]) {
         UIButtonConfiguration *look = [name isEqualToString:@"Tudo"] ? UIButtonConfiguration.filledButtonConfiguration : UIButtonConfiguration.grayButtonConfiguration;
-        if (@available(iOS 26.0, *)) if (parts.count > 1) look = [UIButtonConfiguration glassButtonConfiguration];
+        if (@available(iOS 26.0, *)) if (parts.count > 1 && !word(@"no-chips")) look = [UIButtonConfiguration glassButtonConfiguration];
         look.title = name;
         look.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
         look.buttonSize = UIButtonConfigurationSizeSmall;
@@ -488,6 +489,7 @@ static const CFTimeInterval kSwipe = 0.25, kRest = 0.45, kSwiping = 12;
         if (took > 1 / 60.0) self->_late++;
     });
     CFRunLoopAddObserver(CFRunLoopGetMain(), _observer, kCFRunLoopCommonModes);
+    [layoutTime removeAllObjects];
     if (word(@"profile")) HarnessProfileStart();
     _start = CACurrentMediaTime();
     // repeats: every frame of a swipe moves the shelf; ends after kSwiping
@@ -501,6 +503,9 @@ static const CFTimeInterval kSwipe = 0.25, kRest = 0.45, kSwiping = 12;
         CFRunLoopObserverInvalidate(_observer);
         CFRelease(_observer);
         [self tell];
+        for (NSString *owner in [[layoutTime keysSortedByValueUsingSelector:@selector(compare:)] reverseObjectEnumerator]) {
+            if (layoutTime[owner].doubleValue > 0.002) NSLog(@"[harness]   laid out %@, %.1f ms", owner, layoutTime[owner].doubleValue * 1000);
+        }
         if (word(@"profile")) HarnessProfileEnd();
         self.done();
         return;
@@ -545,6 +550,31 @@ static const CFTimeInterval kSwipe = 0.25, kRest = 0.45, kSwiping = 12;
 }
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
     [NSURLProtocol registerClass:Network.class];
+    if (word(@"no-play")) class_replaceMethod(NSClassFromString(@"SGRHomeHeroPlay"), @selector(layoutSubviews), imp_implementationWithBlock(^(UIView *play) {}), "v@:");
+    if (word(@"profile")) {
+        // Whose layout the commits do: the outermost pass, by what the view stands in.
+        SEL selector = @selector(layoutSublayersOfLayer:);
+        Method method = class_getInstanceMethod(UIView.class, selector);
+        void (*theirs)(id, SEL, CALayer *) = (void (*)(id, SEL, CALayer *))method_getImplementation(method);
+        method_setImplementation(method, imp_implementationWithBlock(^(UIView *view, CALayer *layer) {
+            static int depth;
+            CFTimeInterval began = CACurrentMediaTime();
+            depth++;
+            theirs(view, selector, layer);
+            if (--depth) return;
+            CFTimeInterval took = CACurrentMediaTime() - began;
+            NSString *owner = nil;
+            for (UIView *v = view; v && !owner; v = v.superview) {
+                if ([v isKindOfClass:Shelf.class]) owner = @"a shelf";
+                else if ([v isKindOfClass:UITabBar.class]) owner = @"the tab bar";
+                else if ([v isKindOfClass:HeaderView.class]) owner = @"the filters";
+                else if ([NSStringFromClass(v.class) isEqualToString:@"SGRHomeHeroPlay"]) owner = @"Play";
+            }
+            owner = [NSString stringWithFormat:@"%@: %@", owner ?: @"elsewhere", NSStringFromClass(view.class)];
+            if (!layoutTime) layoutTime = [NSMutableDictionary dictionary];
+            layoutTime[owner] = @([layoutTime[owner] doubleValue] + took);
+        }));
+    }
     if (word(@"rtl")) UIView.appearance.semanticContentAttribute = UISemanticContentAttributeForceRightToLeft;
     HomeController *home = [HomeController new];
     self.window = [[HarnessWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
@@ -565,6 +595,7 @@ static const CFTimeInterval kSwipe = 0.25, kRest = 0.45, kSwiping = 12;
         NSArray *names = @[@"Início", @"Buscar", @"Biblioteca", @"Criar"], *symbols = @[@"house.fill", @"magnifyingglass", @"books.vertical", @"plus"];
         for (NSUInteger i = 0; i < 4; i++) pages[i].tabBarItem = [[UITabBarItem alloc] initWithTitle:names[i] image:[UIImage systemImageNamed:symbols[i]] tag:(NSInteger)i];
         tabs.viewControllers = pages;
+        if (word(@"no-bar")) tabs.tabBar.hidden = YES;
         tabs.tabBar.tintColor = [UIColor colorWithRed:0.12 green:0.84 blue:0.38 alpha:1];
         self.window.rootViewController = tabs;
     }

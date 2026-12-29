@@ -49,6 +49,14 @@ page() {
 page swipes swipes
 page swipes-profile swipes profile
 page swipes-off swipes -spotifyglass.redesign.home.hero NO
+if [ "${1:-}" = swipes ]; then
+    # What each pane of glass over the covers adds.
+    page swipes-no-play swipes no-play
+    page swipes-no-chips swipes no-chips
+    page swipes-no-bar swipes no-bar
+    page swipes-no-glass swipes no-play no-chips no-bar
+    page swipes-again swipes
+fi
 [ "${1:-}" != swipes ] || exit $status
 page first
 page second second
