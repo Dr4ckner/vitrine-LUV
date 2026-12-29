@@ -57,6 +57,7 @@ static char kMatchKey, kMoreKey, kListKey, kPictureKey;
 @property (nonatomic, strong) id action;
 - (void)begin;
 - (void)sheetUp;
+- (void)hideOwn:(UIViewController *)sheet;
 - (void)found;
 - (void)storiesUp;
 - (void)end;
@@ -380,6 +381,11 @@ static BOOL mayHoldSheet(UIViewController *presented) {
     self.container.userInteractionEnabled = NO;
 }
 
+// While it is being read; once it is let go, or shown because it had no such row, `sheet` is no longer it.
+- (void)hideOwn:(UIViewController *)sheet {
+    if (self.sheet && !self.ran && sheetIn(self.sheet) == sheet) [self hideSheet];
+}
+
 - (void)putStage {
     if (self.stage) return;
     self.stage = [[SGRMatchStage alloc] initOver:self.match];
@@ -533,6 +539,20 @@ static BOOL mayHoldSheet(UIViewController *presented) {
 }
 %end
 
+// Its container is there from its first appearance call on, before a frame is drawn; right after the call that presents it, it
+// may not be yet, and the sheet was seen over the grown circles (simulator, iOS 26.5, 2026-12-29).
+%hook _TtC24ContextMenu_InternalImpl25ContextMenuViewController
+- (void)viewWillAppear:(BOOL)animated {
+    %orig;
+    [sg_opening hideOwn:(UIViewController *)self];
+}
+
+- (void)viewDidLayoutSubviews {
+    %orig;
+    [sg_opening hideOwn:(UIViewController *)self];
+}
+%end
+
 static void noteAction(id action) {
     SGRMatchOpening *opening = sg_opening;
     if (!opening || opening.action) return;
@@ -559,5 +579,8 @@ static void noteAction(id action) {
     // Only the two who have the Match can open its stories, so this class alone has them.
     Class action = NSClassFromString(@"_TtC21Blend_BlendEntityImpl31BEPresentStoryContextMenuAction");
     if (action) { %init(SGRMatchStories, SGRMatchStoryAction = action); }
-    SGRequireClasses(@[@"_TtC21Blend_BlendEntityImpl31BEPresentStoryContextMenuAction"]);
+    SGRequireClasses(@[
+        @"_TtC21Blend_BlendEntityImpl31BEPresentStoryContextMenuAction",
+        @"_TtC24ContextMenu_InternalImpl25ContextMenuViewController",
+    ]);
 }

@@ -29,26 +29,29 @@ xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --ba
 xcrun simctl install "$udid" harness/playlist/build/PlaylistHarness.app
 
 status=0
-# page <name> <word>...: the app opened with those words, filmed, its picture at the end and its log.
+# page <name> <word>...: the app opened with those words, its picture at the end and its log. Three are filmed: it slows the
+# simulator down, and the rest show nothing that these do not.
 page() {
-    local name=$1 film
+    local name=$1 film=""
     shift
-    xcrun simctl io "$udid" recordVideo --codec h264 --force "$OUT/$name.mp4" >/dev/null 2>&1 &
-    film=$!
-    sleep 2
+    case $name in still|first|tap)
+        xcrun simctl io "$udid" recordVideo --codec h264 --force "$OUT/$name.mp4" >/dev/null 2>&1 &
+        film=$!
+        sleep 2 ;;
+    esac
     xcrun simctl launch --terminate-running-process --stderr="$OUT/$name.txt" "$udid" "$ID" match "$@" >/dev/null
-    for _ in $(seq 90); do
+    for _ in $(seq 60); do
         if grep -F "[harness] done" "$OUT/$name.txt" >/dev/null 2>&1; then break; fi
         sleep 1
     done
     xcrun simctl io "$udid" screenshot "$OUT/$name.png" 2>/dev/null
-    kill -INT "$film" && wait "$film" || true
+    if [ -n "$film" ]; then kill -INT "$film" && wait "$film" || true; fi
     grep -F "[harness]" "$OUT/$name.txt" | sed "s/^.*\[harness\]/$name:/" | tee -a "$OUT/result.txt" || true
     grep -F "[harness] done" "$OUT/$name.txt" >/dev/null || { echo "failed: $name did not finish" | tee -a "$OUT/result.txt"; status=1; }
     ! grep -F "[harness] WRONG" "$OUT/$name.txt" >/dev/null || status=1
 }
 page still still
-page first
+page first first
 page tap tap
 page norow norow
 page photo photo

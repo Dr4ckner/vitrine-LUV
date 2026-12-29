@@ -23,7 +23,7 @@ static void at(NSTimeInterval seconds, dispatch_block_t block) {
 
 static __weak UIViewController *sg_page;
 static NSInteger sg_stories, sg_sheets;
-static BOOL sg_underSheet;
+static BOOL sg_underSheet, sg_seen;
 
 @interface SGHStories : UIViewController @end
 @implementation SGHStories
@@ -90,6 +90,22 @@ static UIView *stage(void) {
     return SGFirstView(sg_page.view.window, ^BOOL(UIView *v) { return [NSStringFromClass(v.class) isEqualToString:@"SGRMatchStage"]; });
 }
 
+static BOOL tapped(void) { return word(@"tap") || word(@"norow") || word(@"photo"); }
+
+// Before the page's first pass, which asks whether this Match was opened before.
+__attribute__((constructor(101))) static void opened(void) {
+    if (!word(@"match")) return;
+    BOOL before = tapped() || word(@"still");
+    [NSUserDefaults.standardUserDefaults setObject:before ? @{@"harness": @[@"spotify:playlist:harness"]} : @{} forKey:@"spotifyglass.redesign.match.opened"];
+}
+
+// Whether Spotify's sheet was ever on screen while the circles were grown over the page.
+static void watchSheet(CFTimeInterval until) {
+    UIViewController *up = sg_page.presentedViewController;
+    if (stage() && [NSStringFromClass(up.class) containsString:@"ContextMenu"] && up.viewIfLoaded.window && up.presentationController.containerView.alpha > 0) sg_seen = YES;
+    if (CACurrentMediaTime() < until) at(0.02, ^{ watchSheet(until); });
+}
+
 void SGHMatchScript(UIViewController *page, UIView *block, UIScrollView *list) {
     sg_page = page;
     static SGHSheet *sheet;
@@ -98,12 +114,14 @@ void SGHMatchScript(UIViewController *page, UIView *block, UIScrollView *list) {
     UIControl *more = (UIControl *)SGRFindByIdentifier(block, @"Components.UI.ContextMenuButton*", NULL);
     [more addTarget:sheet action:@selector(opened) forControlEvents:UIControlEventTouchUpInside];
 
-    BOOL tap = word(@"tap") || word(@"norow") || word(@"photo"), first = !tap && !word(@"still");
-    [NSUserDefaults.standardUserDefaults setObject:first ? @{} : @{@"harness": @[@"spotify:playlist:harness"]} forKey:@"spotifyglass.redesign.match.opened"];
+    BOOL tap = tapped();
     // The mock's page starts before its header is where it ends up.
     if (word(@"scrolled")) at(0.8, ^{ list.contentOffset = CGPointMake(0, 200); });
 
-    at(1, ^{
+    watchSheet(CACurrentMediaTime() + 5);
+
+    // The first time, before the stories come up by themselves.
+    at(tap || word(@"still") ? 2 : 1, ^{
         UIView *circles = named(@"SGRMatchCircles"), *element = named(@"SGRMatchElement");
         check((circles != nil) == !word(@"photo"), circles ? @"the circles are drawn" : @"the cover is left as it is");
         check(element && !element.hidden && element.frame.size.width > 100 && element.accessibilityLabel.length, [NSString stringWithFormat:@"what VoiceOver finds is at %@", NSStringFromCGRect(element.frame)]);
@@ -124,9 +142,7 @@ void SGHMatchScript(UIViewController *page, UIView *block, UIScrollView *list) {
         [element accessibilityActivate];
         check((stage() != nil), @"the circles grow at once");
     });
-    // How the first second and a half look, for the pictures.
-    at(1.9, ^{ if (tap) NSLog(@"[harness] grown"); });
-    at(5.5, ^{
+    at(7, ^{
         UIViewController *up = page.presentedViewController;
         if (word(@"norow")) {
             check(sg_stories == 0 && [NSStringFromClass(up.class) containsString:@"ContextMenu"], @"with no row for the stories, Spotify's sheet is up");
@@ -137,6 +153,8 @@ void SGHMatchScript(UIViewController *page, UIView *block, UIScrollView *list) {
             check(sg_stories == 1 && [up isKindOfClass:SGHStories.class], [NSString stringWithFormat:@"the stories opened %ld times, %@ is up", (long)sg_stories, NSStringFromClass(up.class)]);
             check(!sg_underSheet, @"once Spotify's sheet had gone");
         }
+        // With no such row the sheet is shown as the circles go.
+        if (!word(@"norow")) check(!sg_seen, @"Spotify's sheet was not seen");
         check(stage() == nil, @"the grown circles are gone");
         if (word(@"still") || word(@"scrolled") || word(@"norow")) {
             NSLog(@"[harness] done");
