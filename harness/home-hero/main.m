@@ -467,7 +467,9 @@ NAMED("_TtC19Home_FunkisPageImpl20FunkisViewController") @interface HomeControll
     CFTimeInterval _time[SGRHomeProbeCount];
     CFRunLoopObserverRef _observer;
 }
-static const CFTimeInterval kSwipe = 0.25, kRest = 0.45, kSwiping = 12;
+static const CFTimeInterval kSwipe = 0.25, kRest = 0.45;
+// `long` is for the script's sample, which takes seconds to begin.
+static CFTimeInterval swiping(void) { return word(@"long") ? 45 : 12; }
 - (void)start {
     memcpy(_calls, HarnessCalls, sizeof(_calls));
     memcpy(_time, HarnessTime, sizeof(_time));
@@ -487,13 +489,13 @@ static const CFTimeInterval kSwipe = 0.25, kRest = 0.45, kSwiping = 12;
     });
     CFRunLoopAddObserver(CFRunLoopGetMain(), _observer, kCFRunLoopCommonModes);
     _start = CACurrentMediaTime();
-    // repeats: every frame of a swipe moves the shelf; ends after kSwiping
+    // repeats: every frame of a swipe moves the shelf; ends after swiping()
     _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick)];
     [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
 }
 - (void)tick {
     CFTimeInterval at = CACurrentMediaTime() - _start;
-    if (at >= kSwiping) {
+    if (at >= swiping()) {
         [_link invalidate];
         CFRunLoopObserverInvalidate(_observer);
         CFRelease(_observer);
