@@ -15,7 +15,7 @@ xcrun clang -fobjc-arc -O1 -g -Wall -Werror -target arm64-apple-ios18.0-macabi \
 echo "built ../build/download"
 # The checks that need no network, each in a home of its own: one leaves a model that another must not find.
 [ $# = 0 ] || exit 0
-for check in combined dev drops; do
+for check in combined dev drops refused; do
     rm -rf "../build/download-home/$check"
     mkdir -p "../build/download-home/$check"
     CFFIXED_USER_HOME="$PWD/../build/download-home/$check" ../build/download "$check"
