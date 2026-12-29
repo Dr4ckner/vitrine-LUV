@@ -1,0 +1,38 @@
+name: Test the translation errors (test branch)
+
+on:
+  push:
+    branches: ['claude/madrugada-2026-12-29-traducao-teste']
+
+permissions:
+  contents: read
+
+jobs:
+  # The checks of harness/lyrics-translation, built for this Intel Mac, which runs no arm64 program.
+  mac:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+      - run: |
+          sed -i '' 's/-target arm64-/-target x86_64-/' harness/lyrics-translation/build.sh
+          sh harness/lyrics-translation/build.sh
+
+  texts:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+      - run: ./scripts/sim-translation-errors.sh
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: translation-errors
+          path: out/errors/
+          retention-days: 14
