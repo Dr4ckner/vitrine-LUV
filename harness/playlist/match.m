@@ -106,8 +106,9 @@ static void watchSheet(CFTimeInterval until) {
     if (CACurrentMediaTime() < until) at(0.02, ^{ watchSheet(until); });
 }
 
-void SGHMatchScript(UIViewController *page, UIView *block, UIScrollView *list) {
-    sg_page = page;
+static void play(UIViewController *page, UIView *block, UIScrollView *list) {
+    // The page's pass once it is on screen.
+    [block.superview setNeedsLayout];
     static SGHSheet *sheet;
     sheet = [SGHSheet new];
     sheet.actions = @[[_TtC21Blend_BlendEntityImpl31BEPresentStoryContextMenuAction new]];
@@ -118,7 +119,7 @@ void SGHMatchScript(UIViewController *page, UIView *block, UIScrollView *list) {
     // The mock's page starts before its header is where it ends up.
     if (word(@"scrolled")) at(0.8, ^{ list.contentOffset = CGPointMake(0, 200); });
 
-    watchSheet(CACurrentMediaTime() + 5);
+    watchSheet(CACurrentMediaTime() + 8);
 
     // The first time, before the stories come up by themselves.
     at(tap || word(@"still") ? 2 : 1, ^{
@@ -142,7 +143,7 @@ void SGHMatchScript(UIViewController *page, UIView *block, UIScrollView *list) {
         [element accessibilityActivate];
         check((stage() != nil), @"the circles grow at once");
     });
-    at(7, ^{
+    at(9, ^{
         UIViewController *up = page.presentedViewController;
         if (word(@"norow")) {
             check(sg_stories == 0 && [NSStringFromClass(up.class) containsString:@"ContextMenu"], @"with no row for the stories, Spotify's sheet is up");
@@ -168,4 +169,14 @@ void SGHMatchScript(UIViewController *page, UIView *block, UIScrollView *list) {
             NSLog(@"[harness] done");
         });
     });
+}
+
+// From when the app is in front: a slow simulator takes seconds to bring it there, which the times above are not for.
+void SGHMatchScript(UIViewController *page, UIView *block, UIScrollView *list) {
+    sg_page = page;
+    __block id token = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+        [NSNotificationCenter.defaultCenter removeObserver:token];
+        token = nil;
+        play(page, block, list);
+    }];
 }

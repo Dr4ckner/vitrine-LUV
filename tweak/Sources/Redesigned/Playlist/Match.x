@@ -197,7 +197,7 @@ static void openStories(SGRMatch *match, BOOL byItself) {
 // Not over anything else of the user's: a page left, scrolled, or with something in front of it waits for its next opening.
 - (BOOL)free {
     UIView *page = self.page;
-    if (!page.window || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return NO;
+    if (!page.window) return NO;
     if (self.header.presentedViewController || SGPlayerIsOpen() || UIAccessibilityIsVoiceOverRunning()) return NO;
     UIScrollView *list = (UIScrollView *)SGRFindByIdentifier(page, SGRPlaylistListIdentifier, &kListKey);
     return !list.isDragging && !list.isDecelerating && list.contentOffset.y + list.adjustedContentInset.top < 60;
@@ -217,6 +217,8 @@ static void openStories(SGRMatch *match, BOOL byItself) {
         SGRMatch *match = weakSelf;
         if (!match) return;
         match->_waiting = NO;
+        // Spotify is not in front: asked again on the page's next pass.
+        if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
         match->_tried = YES;   // once a page, however it goes
         if (match.free) openStories(match, YES);
     });
