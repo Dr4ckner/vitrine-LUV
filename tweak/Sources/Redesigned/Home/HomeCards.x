@@ -267,7 +267,7 @@ static void relayoutButtonAround(UIView *view);
 // has next is.
 static BOOL isNews(UIView *label, NSString *text) {
     static char kToldKey;
-    if (!text.length || [text isEqualToString:objc_getAssociatedObject(label, &kToldKey)]) return NO;
+    if (!text.length || [text isEqualToString:objc_getAssociatedObject(label, &kToldKey) ?: @""]) return NO;
     objc_setAssociatedObject(label, &kToldKey, text, OBJC_ASSOCIATION_COPY_NONATOMIC);
     return YES;
 }
