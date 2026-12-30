@@ -108,12 +108,14 @@ static void watchSheet(CFTimeInterval until) {
 
 static CALayer *upperCircle(void) { return named(@"SGRMatchCircles").layer.sublayers.firstObject.sublayers[5]; }
 
-// Runs the block once the circles move, or after the longest wait, which the check in the block then reports. How long
-// the page takes to draw its first frames is the simulator's, not the page's.
-static void whenMoving(CFTimeInterval until, dispatch_block_t block) {
-    if (upperCircle().animationKeys.count || UIAccessibilityIsReduceMotionEnabled() || CACurrentMediaTime() > until) return block();
-    at(0.1, ^{ whenMoving(until, block); });
+// Runs the block once the test holds, or after that many looks 0.1 s apart, which the block's own checks then report. Looks
+// and not seconds: a simulator that stops for ten of them has not given the page any.
+static void when(BOOL (^holds)(void), NSInteger looks, dispatch_block_t block) {
+    if (looks <= 0 || holds()) return block();
+    at(0.1, ^{ when(holds, looks - 1, block); });
 }
+
+static BOOL moving(void) { return upperCircle().animationKeys.count || UIAccessibilityIsReduceMotionEnabled(); }
 
 static void play(UIViewController *page, UIView *block, UIScrollView *list) {
     // The page's pass once it is on screen.
@@ -128,7 +130,7 @@ static void play(UIViewController *page, UIView *block, UIScrollView *list) {
     // The mock's page starts before its header is where it ends up.
     if (word(@"scrolled")) at(0.8, ^{ list.contentOffset = CGPointMake(0, 200); });
 
-    watchSheet(CACurrentMediaTime() + 16);
+    watchSheet(CACurrentMediaTime() + 30);
 
     // The first time, before the stories come up by themselves.
     // Opening by themselves puts the circles at rest, so only the other cases wait for them to move.
@@ -138,7 +140,7 @@ static void play(UIViewController *page, UIView *block, UIScrollView *list) {
         check((circles != nil) == !word(@"photo"), circles ? @"the circles are drawn" : @"the cover is left as it is");
         check(element && !element.hidden && element.frame.size.width > 100 && element.accessibilityLabel.length, [NSString stringWithFormat:@"what VoiceOver finds is at %@", NSStringFromCGRect(element.frame)]);
         if (circles) NSLog(@"[harness] the circles' square is %@ in the window", NSStringFromCGRect([circles convertRect:circles.bounds toView:nil]));
-        if (moves) check(upperCircle().animationKeys.count || UIAccessibilityIsReduceMotionEnabled(), @"the circles move");
+        if (moves) check(moving(), @"the circles move");
         if (!tap) return;
         // The tap's own recognizer, let through by its delegate or not where the finger would land.
         UITapGestureRecognizer *recognizer = nil;
@@ -173,16 +175,18 @@ static void play(UIViewController *page, UIView *block, UIScrollView *list) {
         }
         NSLog(@"[harness] stories");
         [page dismissViewControllerAnimated:YES completion:nil];
-        at(4, ^{
+        at(4, ^{ when(^BOOL { return word(@"photo") || moving(); }, 30, ^{
             check(sg_stories == 1 && !page.presentedViewController, @"back on the page, they do not open again");
             if (!word(@"photo")) check(upperCircle().animationKeys.count > 0, @"and the circles move again");
             NSLog(@"[harness] done");
-        });
+        }); });
     };
     at(tap || word(@"still") ? 2 : 1, ^{
-        whenMoving(CACurrentMediaTime() + (moves ? 5 : 0), ^{
+        when(^BOOL { return !moves || moving(); }, 50, ^{
             look();
-            at(7, result);
+            // Where nothing is to open, it is given the time to.
+            if (word(@"still") || word(@"scrolled") || word(@"norow")) at(7, result);
+            else when(^BOOL { return [page.presentedViewController isKindOfClass:SGHStories.class] && !stage(); }, 100, ^{ at(0.5, result); });
         });
     });
 }

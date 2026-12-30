@@ -221,6 +221,8 @@ CGRect SGRMatchSquareIn(UIView *picture) {
     self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _circles = [SGRMatchCircles new];
     [self addSubview:_circles];
+    // UIKit posts it on main. What moved is taken away while Spotify is not in front, and what was asked to move then never does.
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(hintSoon) name:UIApplicationDidBecomeActiveNotification object:nil];
     return self;
 }
 
@@ -232,6 +234,10 @@ CGRect SGRMatchSquareIn(UIView *picture) {
 // The page has come to the screen, for the first time or back from another.
 - (void)didMoveToWindow {
     [super didMoveToWindow];
+    [self hintSoon];
+}
+
+- (void)hintSoon {
     if (!self.window) return;
     __weak SGRMatchCover *weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [weakSelf.circles hint]; });
