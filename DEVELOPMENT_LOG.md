@@ -40,6 +40,14 @@ Só o que mudou neste fork. As mudanças do projeto original estão em [CHANGELO
   baixar o modelo de voz, com os botões de parar o download e de desativar.
 - Continuam em inglês os textos longos sobre o estado do Karaokê, que vêm de `Shared/Sing/Sing.x`.
 
+## 2026-12-27: rodada da madrugada, explicações do Karaokê
+
+- **Corrigido:** o que o Karaokê responde quando não funciona, ou enquanto se prepara, saía em inglês em qualquer idioma:
+  AirPlay, outro aparelho, iPhone quente, falta de memória, download esperando Wi-Fi, modelo que não carrega e onde ele roda.
+  São 56 textos, agora nas 12 línguas, no botão do microfone, na página Karaokê e na página Palco.
+- O registro para diagnóstico continua em inglês.
+- Continuam em inglês os erros do download do modelo, que vêm de `Shared/ModelDownload/SGModelStore.m`.
+
 ## 2026-12-24: análise inicial
 
 - Linha de base: `4d92063`. O build do IPA passou no GitHub Actions e o pacote gerado foi inspecionado: Spotify 9.2.10,
