@@ -1,0 +1,32 @@
+name: Test the shortcuts' answers
+on:
+  push:
+    branches: ['claude/madrugada-2026-12-30-atalhos-teste']
+permissions:
+  contents: read
+jobs:
+  words:
+    runs-on: macos-26-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          clang -fobjc-arc -Wall -Itweak/Sources harness/shortcuts/words/main.m tweak/Sources/Core/Languages/*.m -framework Foundation -o /tmp/words
+          /tmp/words
+  intents:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+      - run: |
+          set -eo pipefail
+          sed -i '' "s/-target arm64-/-target $(uname -m)-/" harness/shortcuts/build.sh
+          runtime=$(xcrun simctl list runtimes available | grep -oE 'com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]+' | sort -rV | head -1)
+          for phone in "iPhone 15" "iPhone 17"; do udid=$(xcrun simctl create shortcuts "$phone" "$runtime") && break; done
+          xcrun simctl boot "$udid"
+          sh harness/shortcuts/build.sh
+          xcrun simctl bootstatus "$udid" -b
+          SIM=$udid sh harness/shortcuts/build.sh
