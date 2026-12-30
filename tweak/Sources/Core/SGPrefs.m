@@ -257,6 +257,8 @@ BOOL SGPrefsKeyIsInstallState(NSString *key) {
         NSArray<NSString *> *accounts = @[
             @"spotifyglass.lastTrack", @"spotifyglass.albumPlaces", @"spotifyglass.episodePause", @"spotifyglass.djqueue.session",
             @"spotifyglass.vitrineDJ.memory", @"spotifyglass.vitrineDJ.queues", @"spotifyglass.redesign.home.shelvesSeen",
+            // The Matches whose stories have opened by themselves.
+            @"spotifyglass.redesign.match.opened",
             // When Spotify was last asked for the plays from other devices.
             @"spotifyglass.stats.others.asked",
             // The order of Your Library's pins, kept to this device as its page says.

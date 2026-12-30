@@ -48,6 +48,7 @@ static void check(BOOL ok, NSString *what) { NSLog(@"[harness] %@ %@", ok ? @"PA
 // `other` on the launch line makes it someone else's playlist, `liked` Liked Songs.
 @interface MockViewModel : NSObject
 @property (nonatomic, copy) NSString *playlistName, *playlistDescription, *formatListType;
+@property (nonatomic, copy) NSURL *playlistURL;
 @property (nonatomic) BOOL isOwnedBySelf;
 @end
 @implementation MockViewModel @end
@@ -71,6 +72,11 @@ static void check(BOOL ok, NSString *what) { NSLog(@"[harness] %@ %@", ok ? @"PA
             model.formatListType = @"liked-songs";
         } else if ([args containsObject:@"mix"]) {
             model.playlistName = @"Indie Rock Mix";
+        } else if ([args containsObject:@"match"]) {
+            model.playlistName = @"Bia + Caio";
+            model.playlistDescription = @"A Blend of music for Bia and Caio.";
+            model.formatListType = @"blend";
+            model.playlistURL = [NSURL URLWithString:@"spotify:playlist:harness"];
         } else if ([args containsObject:@"other"]) {
             model.playlistName = @"Barre Beats";
             model.playlistDescription = @"All music for beat-driven barre classes. Some cool-downs too! I&#x27;m always adding to the list";
@@ -158,6 +164,7 @@ static void check(BOOL ok, NSString *what) { NSLog(@"[harness] %@ %@", ok ? @"PA
     self.view.backgroundColor = [UIColor colorWithWhite:0.1 alpha:1];
     _table = [[UITableView alloc] initWithFrame:CGRectMake(0, 200, self.view.bounds.size.width, 400)];
     _table.backgroundColor = UIColor.clearColor;
+    _table.accessibilityIdentifier = @"harness.sheet";
     [self.view addSubview:_table];
 }
 @end
@@ -229,6 +236,9 @@ static UIView *chipRow(UIView *cell, id target) {
 @interface MockCondensedButton : UIControl @end
 @implementation MockCondensedButton @end
 
+// match.m: the ⋯ and the stories of a Match, and what is checked of them.
+void SGHMatchScript(UIViewController *page, UIView *block, UIScrollView *list);
+
 #pragma mark - building the tree
 
 static UIView *box(UIView *parent, Class cls, CGRect frame, NSString *identifier) {
@@ -247,6 +257,27 @@ static UILabel *label(UIView *parent, CGRect frame, NSString *text, CGFloat size
     inner.accessibilityIdentifier = [identifier stringByAppendingString:@"-internal"];
     [encore addSubview:inner];
     return inner;
+}
+
+// `match`: the cover Spotify gives a Blend, as measured on one (Redesigned/Playlist/MatchCircles.m), in colors of ours.
+static UIImage *matchArtwork(void) {
+    const CGFloat side = 640, radius = 0.183 * side, away = 0.0894 * side;
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 1;
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(side, side) format:format] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        UIBezierPath *(^circle)(CGFloat) = ^(CGFloat way) {
+            return [UIBezierPath bezierPathWithOvalInRect:CGRectMake(side / 2 + way * away - radius, side / 2 - way * away - radius, radius * 2, radius * 2)];
+        };
+        [[UIColor colorWithRed:0.10 green:0.125 blue:0.17 alpha:1] setFill];
+        UIRectFill(CGRectMake(0, 0, side, side));
+        [[UIColor colorWithRed:1 green:0.81 blue:0.82 alpha:1] setFill];
+        [circle(-1) fill];
+        [[UIColor colorWithRed:0.31 green:0.61 blue:0.96 alpha:1] setFill];
+        [circle(1) fill];
+        [circle(-1) addClip];
+        [[UIColor colorWithRed:0.56 green:0.71 blue:0.97 alpha:1] setFill];
+        [circle(1) fill];
+    }];
 }
 
 static UIImage *artwork(void) {
@@ -708,7 +739,8 @@ static void buildLikedSongs(UIViewController *page, CGFloat W) {
         cover = box(layout, UIView.class, CGRectMake(round((W - 182) / 2), 68, 182, 182), @"Components.Header.UI.ArtworkImage");
         UIView *coverImage = box(cover, UIView.class, cover.bounds, @"Encore.ImageView");
         UIImageView *coverPicture = [[UIImageView alloc] initWithFrame:coverImage.bounds];
-        coverPicture.image = artwork();
+        NSArray<NSString *> *words = NSProcessInfo.processInfo.arguments;
+        coverPicture.image = [words containsObject:@"match"] && ![words containsObject:@"photo"] ? matchArtwork() : artwork();
         coverPicture.contentMode = UIViewContentModeScaleAspectFill;
         [coverImage addSubview:coverPicture];
     }
@@ -880,6 +912,11 @@ static void buildLikedSongs(UIViewController *page, CGFloat W) {
               NSStringFromCGRect(hero.frame), NSStringFromCGRect([wash convertRect:hero.frame toView:nil]),
               [picture isKindOfClass:UIImageView.class] && picture.image ? @"drawn" : @"EMPTY");
     };
+    if ([NSProcessInfo.processInfo.arguments containsObject:@"match"]) {
+        setState(@"rest");
+        SGHMatchScript(page, block, list);
+        return YES;
+    }
     // `download` plays the download button's states instead of the header's (download-mock.h), with the page
     // left at rest and no sheet over it, for screenshots.
     BOOL downloads = [NSProcessInfo.processInfo.arguments containsObject:@"download"];

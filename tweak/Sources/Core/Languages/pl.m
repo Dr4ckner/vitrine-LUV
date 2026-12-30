@@ -3022,5 +3022,7 @@ const char *const SGLanguage_pl[] = {
     "Could not save the translations", "Nie udało się zapisać tłumaczeń",
     "Could not translate songs", "Nie udało się przetłumaczyć utworów",
     "Could not read reply", "Nie udało się odczytać odpowiedzi",
+    "You made a Blend.", "Macie wspólny Blend.",
+    "Show the Blend stories", "Pokaż relacje z Blenda",
     0,
 };

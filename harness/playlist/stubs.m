@@ -36,7 +36,18 @@ BOOL SGRPlaylistSelecting(UIView *chip) { return ((UIControl *)chip).selected; }
 UIView *SGRPlaylistSelectHost(UIView *tile) { return nil; }
 BOOL SGROpenLegacyPlaylistSort(UIView *anchor, UIView *nativeSource) { return NO; }
 void SGRSetSheetPaintRoot(UIView *root) {}
-NSString *SGRPlaylistFormatListType(UIViewController *headerVC) { return nil; }
+// PlaylistBar.x, as it asks the page's model.
+NSString *SGRPlaylistFormatListType(UIViewController *headerVC) {
+    @try { return [headerVC valueForKeyPath:@"headerController.defaultHeaderViewModel.formatListType"]; } @catch (NSException *e) { return nil; }
+}
+// Match.x: an account signed in, no player over the page, and a row of the ⋯ sheet read by building its cell.
+NSString *SGAccount(void) { return @"harness"; }
+BOOL SGPlayerIsOpen(void) { return NO; }
+#import "Redesigned/ContextMenu/SGRContextMenuRows.h"
+SGRSheetRow *SGRContextMenuReadRow(UITableView *table, NSIndexPath *path) {
+    [table.dataSource tableView:table cellForRowAtIndexPath:path];
+    return nil;
+}
 // The accent as SGRAccent.x reads it, its hooks apart.
 NSInteger SGRAccentRGB(void) {
     id stored = [NSUserDefaults.standardUserDefaults objectForKey:@"spotifyglass.redesign.accent"];

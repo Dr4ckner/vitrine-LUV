@@ -1664,6 +1664,13 @@ Redesigned:
                   and uses Legacy Glass. Sort and Mix, the two of those pills the ⋯ menu does not already offer,
                   are put on that menu's own sheet instead, above Spotify's rows, and fire Spotify's own buttons. So is
                   Spotify 9.2.10's Select where the pills are collapsed; it is checked while Select mode is on, and ends it.
+                  A Match (Spotify's Blend, whose format list type is `blend`) has its cover's two circles drawn again over Spotify's
+                  picture, in the picture's own colors, so that they move to say that they can be tapped (Match.x, MatchCircles.m; still
+                  under Reduce Motion, one round in Low Power Mode, ten otherwise). A tap opens Spotify's stories of the Match, and the
+                  first time an account opens that Match they open by themselves (`spotifyglass.redesign.match.opened`). Spotify's own
+                  `BEPresentStoryContextMenuAction` opens them: its ⋯ sheet is asked for unseen, the action taken as the sheet asks it for
+                  its title, and run once the sheet has gone. With no such row a tap shows the sheet. A cover that is not two flat circles
+                  is left alone and tapped all the same.
                   Glass playlist chips (the Library page of Mod Settings from iOS 26, `spotifyglass.redesign.playlist.glassChips`,
                   off until switched on, read at launch) puts Liked Songs' genres on Liquid Glass, padded as the
                   library's filter chips are, and keeps a playlist's row of Add, Mix, Video and Edit, on glass too

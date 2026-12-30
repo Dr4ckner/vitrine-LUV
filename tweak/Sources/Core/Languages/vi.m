@@ -3022,5 +3022,7 @@ const char *const SGLanguage_vi[] = {
     "Could not save the translations", "Không lưu được bản dịch",
     "Could not translate songs", "Không dịch được bài hát",
     "Could not read reply", "Không đọc được phản hồi",
+    "You made a Blend.", "Hai bạn đã tạo một Blend.",
+    "Show the Blend stories", "Hiện các tin của Blend",
     0,
 };

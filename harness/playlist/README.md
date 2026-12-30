@@ -91,3 +91,8 @@ the name, the two centered together. "none" means the late image was missed.
 "whole page" lines, in every mode: just after launch the page is under the field's veil, below the pinned ⋯, and at
 3 s there is "no veil". The redesign's own line says why it lifted (`log stream`, "page shown whole"): "its artwork
 was read" for a playlist and a mix, "it has no artwork" for Liked Songs, a few tens of ms after its title.
+
+`match` on the launch line makes it a Match (Spotify's Blend), with Spotify's ⋯ sheet, the row in it that opens the stories and
+the stories themselves mocked in `match.m`, for `Redesigned/Playlist/Match.x`: that file lists the words that go with it.
+`scripts/sim-match.sh` runs them all and films each, and the workflow "Test a Match in the simulator" runs that script. What it
+cannot tell is that Spotify's row is still behind the class `BEPresentStoryContextMenuAction` and opens the stories when run.

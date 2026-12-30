@@ -3023,5 +3023,7 @@ const char *const SGLanguage_ru[] = {
     "Could not save the translations", "Не удалось сохранить переводы",
     "Could not translate songs", "Не удалось перевести треки",
     "Could not read reply", "Не удалось прочитать ответ",
+    "You made a Blend.", "Вы создали Blend.",
+    "Show the Blend stories", "Показать истории Blend",
     0,
 };
