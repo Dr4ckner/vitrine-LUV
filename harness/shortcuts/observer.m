@@ -7,6 +7,7 @@ NSInteger SGHarnessPosts;
 NSString *SGHarnessLastAction;
 NSInteger SGHarnessCardWaits;
 NSString *SGHarnessCardDone;
+NSInteger SGHarnessSilent;
 
 void SGHarnessObserve(NSInteger waitPosts) {
     // The card's two, by names of their own; the first post of each finds no player.
@@ -32,7 +33,11 @@ void SGHarnessObserve(NSInteger waitPosts) {
         SGHarnessLastAction = action;
         static NSInteger total;
         // The player not up for the first posts: no answer, as runShortcut gives none without a track.
-        if (++total <= waitPosts ||[action isEqualToString:@"previous"]) return;
+        // LiveActivity.x says with it what to tell the listener if it stays so.
+        if (++total <= waitPosts || [action isEqualToString:@"previous"]) {
+            if (!SGHarnessSilent) reply[@"waits"] = @"O Spotify ainda não está pronto.";
+            return;
+        }
         // A DJ that looks for songs through its first posts, each with the same id.
         if ([action hasPrefix:@"dj:"]) {
             static NSString *asked;

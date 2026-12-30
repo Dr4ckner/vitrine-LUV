@@ -135,8 +135,9 @@ struct SGLiveActivityActionIntent: LiveActivityIntent {
 // is performed in the app's process wherever it is run from, so each lands in Spotify, launched in the
 // background when it is not running, where LiveActivity.x acts on SGShortcutNotification. Its observer
 // runs on the main thread inside the post and writes what it did into the reply: "said", a line for Siri,
-// or "failed", why it could not. No answer at all means Spotify's player is not up yet, which a launch in
-// the background takes a moment for, so the intent asks again.
+// or "failed", why it could not. Neither means Spotify's player is not up yet, which a launch in the background
+// takes a moment for, so the intent asks again; "waits" is then what to say once it gives up. The words are
+// Spotify's to give, as this file is in the widget too, which has no language tables.
 let SGShortcutNotification = Notification.Name("SGShortcut")
 
 struct SGShortcutError: Error, CustomLocalizedStringResourceConvertible {
@@ -150,15 +151,17 @@ struct SGShortcutError: Error, CustomLocalizedStringResourceConvertible {
 private func askSpotify(_ action: String, by name: Notification.Name = SGShortcutNotification, times: Int = 32,
                         while wanted: () -> Bool = { true }) async throws -> String {
     // ponytail: 8 s of asking, untimed on a phone; raise it if a launch in the background takes longer.
+    var waits = "Spotify isn't ready yet. Open it and try again."
     for _ in 0..<times {
         guard wanted() else { return "" }
         let reply = NSMutableDictionary()
         NotificationCenter.default.post(name: name, object: action, userInfo: ["reply": reply])
         if let failed = reply["failed"] as? String { throw SGShortcutError(message: failed) }
         if let said = reply["said"] as? String { return said }
+        waits = reply["waits"] as? String ?? waits
         try await Task.sleep(nanoseconds: 250_000_000)
     }
-    throw SGShortcutError(message: "Spotify isn't ready yet. Open it and try again.")
+    throw SGShortcutError(message: waits)
 }
 
 @MainActor private var cardTaps = 0
