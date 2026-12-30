@@ -73,16 +73,21 @@ struct Harness {
             check(false, "the DJ threw \(error)")
         }
 
-        SGHarnessPosts = 0
-        let start = Date()
-        do {
-            _ = try await SGPreviousTrackIntent().perform()
-            check(false, "previous should give up")
-        } catch let error as SGShortcutError {
-            let took = Date().timeIntervalSince(start)
-            check(SGHarnessPosts == 32 && took > 7.5 && took < 10, "gives up after 32 posts in \(String(format: "%.1f", took)) s: \(error.message)")
-        } catch {
-            check(false, "previous threw \(error)")
+        // Given up on: in the words Spotify gave while it was asked, and in the intent's own when it gave none.
+        for (silent, words) in [(false, "O Spotify ainda não está pronto."), (true, "Spotify isn't ready yet. Open it and try again.")] {
+            SGHarnessSilent = silent ? 1 : 0
+            SGHarnessPosts = 0
+            let start = Date()
+            do {
+                _ = try await SGPreviousTrackIntent().perform()
+                check(false, "previous should give up")
+            } catch let error as SGShortcutError {
+                let took = Date().timeIntervalSince(start)
+                check(SGHarnessPosts == 32 && took > 7.5 && took < 10, "gives up after 32 posts in \(String(format: "%.1f", took)) s")
+                check(error.message == words, "and says: \(error.message)")
+            } catch {
+                check(false, "previous threw \(error)")
+            }
         }
         print("all passed")
     }

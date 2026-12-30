@@ -26,6 +26,13 @@ Só o que mudou neste fork. As mudanças do projeto original estão em [CHANGELO
   que não mandou o arquivo, arquivo errado e falha ao salvar. Os detalhes técnicos continuam no registro, em inglês.
 - Teste novo: `harness/sing/download/build.sh`, parte `refused`.
 
+## 2026-12-30: rodada da madrugada, respostas dos atalhos
+
+- **Corrigido:** o que a Siri e o app Atalhos respondem depois de curtir a música, ligar o Karaokê ou pôr o timer saía em
+  inglês em qualquer idioma. Agora sai na língua do app, nas 12 línguas, e também o aviso de que o Spotify ainda não está pronto.
+- Os nomes dos atalhos e as frases que chamam a Siri continuam em inglês: o iOS os lê de um pacote de idiomas que o mod não tem.
+- Teste mudado: `harness/shortcuts/`, com o aviso de desistência nas palavras do Spotify.
+
 ## 2026-12-26: rodada da madrugada, textos da letra
 
 - **Corrigido:** dois avisos da tela de letra do visual Redesenhado saíam em inglês em qualquer idioma: a folha com o
