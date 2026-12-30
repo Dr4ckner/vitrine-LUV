@@ -106,6 +106,15 @@ static void watchSheet(CFTimeInterval until) {
     if (CACurrentMediaTime() < until) at(0.02, ^{ watchSheet(until); });
 }
 
+static CALayer *upperCircle(void) { return named(@"SGRMatchCircles").layer.sublayers.firstObject.sublayers[5]; }
+
+// Runs the block once the circles move, or after the longest wait, which the check in the block then reports. How long
+// the page takes to draw its first frames is the simulator's, not the page's.
+static void whenMoving(CFTimeInterval until, dispatch_block_t block) {
+    if (upperCircle().animationKeys.count || UIAccessibilityIsReduceMotionEnabled() || CACurrentMediaTime() > until) return block();
+    at(0.1, ^{ whenMoving(until, block); });
+}
+
 static void play(UIViewController *page, UIView *block, UIScrollView *list) {
     // The page's pass once it is on screen.
     [block.superview setNeedsLayout];
@@ -119,17 +128,17 @@ static void play(UIViewController *page, UIView *block, UIScrollView *list) {
     // The mock's page starts before its header is where it ends up.
     if (word(@"scrolled")) at(0.8, ^{ list.contentOffset = CGPointMake(0, 200); });
 
-    watchSheet(CACurrentMediaTime() + 8);
+    watchSheet(CACurrentMediaTime() + 16);
 
     // The first time, before the stories come up by themselves.
-    at(tap || word(@"still") ? 2 : 1, ^{
+    // Opening by themselves puts the circles at rest, so only the other cases wait for them to move.
+    BOOL moves = !word(@"photo") && (tap || word(@"still") || word(@"scrolled"));
+    dispatch_block_t look = ^{
         UIView *circles = named(@"SGRMatchCircles"), *element = named(@"SGRMatchElement");
         check((circles != nil) == !word(@"photo"), circles ? @"the circles are drawn" : @"the cover is left as it is");
         check(element && !element.hidden && element.frame.size.width > 100 && element.accessibilityLabel.length, [NSString stringWithFormat:@"what VoiceOver finds is at %@", NSStringFromCGRect(element.frame)]);
         if (circles) NSLog(@"[harness] the circles' square is %@ in the window", NSStringFromCGRect([circles convertRect:circles.bounds toView:nil]));
-        CALayer *upper = circles.layer.sublayers.firstObject.sublayers[5];
-        // The first time they may be at rest by now: a slow simulator is already opening the stories.
-        if (circles && (tap || word(@"still") || word(@"scrolled"))) check(upper.animationKeys.count || UIAccessibilityIsReduceMotionEnabled(), @"the circles move");
+        if (moves) check(upperCircle().animationKeys.count || UIAccessibilityIsReduceMotionEnabled(), @"the circles move");
         if (!tap) return;
         // The tap's own recognizer, let through by its delegate or not where the finger would land.
         UITapGestureRecognizer *recognizer = nil;
@@ -143,8 +152,8 @@ static void play(UIViewController *page, UIView *block, UIScrollView *list) {
         check(inPage && !control, [NSString stringWithFormat:@"a finger on the circles lands on %@", NSStringFromClass(hit.class)]);
         [element accessibilityActivate];
         check((stage() != nil), @"the circles grow at once");
-    });
-    at(9, ^{
+    };
+    dispatch_block_t result = ^{
         UIViewController *up = page.presentedViewController;
         if (word(@"norow")) {
             check(sg_stories == 0 && [NSStringFromClass(up.class) containsString:@"ContextMenu"], @"with no row for the stories, Spotify's sheet is up");
@@ -166,8 +175,14 @@ static void play(UIViewController *page, UIView *block, UIScrollView *list) {
         [page dismissViewControllerAnimated:YES completion:nil];
         at(4, ^{
             check(sg_stories == 1 && !page.presentedViewController, @"back on the page, they do not open again");
-            if (!word(@"photo")) check(((CALayer *)named(@"SGRMatchCircles").layer.sublayers.firstObject.sublayers[5]).animationKeys.count > 0, @"and the circles move again");
+            if (!word(@"photo")) check(upperCircle().animationKeys.count > 0, @"and the circles move again");
             NSLog(@"[harness] done");
+        });
+    };
+    at(tap || word(@"still") ? 2 : 1, ^{
+        whenMoving(CACurrentMediaTime() + (moves ? 5 : 0), ^{
+            look();
+            at(7, result);
         });
     });
 }
