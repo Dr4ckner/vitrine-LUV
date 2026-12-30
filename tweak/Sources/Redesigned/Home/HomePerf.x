@@ -33,7 +33,7 @@ static char kHomeTabKey;
 
 static BOOL probing(void) {
     static int state = -1;
-    if (state < 0) state = SGIsDebugBuild() || SGFlag(@"spotifyglass.redesign.debug.homePerf", NO) ? 1 : 0;
+    if (state < 0) state = SGIsDebugBuild() || SGFlag(@"spotifyglass.redesign.debug.homePerf", YES) ? 1 : 0;
     return state == 1;
 }
 
