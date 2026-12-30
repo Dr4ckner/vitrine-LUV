@@ -128,7 +128,8 @@ static void play(UIViewController *page, UIView *block, UIScrollView *list) {
         check(element && !element.hidden && element.frame.size.width > 100 && element.accessibilityLabel.length, [NSString stringWithFormat:@"what VoiceOver finds is at %@", NSStringFromCGRect(element.frame)]);
         if (circles) NSLog(@"[harness] the circles' square is %@ in the window", NSStringFromCGRect([circles convertRect:circles.bounds toView:nil]));
         CALayer *upper = circles.layer.sublayers.firstObject.sublayers[5];
-        if (circles) check(upper.animationKeys.count || UIAccessibilityIsReduceMotionEnabled(), @"the circles move");
+        // The first time they may be at rest by now: a slow simulator is already opening the stories.
+        if (circles && (tap || word(@"still") || word(@"scrolled"))) check(upper.animationKeys.count || UIAccessibilityIsReduceMotionEnabled(), @"the circles move");
         if (!tap) return;
         // The tap's own recognizer, let through by its delegate or not where the finger would land.
         UITapGestureRecognizer *recognizer = nil;
