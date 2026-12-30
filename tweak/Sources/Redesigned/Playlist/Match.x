@@ -27,7 +27,7 @@ static const NSUInteger kMostKept = 100;
 static const NSTimeInterval kBeforeOpening = 1.2;
 // How long Spotify has to put its sheet up, the sheet to have the row, and the stories to come up.
 static const NSTimeInterval kSheetWait = 3, kRowWait = 3, kStoryWait = 5;
-static const NSTimeInterval kGrow = 0.95;
+static const NSTimeInterval kGrow = 0.95, kSetOff = 0.05;
 
 static char kMatchKey, kMoreKey, kListKey, kPictureKey;
 
@@ -43,6 +43,7 @@ static char kMatchKey, kMoreKey, kListKey, kPictureKey;
 @interface SGRMatchStage : UIView
 - (instancetype)initOver:(SGRMatch *)match;
 - (void)growToTitle;
+- (void)wait;
 - (void)fill;
 - (void)leave;
 @end
@@ -312,7 +313,8 @@ void SGRMatchFit(UIViewController *header, UIView *block, UIImageView *picture, 
         SGRAnimate(SGRMotionFade, ^{ self->_circles.alpha = self->_ground.alpha = self->_name.alpha = self->_line.alpha = 1; }, nil);
         return;
     }
-    [UIView animateWithDuration:0.3 animations:^{ self->_ground.alpha = 1; }];
+    // Quick, or the page's own circles are seen under the ones that leave them.
+    [UIView animateWithDuration:0.18 animations:^{ self->_ground.alpha = 1; }];
     [UIView animateWithDuration:kGrow delay:0 usingSpringWithDamping:0.68 initialSpringVelocity:0 options:0 animations:place completion:nil];
     for (UILabel *label in @[_name, _line]) {
         label.transform = CGAffineTransformMakeTranslation(0, 14);
@@ -323,7 +325,12 @@ void SGRMatchFit(UIViewController *header, UIView *block, UIImageView *picture, 
     }
 }
 
-// The circles over the whole screen, where the stories come.
+// Alive while Spotify fetches the stories, however long it takes.
+- (void)wait {
+    [_circles hint];
+}
+
+// The circles over the whole screen, as the stories come up over them.
 - (void)fill {
     if (SGRReduceMotion() || !_circles) return;
     [UIView animateWithDuration:0.55 delay:0 options:UIViewAnimationOptionCurveEaseIn | UIViewAnimationOptionBeginFromCurrentState animations:^{
@@ -405,6 +412,14 @@ static BOOL mayHoldSheet(UIViewController *presented) {
     [self.match.cover.circles rest];
     // By themselves, nothing is shown before the stories are known to be there.
     if (!self.byItself) [self putStage];
+    __weak SGRMatchOpening *weakSelf = self;
+    // The circles set off first: Spotify builds its sheet on the main thread, and what was asked to move in the same turn
+    // would wait for it.
+    later(kSetOff, ^{ [weakSelf askForSheet:more]; });
+}
+
+- (void)askForSheet:(UIView *)more {
+    if (sg_opening != self) return;
     // The mod's menu takes the sheet that follows a touch on the pinned ⋯: this one is not its.
     SGRPinnedMoreSpend();
     SGRActivate(more);
@@ -474,7 +489,7 @@ static BOOL mayHoldSheet(UIViewController *presented) {
 - (void)run {
     if (sg_opening != self || self.ran) return;
     self.ran = YES;
-    [self.stage fill];
+    [self.stage wait];
     SGLog(@"redesign match: the stories opened, %@", self.byItself ? @"by themselves" : @"from the cover");
     noteOpened(self.match.link);
     ((id (*)(id, SEL, id))objc_msgSend)(self.action, NSSelectorFromString(@"execute:"), nil);
@@ -522,6 +537,7 @@ static BOOL mayHoldSheet(UIViewController *presented) {
         return;
     }
     if (opening.ran) {
+        [opening.stage fill];
         %orig(presented, animated, ^{
             if (completion) completion();
             [opening storiesUp];
