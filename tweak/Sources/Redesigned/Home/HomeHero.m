@@ -634,7 +634,8 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
     // Leading to trailing first, turned round at the end.
     CGFloat leading = wide ? textStart : SGRSideMargin + (rtl ? sides.right : sides.left);
     CGFloat trailing = SGRSideMargin + (rtl ? sides.left : sides.right);
-    CGFloat playX = all.size.width - trailing - kPlaySide;
+    // Not past the shelf's own side, where the card goes on under an iPhone Duo's clock: a touch there never reaches the card.
+    CGFloat playX = all.size.width - MAX(trailing, rtl ? left : right) - kPlaySide;
     CGFloat room = MAX(0, (plays(_link) ? playX - kTextGap : playX + kPlaySide) - leading);
     CGFloat lineHeight = _line.text.length ? ceil(line.lineHeight) : 0, titleHeight = ceil(large.lineHeight), kindHeight = ceil(small.lineHeight);
     CGFloat block = lineHeight + titleHeight + kindHeight;

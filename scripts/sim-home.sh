@@ -53,11 +53,13 @@ if [ -n "${2:-}" ]; then
     SOURCES=$OUT/../sim-home-before/tweak/Sources ARCH=$(uname -m) sh harness/home-hero/build.sh
     for round in 1 2 3; do
         for version in before now; do
-            app=harness/home-hero/build/HomeHeroHarness.app
+            kept=$status app=harness/home-hero/build/HomeHeroHarness.app
             [ "$version" = before ] || app=$OUT/../sim-home-now.app
             xcrun simctl install "$udid" "$app"
             page "swipes-$version-$round" swipes
             [ "$round" != 1 ] || page "swipes-$version-restless" swipes restless
+            # What the other version fails at is what it is compared for.
+            [ "$version" = now ] || status=$kept
         done
     done
     git worktree remove --force "$OUT/../sim-home-before"
