@@ -5,6 +5,16 @@ name: Test Home in the simulator
 
 on:
   workflow_dispatch:
+    inputs:
+      pages:
+        description: "What to open: all, or only the swipes from cover to cover"
+        default: all
+        type: choice
+        options: [all, swipes]
+      before:
+        description: "With the swipes: a commit to compare with"
+        default: ''
+        type: string
   push:
     branches: ['claude/**']
     paths:
@@ -42,7 +52,12 @@ jobs:
           submodules: recursive
 
       - name: Take the pictures
-        run: ./scripts/sim-home.sh
+        env:
+          PAGES: ${{ inputs.pages }}
+          BEFORE: ${{ inputs.before }}
+        run: |
+          [ -z "$BEFORE" ] || git fetch --depth 1 origin "$BEFORE"
+          ./scripts/sim-home.sh "$PAGES" "$BEFORE"
 
       - uses: actions/upload-artifact@v5
         if: always()

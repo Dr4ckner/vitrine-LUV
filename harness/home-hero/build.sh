@@ -3,7 +3,8 @@
 # ARCH is the simulator's, arm64 unless it says x86_64 (an Intel Mac).
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
-SRC=$(cd "$HERE/../../tweak/Sources" && pwd)
+# SOURCES is another version's tweak/Sources, to compare with (scripts/sim-home.sh swipes <commit>).
+SRC=$(cd "${SOURCES:-$HERE/../../tweak/Sources}" && pwd)
 OUT=$HERE/build
 APP=$OUT/HomeHeroHarness.app
 rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/obj" "$APP/covers"
@@ -15,7 +16,7 @@ for name in HomeTopPicks HomeCards HomeHeader HomeSections HomeHeadings; do
 done
 SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
 TARGET=${ARCH:-arm64}-apple-ios17.0-simulator
-for file in "$HERE"/main.m "$HERE"/stubs.m "$HERE"/../app-stubs.m "$OUT"/gen/*.m \
+for file in "$HERE"/main.m "$HERE"/stubs.m "$HERE"/profile.m "$HERE"/../app-stubs.m "$OUT"/gen/*.m \
     "$HOME_"/HomeHero.m "$HOME_"/HomeTiles.m "$HOME_"/HomeShelves.m \
     "$SRC"/Core/SGLog.m "$SRC"/Core/SGPrefs.m "$SRC"/Core/SGViewTree.m "$SRC"/Core/SGGlass.m "$SRC"/Core/SGLegacyGlass.m "$SRC"/Core/SGGlassTouch.m \
     "$SRC"/Core/SGBackdrop.m "$SRC"/Core/SGFlagForce.m "$SRC"/Core/SGUIMode.m "$SRC"/Core/SGAsked.m \

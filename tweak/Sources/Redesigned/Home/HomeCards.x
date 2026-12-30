@@ -61,6 +61,7 @@ static void settle(UIView *button) {
 // not: the picture is 2pt in, and a line has no frame yet, or one as tall as the room under the picture, when this runs, which
 // left cards without text on the phone (2026-12-26).
 static const CGFloat kSheetFill = 0.12, kSheetEdge = 0.18, kSheetText = 10, kSheetGap = 2;
+static const NSUInteger kModelTries = 6;
 static char kSheetKey;
 
 @interface SGRCardSheet : UIView
@@ -68,6 +69,8 @@ static char kSheetKey;
 @property (nonatomic, strong) UILabel *lead, *second;
 @property (nonatomic, copy) NSArray<UILabel *> *theirs;
 @property (nonatomic, copy) NSString *item, *name;   // the button's label, and what Spotify's model names the item it was read for
+@property (nonatomic, weak) UIImage *seen;    // the picture the card was last styled for
+@property (nonatomic) NSUInteger tries;       // how often the model was not there to read
 @property (nonatomic) BOOL round;             // an artist's picture, a circle in its square
 @end
 @implementation SGRCardSheet
@@ -171,10 +174,12 @@ static void sheet(UIView *card, BOOL shown) {
 
     NSString *item = card.accessibilityLabel;
     if (!sheet.item || ![sheet.item isEqualToString:item]) {
-        NSString *link = SGRHomeCardLink(card);
+        NSString *name, *link = SGRHomeCardModel(card, &name);
         sheet.round = [link hasPrefix:@"spotify:artist:"];
-        sheet.name = SGRHomeCardName(card);
-        sheet.item = link ? item : nil;   // no model yet: read again on the next pass
+        sheet.name = name;
+        BOOL read = link || ++sheet.tries >= kModelTries;   // no model yet: read again on the next pass, a few times
+        sheet.item = read ? item : nil;
+        if (read) sheet.tries = 0;
     }
     // A cover comes with rounded corners in its bitmap (HomeTopPicks.x): 1.5% of each side is left out.
     CGFloat width = card.bounds.size.width, in = sheet.round ? kSheetText : 0;
@@ -189,6 +194,9 @@ static void sheet(UIView *card, BOOL shown) {
             SGRCardSheet *on = now ? objc_getAssociatedObject(now, &kSheetKey) : nil;
             if (!on || ![view isDescendantOfView:now]) return;
             sheetPicture(on, view);
+            if (!view.image || on.seen == view.image) return;   // set again by a pass of the button's own: another would follow it
+            on.seen = view.image;
+            on.tries = 0;
             [now setNeedsLayout];   // a new picture may be a new item
         });
         sheetPicture(sheet, picture);
@@ -254,11 +262,21 @@ static void style(UIView *button) {
 // SPTEncoreLabel is KVO-observed, so the Kit's per-instance observers cannot take it (SGRRestyle.h).
 static void relayoutButtonAround(UIView *view);
 
+// Whether `label` has words its button was not told of. A button's own pass can write the same ones again, or lay the label
+// out: marked for that, the button had pass after pass, each with all its labels. None at all is not news: what the label
+// has next is.
+static BOOL isNews(UIView *label, NSString *text) {
+    static char kToldKey;
+    if (!text.length || [text isEqualToString:objc_getAssociatedObject(label, &kToldKey)]) return NO;
+    objc_setAssociatedObject(label, &kToldKey, text, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    return YES;
+}
+
 static void retextedUnder(UIView *label) {
     CFTimeInterval began = SGRHomeProbeBegin();
     NSString *identifier = label.accessibilityIdentifier;
     BOOL ours = [identifier hasSuffix:@"-internal"] || [identifier hasSuffix:@".playback"];
-    if (ours) relayoutButtonAround(label);
+    if (ours && isNews(label, ((UILabel *)label).text)) relayoutButtonAround(label);
     SGRHomeProbeEnd(SGRHomeProbeLabels, began);
     if (ours) SGRHomeProbeEnd(SGRHomeProbeLabelsMatched, began);
 }
@@ -312,7 +330,12 @@ static void relayoutButtonAround(UIView *label) {
     %orig;
     if (!SGRHomeHero()) return;
     UIView *label = (UIView *)self;
-    if ([label.accessibilityIdentifier hasPrefix:@"Encore.Label"]) relayoutButtonAround(label);
+    if (![label.accessibilityIdentifier hasPrefix:@"Encore.Label"]) return;
+    for (UIView *sub in label.subviews) {
+        if (![sub isKindOfClass:UILabel.class] || !isNews(sub, ((UILabel *)sub).text)) continue;
+        relayoutButtonAround(label);
+        return;
+    }
 }
 %end
 

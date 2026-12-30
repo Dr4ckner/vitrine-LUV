@@ -1,4 +1,5 @@
 // What Home's files ask of the rest of the tweak, which is not in this app.
+#import <QuartzCore/QuartzCore.h>
 #import <UIKit/UIKit.h>
 #import "Redesigned/Home/Home.h"
 #import "Redesigned/Kit/SGRAccent.h"
@@ -14,8 +15,14 @@
 #import "Shared/SpotifyMetadata/SpotifyMetadata.h"
 
 BOOL SGRedesignForceFlags(void);
-CFTimeInterval SGRHomeProbeBegin(void) { return 0; }
-void SGRHomeProbeEnd(SGRHomeProbe probe, CFTimeInterval began) {}
+// Counted for the page `swipes` (main.m).
+NSUInteger HarnessCalls[SGRHomeProbeCount];
+CFTimeInterval HarnessTime[SGRHomeProbeCount];
+CFTimeInterval SGRHomeProbeBegin(void) { return CACurrentMediaTime(); }
+void SGRHomeProbeEnd(SGRHomeProbe probe, CFTimeInterval began) {
+    HarnessCalls[probe]++;
+    HarnessTime[probe] += CACurrentMediaTime() - began;
+}
 void SGRHomeNoteMovingCard(UIView *card, BOOL entered) {}
 UIColor *SGRAccentColor(void) { return nil; }
 BOOL SGRAccentSwap(CGFloat *r, CGFloat *g, CGFloat *b) { return NO; }

@@ -9,7 +9,8 @@
 // up, and during every scroll.
 //
 // The hooks install with the rest of the redesign and return at once outside a FLEX build: FLEX is
-// injected after the tweak, so whether it is there is only known once the app runs.
+// injected after the tweak, so whether it is there is only known once the app runs. A build without it measures with
+// spotifyglass.redesign.debug.homePerf on, for a phone whose user can only send the log (Share diagnostics).
 #import <QuartzCore/QuartzCore.h>
 #import "Core/SGCore.h"
 #import "Diagnostics/Diagnostics.h"
@@ -32,7 +33,7 @@ static char kHomeTabKey;
 
 static BOOL probing(void) {
     static int state = -1;
-    if (state < 0) state = SGIsDebugBuild() ? 1 : 0;
+    if (state < 0) state = SGIsDebugBuild() || SGFlag(@"spotifyglass.redesign.debug.homePerf", NO) ? 1 : 0;
     return state == 1;
 }
 
@@ -185,8 +186,8 @@ void SGRHomeProbeEnd(SGRHomeProbe probe, CFTimeInterval began) {
         if (calls) [hooks appendFormat:@", %s %lu in %.1f ms", kProbeNames[i], (unsigned long)calls, time * 1000];
     }
     double rate = _frames && _frameSum > 0 ? _frames / _frameSum : 0;
-    SGLog(@"home perf: scroll %.1f s, %lu frames at %.0f Hz, %lu hitches (%lu frames dropped), worst frame %.0f ms, list laid out %lu times; hooks %.1f ms in all%@",
-          duration, (unsigned long)_frames, rate, (unsigned long)_hitches, (unsigned long)_dropped, _worst * 1000,
+    SGLog(@"home perf: %@ %.1f s, %lu frames at %.0f Hz, %lu hitches (%lu frames dropped), worst frame %.0f ms, list laid out %lu times; hooks %.1f ms in all%@",
+          _list && _list != sg_list ? @"swipe of the covers" : @"scroll", duration, (unsigned long)_frames, rate, (unsigned long)_hitches, (unsigned long)_dropped, _worst * 1000,
           (unsigned long)_layouts, ours * 1000, hooks.length ? hooks : @", none called");
 }
 
@@ -242,8 +243,11 @@ static void findList(UIViewController *page) {
 %hook _TtC16Home_CarouselKit29TouchCancellingCollectionView
 - (void)layoutSubviews {
     %orig;
-    if (!probing() || (UIView *)self != sg_list) return;
-    sg_listLayouts++;
+    if (!probing()) return;
+    // The shelf at the top too: a swipe from cover to cover is a scroll of its own.
+    BOOL page = (UIView *)self == sg_list;
+    if (!page && !(((UIScrollView *)self).dragging && SGRHomeInTopPicks((UIView *)self))) return;
+    if (page) sg_listLayouts++;
     if (!sg_meter) sg_meter = [SGRHomeScrollMeter new];
     [sg_meter watch:(UIScrollView *)self];
 }

@@ -119,8 +119,8 @@ void SGRHomeTintForCover(UIImage *image, void (^completion)(UIColor *color));
 BOOL SGRHomeStyleLargeCard(UIView *card);
 UIImageView *SGRHomeLargeCardCover(UIView *card);   // what it draws the cover with, a card's sheet too; nil where Spotify's shows
 UIImageView *SGRHomeSheetCover(UIView *card);       // the sheet's alone (HomeCards.x)
-NSString *SGRHomeCardLink(UIView *card);            // the item's address in Spotify's model of the card (HomeTopPicks.x), and its name
-NSString *SGRHomeCardName(UIView *card);
+// The item's address in Spotify's model of the card (HomeTopPicks.x), and its name; nil for what is not there.
+NSString *SGRHomeCardModel(UIView *card, NSString **name);
 
 // Whether `view` is in the shelf Top picks draws large (HomeTopPicks.x), whose heading goes unless Show Top picks
 // heading is on (HomeHeadings.x).
