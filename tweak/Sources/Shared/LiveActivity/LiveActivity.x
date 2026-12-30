@@ -620,20 +620,20 @@ static NSString *sleepTimerText(void) {
     BOOL isEpisode = [SGURIString(state.track.URI) hasPrefix:@"spotify:episode:"];
     BOOL isPodcast = isEpisode || [SGURIString(state.contextURI) hasPrefix:@"spotify:show:"];
     switch (SGSleepTimerCurrentMode()) {
-        case SGSleepTimerEndOfTrack: return isEpisode ? @"Spotify will pause at the end of this episode." : @"Spotify will pause at the end of this track.";
-        case SGSleepTimerEndOfAlbum: return isPodcast ? @"Spotify will pause at the end of this show or playlist." : @"Spotify will pause at the end of this album or playlist.";
-        case SGSleepTimerEndOfChapter: return @"Spotify will pause at the end of this chapter.";
+        case SGSleepTimerEndOfTrack: return isEpisode ? SGL(@"Spotify will pause at the end of this episode.") : SGL(@"Spotify will pause at the end of this track.");
+        case SGSleepTimerEndOfAlbum: return isPodcast ? SGL(@"Spotify will pause at the end of this show or playlist.") : SGL(@"Spotify will pause at the end of this album or playlist.");
+        case SGSleepTimerEndOfChapter: return SGL(@"Spotify will pause at the end of this chapter.");
         case SGSleepTimerAtTime: {
             NSInteger minutes = lround(SGSleepTimerEnd().timeIntervalSinceNow / 60);
-            return [NSString stringWithFormat:@"Spotify will pause in %ld minutes.", (long)minutes];
+            return [NSString stringWithFormat:SGL(@"Spotify will pause in %ld minutes."), (long)minutes];
         }
-        default: return @"The sleep timer is off.";
+        default: return SGL(@"The sleep timer is off.");
     }
 }
 
 // A shortcut's action, LiveActivityShared.swift's SGShortcutNotification: done, and answered in `reply`
-// with "said" or "failed"; left unanswered while the player has no track, which a launch in the background
-// takes a moment to load, and the intent asks again.
+// with "said" or "failed", in the app language; left unanswered while the player has no track, which a launch in
+// the background takes a moment to load, and the intent asks again.
 static void runShortcut(NSString *action, NSMutableDictionary *reply) API_AVAILABLE(ios(17.0)) {
     id<SPTPlayer> player = songPlayer();
     NSString *title = player.state.track.trackTitle;
@@ -649,7 +649,7 @@ static void runShortcut(NSString *action, NSMutableDictionary *reply) API_AVAILA
             reply[@"failed"] = missing;
         } else {
             if (on != SGSingOn()) SGSetSingOn(on);
-            reply[@"said"] = on ? @"Karaoke is on." : @"Karaoke is off.";
+            reply[@"said"] = on ? SGL(@"Karaoke is on.") : SGL(@"Karaoke is off.");
         }
     } else if (!title.length) {
         SGLog(@"shortcut: %@ waits for the player", action);
@@ -659,9 +659,9 @@ static void runShortcut(NSString *action, NSMutableDictionary *reply) API_AVAILA
         // can reach after the player has a track: only what is surely no track fails, the rest waits.
         NSString *uri = SGURIString(SGPlayerState().track.URI);
         if (SGLikePlayingTrack()) {
-            reply[@"said"] = [NSString stringWithFormat:@"Added %@ to Liked Songs.", title];
+            reply[@"said"] = [NSString stringWithFormat:SGL(@"Added %@ to Liked Songs."), title];
         } else if (uri.length && ![uri hasPrefix:@"spotify:track:"]) {
-            reply[@"failed"] = @"What's playing can't be added to Liked Songs.";
+            reply[@"failed"] = SGL(@"What's playing can't be added to Liked Songs.");
         } else {
             SGLog(@"shortcut: like waits for the player state and the collection platform");
             return;
@@ -796,7 +796,10 @@ void SGSetLiveActivityEnabled(BOOL on) {
         // Answered inside the post, which the intent makes on the main thread, so the reply is there when it returns.
         [NSNotificationCenter.defaultCenter addObserverForName:@"SGShortcut" object:nil queue:nil usingBlock:^(NSNotification *note) {
             NSMutableDictionary *reply = replyIn(note);
-            if (reply) runShortcut(note.object, reply);
+            if (!reply) return;
+            runShortcut(note.object, reply);
+            // What the intent says if it stops asking.
+            if (!reply.count) reply[@"waits"] = SGL(@"Spotify is not ready yet. Play a song, then try again.");
         }];
         // One left from the launch before is ended: Spotify may have been killed under it, so it shows a moment
         // long gone. On, a fresh one starts once it is: until then the first ticks update the leftover, which is
