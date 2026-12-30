@@ -253,7 +253,8 @@ static void playOrPause(NSString *link) {
 
 // Glass, with Pause on it while its item is what plays. One for the shelf, which stays where it is while the covers go by
 // under it: made with each card, its glass took more of the main thread than all the rest of a card that came in, and the
-// swipe stopped for it (harness/home-hero, `swipes`).
+// swipe stopped for it (harness/home-hero, `swipes`). It stands beside the shelf and not in it, where it would be laid out on
+// every frame of a swipe, and only shows: each card has the touch, so that a swipe can begin there.
 @interface SGRHomeHeroPlay : UIButton <SGPlayerStateObserver>
 @property (nonatomic, copy) NSString *link;
 @end
@@ -265,8 +266,8 @@ static void playOrPause(NSString *link) {
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     self.tintColor = UIColor.whiteColor;
+    self.userInteractionEnabled = NO;
     self.accessibilityElementsHidden = YES;   // an action of the card it plays (SGRHomeHeroView's actions)
-    [self addTarget:self action:@selector(tapped) forControlEvents:UIControlEventTouchUpInside];
     SGAddPlayerStateObserver(self);
     [self draw];
     return self;
@@ -288,8 +289,6 @@ static void playOrPause(NSString *link) {
 
 - (void)playerStateDidChange:(SPTPlayerState *)state { [self draw]; }
 
-- (void)tapped { playOrPause(_link); }
-
 - (void)layoutSubviews {
     [super layoutSubviews];
     static char kGlassKey;
@@ -309,10 +308,11 @@ void SGRHomePlacePlay(UIScrollView *shelf, UIView *card, SGRHomeHeroView *hero) 
     play.link = hero.link;
     BOOL hidden = !plays(hero.link);
     if (play.hidden != hidden) play.hidden = hidden;
-    // Where the card at rest has it, on the shelf's own sight: it moves with the shelf's bounds, and so not on the screen.
-    CGRect frame = CGRectOffset(hero.playFrame, shelf.bounds.origin.x + hero.frame.origin.x, [card convertPoint:CGPointZero toView:shelf].y + hero.frame.origin.y);
+    // Where the card at rest has it.
+    CGRect frame = CGRectOffset(hero.playFrame, shelf.frame.origin.x + hero.frame.origin.x,
+                                shelf.frame.origin.y + [card convertPoint:CGPointZero toView:shelf].y - shelf.bounds.origin.y + hero.frame.origin.y);
     if (!CGRectEqualToRect(play.frame, frame)) play.frame = frame;
-    if (shelf.subviews.lastObject != play) [shelf addSubview:play];   // over a cell that has just come in
+    if (play.superview != shelf.superview) [shelf.superview insertSubview:play aboveSubview:shelf];
 }
 
 void SGRHomeRemovePlay(UIScrollView *shelf) {
@@ -361,6 +361,7 @@ void SGRHomeHeroScrim(UIScrollView *page, CGFloat scrolled) {
 @property (nonatomic, strong) UILabel *title, *line;
 @property (nonatomic, copy) NSString *link;
 @property (nonatomic) CGRect playFrame;
+@property (nonatomic, strong) UIButton *tap;     // clear, where Play is drawn (SGRHomeHeroPlay)
 @property (nonatomic, strong) UIView *square;   // a small picture, in a view of its own for the shadow
 @property (nonatomic, strong) UIImage *picture, *soft;
 @end
@@ -430,6 +431,10 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
     _title.adjustsFontSizeToFitWidth = YES;
     _title.minimumScaleFactor = 0.55;
     _line = heroLabel(self, [UIColor colorWithWhite:1 alpha:0.85]);
+    _tap = [UIButton buttonWithType:UIButtonTypeCustom];
+    _tap.isAccessibilityElement = NO;
+    [_tap addTarget:self action:@selector(playNow) forControlEvents:UIControlEventTouchUpInside];
+    [self addSubview:_tap];
     return self;
 }
 
@@ -456,9 +461,10 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
     return actions;
 }
 
-// The shelf's name takes a touch: the rest of the card is Spotify's button under it.
+// Play and the shelf's name take a touch: the rest of the card is Spotify's button under it.
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     if (self.hidden || self.alpha < 0.01) return nil;
+    if (plays(_link) && CGRectContainsPoint(_playFrame, point)) return _tap;
     CGRect name = _kind.frame;
     name.origin.y -= 44 - name.size.height;
     name.size.height = 44;
@@ -644,7 +650,7 @@ static CGImageRef fadeImage(BOOL wide, BOOL rtl) {
     [self placePicture];
     CGRect play = CGRectMake(playX, round((y + foot) / 2 - kPlaySide / 2), kPlaySide, kPlaySide);
     if (rtl) play.origin.x = all.size.width - CGRectGetMaxX(play);
-    _playFrame = play;
+    _playFrame = _tap.frame = play;
 }
 
 - (void)place:(UIView *)view at:(CGRect)frame rtl:(BOOL)rtl {

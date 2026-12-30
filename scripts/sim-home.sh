@@ -66,7 +66,7 @@ page swipes-off swipes -spotifyglass.redesign.home.hero NO
 page swipes-profile swipes profile
 [ "${1:-}" != swipes ] || exit $status
 page swipes swipes
-page restless restless
+page restless swipes restless
 page first
 page second second
 page second-row second orthogonal

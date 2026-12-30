@@ -680,12 +680,14 @@ static const CFTimeInterval kSwipe = 0.25, kRest = 0.45, kSwiping = 12;
         NSLog(@"[harness]   %@ %@ %@%@", NSStringFromClass(sub.class), NSStringFromCGRect(sub.frame), text ?: @"", sub.hidden ? @" hidden" : @"");
     }
     // Play is one for the shelf, at the card's trailing side while the shelf rests.
-    for (UIView *sub in shelf.subviews) {
+    for (UIView *sub in shelf.superview.subviews) {
         if (![NSStringFromClass(sub.class) isEqualToString:@"SGRHomeHeroPlay"]) continue;
         CGRect play = [sub convertRect:sub.bounds toView:view], meant = [hero convertRect:[[hero valueForKey:@"playFrame"] CGRectValue] toView:view];
         NSLog(@"[harness]   Play %@%@", NSStringFromCGRect(play), sub.hidden ? @" hidden" : @"");
         if (hero && (fabs(play.origin.x - meant.origin.x) > 1 || fabs(play.origin.y - meant.origin.y) > 1)) NSLog(@"[harness] WRONG: Play is not on the card, %@", NSStringFromCGRect(meant));
-        if (shelf.subviews.lastObject != sub) NSLog(@"[harness] WRONG: Play is under a card");
+        if ([shelf.superview.subviews indexOfObject:sub] < [shelf.superview.subviews indexOfObject:shelf]) NSLog(@"[harness] WRONG: Play is under the cards");
+        UIView *hit = [view hitTest:CGPointMake(CGRectGetMidX(play), CGRectGetMidY(play)) withEvent:nil];
+        if (hero && CGRectGetMinY(at) > -1 && hit != [hero valueForKey:@"tap"]) NSLog(@"[harness] WRONG: a touch on Play goes to %@", NSStringFromClass(hit.class));
     }
     for (UIView *sub in hero.subviews) {
         UILabel *name = [sub isKindOfClass:UIButton.class] ? ((UIButton *)sub).titleLabel : nil;
