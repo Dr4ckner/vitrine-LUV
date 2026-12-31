@@ -1,0 +1,26 @@
+name: Test the DJ notices (test branch)
+
+on:
+  push:
+    branches: ['claude/madrugada-2026-12-31-dj-teste']
+
+permissions:
+  contents: read
+
+jobs:
+  notices:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+      - run: python3 harness/dj-pick/check.py && python3 harness/dj-next-segment/check.py
+      - run: ./scripts/sim-dj-notices.sh
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: dj-notices
+          path: out/notices/
+          retention-days: 14
