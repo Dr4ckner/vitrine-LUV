@@ -33,6 +33,13 @@ Só o que mudou neste fork. As mudanças do projeto original estão em [CHANGELO
 - Os nomes dos atalhos e as frases que chamam a Siri continuam em inglês: o iOS os lê de um pacote de idiomas que o mod não tem.
 - Teste mudado: `harness/shortcuts/`, com o aviso de desistência nas palavras do Spotify.
 
+## 2026-12-31: rodada da madrugada, avisos do DJ
+
+- **Corrigido:** quando o botão **Próximo set do DJ** não conseguia trocar de set, o motivo saía em inglês em qualquer idioma, e às vezes
+  o título também. São 8 textos, agora nas 12 línguas, nos dois modos do botão: pular de segmento e pedir um set novo.
+- O pedido que o mod manda ao DJ continua em inglês: é o texto do próprio Spotify, e os ajustes dizem isso.
+- Teste mudado: `harness/dj-pick/`, que agora acusa um aviso do DJ sem tradução.
+
 ## 2026-12-26: rodada da madrugada, textos da letra
 
 - **Corrigido:** dois avisos da tela de letra do visual Redesenhado saíam em inglês em qualquer idioma: a folha com o
