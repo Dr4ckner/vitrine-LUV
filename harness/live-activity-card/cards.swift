@@ -8,6 +8,9 @@ struct CardsApp: App {
     }
 }
 
+// Outside the view, where `tint` would be SwiftUI's modifier.
+private func cardColor(of state: State) -> Color { tint(state) ?? .black }
+
 private struct Cards: View {
     private let arguments = ProcessInfo.processInfo.arguments
 
@@ -48,7 +51,7 @@ private struct Cards: View {
                 FamilyView(state: state)
                     .accented(state)
                     .foregroundStyle(.white)
-                    .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(tint(state) ?? .black))
+                    .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(cardColor(of: state)))
             }
             ForEach(Array(summaries.enumerated()), id: \.offset) { _, state in
                 Summary(state: state).accented(state)
