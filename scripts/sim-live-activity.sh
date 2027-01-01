@@ -26,12 +26,16 @@ xcrun simctl install "$udid" harness/live-activity-page/build/LiveActivityPageHa
 shot() { # name, bundle, arguments
     name=$1; shift
     xcrun simctl launch --terminate-running-process "$udid" "$@"
-    sleep 8
-    xcrun simctl io "$udid" screenshot "$OUT/$name.png" 2>/dev/null
+    for try in $(seq 15); do   # until it has drawn: a black screen is a small file
+        sleep 4
+        xcrun simctl io "$udid" screenshot "$OUT/$name.png" 2>/dev/null
+        [ "$(stat -f %z "$OUT/$name.png")" -gt 120000 ] && break
+    done
+    echo "$name: try $try, $(stat -f %z "$OUT/$name.png") bytes" | tee -a "$OUT/phone.txt"
 }
 C=com.vojta.liveactivitycardharness; P=com.vojta.liveactivitypageharness
 shot warmup $C en
-for code in en pt-BR de ru ja; do shot "card-$code" $C $code; done
-for code in pt-BR de ja; do shot "timer-$code" $C $code timer; done
+for code in pt-BR de ru it ja; do shot "card-$code" $C $code; done
+for code in en pt-BR ja; do shot "timer-$code" $C $code timer; done
 shot page $P view=2 -spotifyglass.language pt-BR
 shot page-note $P view=1 -spotifyglass.language pt-BR
