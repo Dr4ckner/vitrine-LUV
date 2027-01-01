@@ -114,6 +114,9 @@ def read(path, spoken):
 
 def literals(sources):
     found = set()
+    # The Live Activity's card has its words out of the tables too (scripts/live-activity-words.py).
+    card = sources.resolve().parents[1] / 'extension' / 'LiveActivity' / 'LiveActivityWidget.swift'
+    found.update(MORE.findall(card.read_text(encoding='utf-8')))
     # Pixie (the downloads companion) draws its text through the same tables.
     pixie = sources.resolve().parents[1] / 'vendor' / 'vitrine-pixie' / 'NativeDownloads' / 'src'
     for path in [*sources.rglob('*'), *pixie.rglob('*')]:
