@@ -18,6 +18,15 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 WIDGET = ROOT / 'extension' / 'LiveActivity' / 'LiveActivityWidget.swift'
 TABLES = ROOT / 'tweak' / 'Sources' / 'Core' / 'Languages'
 PAIR = re.compile(r'\s*("(?:[^"\\]|\\.)*"), ("(?:[^"\\]|\\.)*"),\s*')
+# Where the tables' word is too long for a button of the card, which is about 60 points wide.
+SHORT = {
+    'de': {'Next': 'Weiter', 'Shuffle': 'Zufall'},
+    'fr': {'Shuffle': 'Aléatoire'},
+    'it': {'Shuffle': 'Casuale'},
+    'pl': {'Shuffle': 'Losowo'},
+    'ru': {'Play': 'Играть', 'Shuffle': 'Вперемешку'},
+    'vi': {'Shuffle': 'Ngẫu nhiên'},
+}
 TEXT = re.compile(r'"(?:[^"\\]|\\.)*"')
 
 
@@ -46,6 +55,7 @@ def main():
     for path in tables:
         pairs = (PAIR.fullmatch(line) for line in path.read_text(encoding='utf-8').splitlines())
         table = {json.loads(pair[1]): json.loads(pair[2]) for pair in pairs if pair}
+        table.update(SHORT.get(path.stem, {}))
         errors += [f'{path.name}: no line for "{word}", which the Live Activity shows' for word in english if word not in table]
         lines.append(f'    {json.dumps(path.stem.replace("_", "-"))}: [')
         lines += [f'        {json.dumps(word)}: {json.dumps(table.get(word, word), ensure_ascii=False)},' for word in english]
