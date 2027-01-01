@@ -1,0 +1,22 @@
+name: Test the Live Activity card (test branch)
+on:
+  push:
+    branches: ['claude/madrugada-2027-01-01-cartao-teste']
+permissions:
+  contents: read
+jobs:
+  card:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+      - run: ./scripts/sim-live-activity.sh
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: card
+          path: out/card/
+          retention-days: 14

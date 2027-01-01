@@ -14,7 +14,7 @@ python3 "$ROOT/scripts/live-activity-words.py" build/CardWords.swift
 { sed '/^@main$/d' "$ROOT/extension/LiveActivity/LiveActivityWidget.swift"; cat cards.swift; } > build/Card.swift
 
 SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
-xcrun -sdk iphonesimulator swiftc -target arm64-apple-ios18.0-simulator -sdk "$SDK" -parse-as-library -module-name LiveActivityCardHarness \
+xcrun -sdk iphonesimulator swiftc -target x86_64-apple-ios18.0-simulator -sdk "$SDK" -parse-as-library -module-name LiveActivityCardHarness \
     build/Card.swift build/CardWords.swift "$ROOT/extension/LiveActivity/Controls.swift" \
     "$ROOT/tweak/Sources/Shared/LiveActivity/LiveActivityShared.swift" -o "$APP/LiveActivityCardHarness"
 
