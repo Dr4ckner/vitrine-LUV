@@ -11,6 +11,14 @@ Só o que mudou neste fork. As mudanças do projeto original estão em [CHANGELO
 - Os registros que o fork tinha posto em `LockScreenMotion.x`, sobre o que o iOS pede para a tela bloqueada, foram levados
   para o código novo.
 
+## 2027-01-02: rodada da madrugada, seções do álbum e do artista
+
+- As chaves que mostram ou escondem seções das páginas de álbum e de artista só reconheciam os títulos em inglês. Agora
+  procuram cada título nas tabelas de texto do próprio Spotify, na língua em que ele está (`SGSpotifyHeading`, StockTabs.m).
+- Conferido nas tabelas do Spotify 9.2.10, em 74 línguas. "Discovered on" não está nelas e segue só em inglês; em russo,
+  "Featuring" é só o nome do artista e não dá para reconhecer.
+- Não testado: dentro do Spotify, no iPhone.
+
 ## 2026-12-25: rodada da madrugada, dados de cada conta
 
 - **Corrigido:** quem troca de conta do Spotify no mesmo iPhone não recebe mais o que era da outra. Músicas arrastadas para

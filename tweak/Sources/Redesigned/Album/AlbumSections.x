@@ -15,9 +15,9 @@
 // The tracks themselves are the same cell class over RetrievalListStructuredData and are never touched here.
 //
 // A section comes back when its switch is off (AlbumSettings.m). Which one a cell is in is read the way the
-// native look's Album.x reads it: the nearest heading above it, by its title in English. Those are the only
-// names there are -- more by and you might also like are the same carousel of cards -- so in any other
-// language every section is the last switch's, the one for the sections no other switch names. With every
+// native look's Album.x reads it: the nearest heading above it, by its title. Those are the only
+// names there are -- more by and you might also like are the same carousel of cards -- and they are looked up in
+// Spotify's own tables for the language it runs in (StockTabs.h). A section no switch names is the last switch's. With every
 // switch on, which is how they come, nothing is read and the rule is the one above.
 //
 // A dropped cell is 0 tall, but what it holds keeps the height it measured at, hidden and cut off by the
@@ -26,6 +26,7 @@
 // kept cells are given the gap the spacers used to draw and their content is pinned under it.
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
+#import "Shared/Navigation/StockTabs.h"
 #import "Album.h"
 
 // Over the album's own line, and between it and the copyright: the spacers they sat between are gone.
@@ -76,12 +77,13 @@ static void unsettle(UICollectionViewCell *cell) {
 
 #pragma mark - the switches
 
-static const struct { __unsafe_unretained NSString *title, *key; BOOL prefix; } kSections[] = {
-    {@"More by ", SGRKeyAlbumHideMoreBy, YES},
-    {@"Related Music Videos", SGRKeyAlbumHideVideos, NO},
-    {@"Concerts", SGRKeyAlbumHideConcerts, NO},
-    {@"Merch", SGRKeyAlbumHideMerch, NO},
-    {@"You might also like", SGRKeyAlbumHideYouMightLike, NO},
+// By their English titles, %@ for a name; StockTabs.h knows them in the language Spotify runs in.
+static const struct { __unsafe_unretained NSString *title, *key; } kSections[] = {
+    {@"More by %@", SGRKeyAlbumHideMoreBy},
+    {@"Related Music Videos", SGRKeyAlbumHideVideos},
+    {@"Concerts", SGRKeyAlbumHideConcerts},
+    {@"Merch", SGRKeyAlbumHideMerch},
+    {@"You might also like", SGRKeyAlbumHideYouMightLike},
 };
 static const NSInteger kOther = sizeof(kSections) / sizeof(kSections[0]);
 
@@ -102,14 +104,14 @@ static NSUInteger shownSections(void) {
 }
 
 static NSInteger sectionTitled(NSString *title) {
-    for (NSInteger i = 0; i < kOther; i++) {
-        NSString *wanted = kSections[i].title;
-        BOOL match = kSections[i].prefix
-            ? [title.lowercaseString hasPrefix:wanted.lowercaseString]
-            : [title caseInsensitiveCompare:wanted] == NSOrderedSame;
-        if (match) return i;
+    static NSArray<NSString *> *titles;
+    if (!titles) {
+        NSMutableArray *all = [NSMutableArray array];
+        for (NSInteger i = 0; i < kOther; i++) [all addObject:kSections[i].title];
+        titles = all;
     }
-    return kOther;
+    NSUInteger i = SGSpotifyHeading(title, titles);
+    return i == NSNotFound ? kOther : (NSInteger)i;
 }
 
 // The section a heading opens, by any of its labels, or kNoHeading. Concerts may come under Spotify's events

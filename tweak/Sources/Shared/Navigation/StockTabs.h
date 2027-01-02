@@ -22,3 +22,7 @@ id SGSpotifyStrings(NSString *name);
 NSSet<NSString *> *SGSpotifyWords(NSString *english);
 // Whether `shown` is one of those. For a control that nothing but its words tells apart.
 BOOL SGSpotifySays(NSString *shown, NSString *english);
+// Which of these English headings `shown` is in the language Spotify runs in, or in English: its place in the list, or
+// NSNotFound. %@ stands for a name, wherever the language puts it: "More by %@" is "The Weeknd の他の作品" too. Case does
+// not count, and a heading without a name is tried first. The tables are read once for each list.
+NSUInteger SGSpotifyHeading(NSString *shown, NSArray<NSString *> *english);

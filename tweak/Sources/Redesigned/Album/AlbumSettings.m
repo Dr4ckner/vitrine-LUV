@@ -19,13 +19,13 @@ UIViewController *SGRAlbumSettingsPage(void) {
             SGRWithLooks(SGAppliesAtOnce(SGOptionRow(@"Play counts", @"How often each track was played on Spotify, under its title", SGRKeyAlbumPlayCounts)), SGRMiniatureTracks, SGRMiniaturePlayCounts),
             SGFormerly(SGHiddenAtFirstRow(@"Artist under every track", @"Even when it is the album's own", SGRKeyAlbumHideTrackArtists), @"Repeated track artists"),
         ]),
-        SGNotedSection(@"Under an album's tracks", @[
+        SGSection(@"Under an album's tracks", @[
             SGHiddenAtFirstRow(@"More by the artist", nil, SGRKeyAlbumHideMoreBy),
             SGHiddenAtFirstRow(@"Related music videos", nil, SGRKeyAlbumHideVideos),
             SGHiddenAtFirstRow(@"Concerts", nil, SGRKeyAlbumHideConcerts),
             SGHiddenAtFirstRow(@"Merch", nil, SGRKeyAlbumHideMerch),
             SGHiddenAtFirstRow(@"You might also like", nil, SGRKeyAlbumHideYouMightLike),
             SGHiddenAtFirstRow(@"Everything else", @"Any other section Spotify sends", SGRKeyAlbumHideOther),
-        ], @"Vitrine recognizes sections by their English names. With Spotify in another language, Everything else controls them all."),
+        ]),
     ] footer:nil];
 }

@@ -11,13 +11,13 @@ UIViewController *SGAlbumSettingsPage(void) {
             SGShownRow(@"Download", nil, SGHideAlbumDownload),
             SGShownRow(@"More options", nil, SGHideAlbumMore),
         ]),
-        SGNotedSection(@"On the page", @[
+        SGSection(@"On the page", @[
             SGShownRow(@"More by the artist", nil, SGHideAlbumMoreBy),
             SGShownRow(@"Related music videos", nil, SGHideAlbumVideos),
             SGShownRow(@"Concerts", nil, SGHideAlbumConcerts),
             SGShownRow(@"Merch", nil, SGHideAlbumMerch),
             SGShownRow(@"You might also like", nil, SGHideAlbumYouMightLike),
-        ], @"Works only with Spotify in English."),
+        ]),
     ];
     return [[SGModPage alloc] initWithTitle:@"Albums" intro:nil sections:sections footer:nil];
 }
