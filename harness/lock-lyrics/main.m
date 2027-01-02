@@ -119,9 +119,7 @@ CGSize SGLyricsClipSize(CGFloat pixels) { return CGSizeMake(pixels, pixels / 0.7
 CGImageRef SGLyricsClipBackdrop(CGImageRef cover, CGSize size, SGLyricsClipStyle style) { return NULL; }
 CGImageRef SGLyricsClipFrame(CGImageRef backdrop, NSString *line, NSString *next, CGSize size, SGLyricsClipStyle style) { return NULL; }
 BOOL SGLyricsClipWrite(NSURL *file, CGImageRef backdrop, NSString *line, NSString *next, CGSize size, SGLyricsClipStyle style) { return NO; }
-BOOL SGLyricsClipWriteOverMotion(NSURL *file, NSURL *motion, NSString *previous, NSString *line, NSString *next, double from, double seconds) { return NO; }
 NSString *SGLyricsClipLook(NSURL *motion, SGLyricsClipStyle style) { return @"5"; }
-CGImageRef SGLyricsClipMotionFrame(NSURL *motion, NSString *previous, NSString *line, NSString *next, double from) { return NULL; }
 
 NSNotificationName const SGNowPlayingCoverDidChangeNotification = @"coverChanged";
 UIImage *SGNowPlayingCover(NSString *title, NSString **mark) { return nil; }

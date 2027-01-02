@@ -20,14 +20,17 @@ static const CGFloat kTallest = 0.4;
 static const CGFloat kNextAlpha = 0.4;
 // The record: its width as a share of the clip's, its top and the words' top as shares of the height.
 static const CGFloat kDisc = 0.4, kDiscTop = 0.21, kRecordWordsTop = 0.545;
-// Music. On a lock screen the clip stands at about 1.09 of the screen's width (measured on a picture of an iPhone's on
-// iOS 26, by the row height of Still's words), so 0.8 of the clip's width leaves a margin of about 25 pt a side. The
-// words start at kMusicTop, under the clock, and end above kMusicBottom, where the player begins to cover the clip.
-static const CGFloat kMusicFont = 0.078, kMusicColumn = 0.8, kMusicTop = 0.36, kMusicBottom = 0.8;
+// Music. Measured on an iPhone 15's lock screen, by where Still's words stood: the clip is as wide as the screen and
+// starts 83 pt down it, the clock (one small row while the artwork is large) ends at 0.05 of its height, the system blurs
+// it from 0.85 down and the player covers it from 0.94. So the words have 0.86 of its width, 27 pt a side, at 33 pt.
+static const CGFloat kMusicFont = 0.085, kMusicColumn = 0.86, kMusicTop = 0.22, kMusicBottom = 0.84;
 static const CGFloat kMusicSmallest = 0.5, kMusicGap = 0.5;   // of the font's size: the least it shrinks to, the room between lines
 // The lines to come: their white, and how far out of focus they are as a share of the font's size.
 const NSInteger SGLyricsClipMusicComing = 3;
 static const CGFloat kMusicAlpha[] = {0.5, 0.4, 0.3}, kMusicSoft[] = {0.05, 0.1, 0.15};
+// Over moving artwork: brighter, as the picture behind them is, and the share of the height over which the picture's
+// dimming grows from kMotionDim to kMusicDim above the words. Past them it stays, as the player is next.
+static const CGFloat kMusicMotionAlpha[] = {0.65, 0.5, 0.4}, kMusicDim = 0.5, kMusicFade = 0.14;
 // How much richer the blurred cover's colors are made, and the lightest it may be left (sRGB): white on it is 4.8:1.
 static const CGFloat kMusicSaturation = 1.5, kMusicLightest = 0.45, kMusicVeil = 0.25;
 // A still is one frame held this long; an animated clip breathes once over kLoopSeconds, which is all it
@@ -356,7 +359,8 @@ static CGImageRef newChat(NSString *line, NSString *next, CGSize size) CF_RETURN
 
 // Music: the line from kMusicTop down, and under it as many of the lines to come (`next`, one a row) as fit whole. The
 // line's place is the same for every line, so only the words change. Resting, the lines to come start there, dimmed.
-static CGImageRef newMusic(NSString *line, NSString *next, CGSize size) CF_RETURNS_RETAINED {
+// Over moving artwork (`drawn` set, as newWords has it) the line carries its shadow, and the image is only the words' box.
+static CGImageRef newMusic(NSString *line, NSString *next, CGSize size, CGRect *drawn) CF_RETURNS_RETAINED {
     NSArray<NSString *> *coming = next.length ? [next componentsSeparatedByString:@"\n"] : @[];
     if (!line.length && !coming.count) return NULL;
     CGFloat width = round(size.width * kMusicColumn), left = round((size.width - width) / 2);
@@ -394,8 +398,12 @@ static CGImageRef newMusic(NSString *line, NSString *next, CGSize size) CF_RETUR
         // clip made in the background has to stay on.
         CGFloat off = sung ? 0 : size.width * 2;
         if (!sung) {
-            CGColorRef color = CGColorCreateSRGB(1, 1, 1, kMusicAlpha[away]);
+            CGColorRef color = CGColorCreateSRGB(1, 1, 1, drawn ? kMusicMotionAlpha[away] : kMusicAlpha[away]);
             CGContextSetShadowWithColor(context, CGSizeMake(off, 0), 2 * fontSize * kMusicSoft[away], color);
+            CGColorRelease(color);
+        } else if (drawn) {
+            CGColorRef color = CGColorCreateSRGB(0, 0, 0, kShadowAlpha);
+            CGContextSetShadowWithColor(context, CGSizeZero, fontSize * kShadowBlur, color);
             CGColorRelease(color);
         }
         CGPathRef path = CGPathCreateWithRect(CGRectMake(left - off, round(top - used - height), width, height), NULL);
@@ -412,7 +420,13 @@ static CGImageRef newMusic(NSString *line, NSString *next, CGSize size) CF_RETUR
     }
     CGImageRef words = CGBitmapContextCreateImage(context);
     CGContextRelease(context);
-    return words;
+    if (!drawn) return words;
+    CGRect box = CGRectMake(left, top - used, width, used);
+    *drawn = CGRectIntersection(CGRectIntegral(CGRectInset(box, -fontSize, -fontSize)), (CGRect){CGPointZero, size});
+    CGImageRef cut = CGImageCreateWithImageInRect(words, CGRectMake(drawn->origin.x, size.height - CGRectGetMaxY(*drawn),
+                                                                    drawn->size.width, drawn->size.height));
+    CGImageRelease(words);
+    return cut;
 }
 
 // The words alone on a clear image the size of the clip, nil when there are none. Over moving artwork (`drawn`
@@ -421,7 +435,7 @@ static CGImageRef newMusic(NSString *line, NSString *next, CGSize size) CF_RETUR
 static CGImageRef newWords(NSString *previous, NSString *line, NSString *next, CGSize size, CGRect *drawn,
                            SGLyricsClipStyle style) CF_RETURNS_RETAINED {
     if (style == SGLyricsClipChat) return newChat(line, next, size);
-    if (style == SGLyricsClipMusic) return newMusic(line, next, size);
+    if (style == SGLyricsClipMusic) return newMusic(line, next, size, drawn);
     if (!previous.length && !line.length && !next.length) return NULL;
     Layout layout = layoutFor(style);
     CGFloat width = round(size.width * layout.column);
@@ -596,21 +610,28 @@ typedef struct {
 } Over;
 
 // How dark row `y` of `height` (from the top) is made: kBandDim across the middle 40% of the band about the
-// words, kMotionDim past it, straight between.
-static CGFloat dimAt(size_t y, size_t height) {
+// words, kMotionDim past it, straight between. For Music, kMusicDim from the words' top down.
+static CGFloat dimAt(size_t y, size_t height, SGLyricsClipStyle style) {
+    if (style == SGLyricsClipMusic) {
+        CGFloat into = 1 - ((CGFloat)height * kMusicTop - y) / (height * kMusicFade);
+        return kMotionDim + (kMusicDim - kMotionDim) * MIN(MAX(into, 0), 1);
+    }
     CGFloat reach = height * kBandReach, t = (y - (height * kCentreY - reach)) / (2 * reach);
     if (t <= 0 || t >= 1) return kMotionDim;
     CGFloat edge = MIN(MIN(t, 1 - t) / 0.3, 1);
     return kMotionDim + (kBandDim - kMotionDim) * edge;
 }
 
-static Over makeOver(Motion motion, NSString *previous, NSString *line, NSString *next) {
+// Music in its own design, every other style in Still's.
+static Over makeOver(Motion motion, NSString *previous, NSString *line, NSString *next, SGLyricsClipStyle style) {
     Over over = {0};
-    over.words = newWords(previous, line, next, motion.cut, &over.drawn, SGLyricsClipStill);
+    if (style != SGLyricsClipMusic) style = SGLyricsClipStill;
+    over.words = newWords(previous, line, next, motion.cut, &over.drawn, style);
     size_t rows = (size_t)motion.cut.height;
     over.keep = malloc(rows * sizeof(uint16_t));
-    for (size_t y = 0; y < rows; y++) over.keep[y] = (uint16_t)round(256 * (1 - dimAt(y, rows)));
-    if (!over.words) return over;
+    for (size_t y = 0; y < rows; y++) over.keep[y] = (uint16_t)round(256 * (1 - dimAt(y, rows, style)));
+    // Music's words are large enough to read over the picture dimmed: it stays sharp, so more of it is seen.
+    if (!over.words || style == SGLyricsClipMusic) return over;
     CGRect cut = cutIn(motion);
     over.soft = CGRectMake(cut.origin.x, cut.origin.y + over.drawn.origin.y, cut.size.width, over.drawn.size.height);
     // Faded over the margin newWords leaves about the words, a font size, so every line is on blurred picture.
@@ -735,12 +756,13 @@ static BOOL eachFrame(AVURLAsset *asset, AVAssetTrack *track, Motion motion, dou
     return YES;
 }
 
-CGImageRef SGLyricsClipMotionFrame(NSURL *motionFile, NSString *previous, NSString *line, NSString *next, double from) {
+CGImageRef SGLyricsClipMotionFrame(NSURL *motionFile, NSString *previous, NSString *line, NSString *next, double from,
+                                   SGLyricsClipStyle style) {
     AVURLAsset *asset = [AVURLAsset URLAssetWithURL:motionFile options:nil];
     Motion motion;
     AVAssetTrack *track = motionTrack(asset, &motion);
     if (!track) return NULL;
-    Over over = makeOver(motion, previous, line, next);
+    Over over = makeOver(motion, previous, line, next, style);
     __block CGImageRef frame = NULL;
     eachFrame(asset, track, motion, from, motion.length, ^BOOL(CMSampleBufferRef sample) {
         CVPixelBufferRef buffer = CMSampleBufferGetImageBuffer(sample);
@@ -759,7 +781,7 @@ CGImageRef SGLyricsClipMotionFrame(NSURL *motionFile, NSString *previous, NSStri
 }
 
 BOOL SGLyricsClipWriteOverMotion(NSURL *file, NSURL *motionFile, NSString *previous, NSString *line, NSString *next,
-                                 double from, double seconds) {
+                                 double from, double seconds, SGLyricsClipStyle style) {
     AVURLAsset *asset = [AVURLAsset URLAssetWithURL:motionFile options:nil];
     Motion motion;
     AVAssetTrack *track = motionTrack(asset, &motion);
@@ -781,7 +803,7 @@ BOOL SGLyricsClipWriteOverMotion(NSURL *file, NSURL *motionFile, NSString *previ
     [writer addInput:input];
     if (![writer startWriting]) return NO;
     [writer startSessionAtSourceTime:kCMTimeZero];
-    Over over = makeOver(motion, previous, line, next);
+    Over over = makeOver(motion, previous, line, next, style);
     __block BOOL ok = YES, any = NO;
     BOOL read = eachFrame(asset, track, motion, from, seconds, ^BOOL(CMSampleBufferRef sample) {
         if (!drawOver(CMSampleBufferGetImageBuffer(sample), motion, over)) {

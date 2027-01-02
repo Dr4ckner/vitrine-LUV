@@ -1193,7 +1193,7 @@ const char *const SGLanguage_vi[] = {
     "Stay minimized in player", "Giữ thu nhỏ trong trình phát",
     "Stereo widening", "Mở rộng âm thanh nổi",
     "Still", "Tĩnh",
-    "How each line is drawn. With moving artwork, for songs that have none", "Cách vẽ mỗi dòng. Với ảnh bìa động, áp dụng cho các bài không có ảnh động",
+    "How each line is drawn. Over moving artwork, Apple Music or else Still", "Cách vẽ mỗi dòng. Trên ảnh bìa động: Apple Music, còn lại là Tĩnh",
     "Poster", "Áp phích",
     "Record", "Đĩa than",
     "Chat", "Trò chuyện",

@@ -46,7 +46,7 @@ static MPRemoteCommandHandlerStatus tapped(void) {
 }
 
 // Main thread, on every player state and each change of starState(): the command is touched only when the star's state
-// changed, or when Spotify's lock screen policy turned it off under the star, which the log says.
+// changed, when its fill is not what was set, or when Spotify's lock screen policy turned it off under the star, which the log says.
 static void arm(void) {
     static BOOL lastOn, lastActive;
     BOOL on = starOn(), active = on && SGLockArtworkShowsLyrics(SGLockScreenArtwork());
@@ -55,7 +55,7 @@ static void arm(void) {
         if (told++ < 3) SGLog(@"lock star: the like command was off under the star, set again");
         sg_like.enabled = YES;
     }
-    if (on == lastOn && active == lastActive && on == (sg_like != nil)) return;
+    if (on == lastOn && active == lastActive && on == (sg_like != nil) && (!sg_like || sg_like.active == active)) return;
     lastOn = on;
     lastActive = active;
     if (!on && !sg_like) return;   // the command is Spotify's

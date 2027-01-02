@@ -1193,7 +1193,7 @@ const char *const SGLanguage_nl[] = {
     "Stay minimized in player", "Geminimaliseerd blijven in speler",
     "Stereo widening", "Stereo-verbreding",
     "Still", "Stilstaand",
-    "How each line is drawn. With moving artwork, for songs that have none", "Hoe elke regel wordt getekend. Met bewegend artwork, voor nummers die dat niet hebben",
+    "How each line is drawn. Over moving artwork, Apple Music or else Still", "Hoe elke regel wordt getekend. Op bewegend artwork: Apple Music, anders Stilstaand",
     "Poster", "Poster",
     "Record", "Plaat",
     "Chat", "Chat",

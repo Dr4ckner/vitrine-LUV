@@ -1193,7 +1193,7 @@ const char *const SGLanguage_ja[] = {
     "Stay minimized in player", "プレーヤー内でも最小化を維持",
     "Stereo widening", "ステレオの広がり",
     "Still", "静止",
-    "How each line is drawn. With moving artwork, for songs that have none", "各行の描き方です。動くアートワーク使用時は、それがない曲に適用されます",
+    "How each line is drawn. Over moving artwork, Apple Music or else Still", "各行の描き方です。動くアートワークの上では「Apple Music」、それ以外は「静止」で表示されます",
     "Poster", "ポスター",
     "Record", "レコード",
     "Chat", "チャット",
