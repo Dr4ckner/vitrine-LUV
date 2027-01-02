@@ -11,9 +11,9 @@ done
 
 SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
 # The page's own question about the album goes to stubs.m, which answers it with a note of its own for `note`.
-xcrun -sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator -fobjc-arc -g -O0 -I"$SRC" -isysroot "$SDK" \
+xcrun -sdk iphonesimulator clang -target x86_64-apple-ios17.0-simulator -fobjc-arc -g -O0 -I"$SRC" -isysroot "$SDK" \
     -DSGMotionAlbumAbout=SGRHarnessAlbumAbout -c "$SRC"/Redesigned/Album/AlbumNote.m -o "$OUT/gen/AlbumNote.o"
-xcrun -sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator -fobjc-arc -g -O0 \
+xcrun -sdk iphonesimulator clang -target x86_64-apple-ios17.0-simulator -fobjc-arc -g -O0 \
     -I"$SRC" -I"$SRC/Redesigned/Album" -I"$OUT/gen" -isysroot "$SDK" \
     -Wno-deprecated-declarations \
     -DUIAccessibilityIsReduceMotionEnabled=SGRHarnessReduceMotion \

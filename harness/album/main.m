@@ -456,11 +456,11 @@ static NSString *trailingLabel(UIView *root) {
     footerList.userInteractionEnabled = NO;
     [collection addSubview:footerList];
     NSArray *footer = @[@[@"", @16], @[@"Album.ConsumptionExperience", @15.33], @[@"", @16],
-                        @[@"heading:More by The Weeknd", @52.67], @[@"cards", @194.33], @[@"", @16],
-                        @[@"heading:Related Music Videos", @52.67], @[@"cards", @235.67], @[@"", @16],
-                        @[@"heading:Merch", @52.67], @[@"cards", @197], @[@"", @16],
-                        @[@"heading:You might also like", @52.67], @[@"cards", @193.33], @[@"", @16],
-                        @[@"heading:Fans also like", @52.67], @[@"cards", @190], @[@"", @16],
+                        @[@"heading:Mais de The Weeknd", @52.67], @[@"cards", @194.33], @[@"", @16],
+                        @[@"heading:Videoclipes relacionados", @52.67], @[@"cards", @235.67], @[@"", @16],
+                        @[@"heading:Merchandise", @52.67], @[@"cards", @197], @[@"", @16],
+                        @[@"heading:Do que talvez você vai gostar", @52.67], @[@"cards", @193.33], @[@"", @16],
+                        @[@"heading:Os fãs também curtem", @52.67], @[@"cards", @190], @[@"", @16],
                         @[@"Album.Copyright", @60.67]];
     for (NSArray *item in footer) {
         NSString *kind = item[0];
