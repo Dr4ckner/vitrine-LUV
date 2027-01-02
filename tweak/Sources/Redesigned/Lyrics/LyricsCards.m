@@ -474,17 +474,17 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
         default: {
             // At least as tall as the others and then as its lines, so only a word wider than the card makes them smaller.
             // Spotify's card has its words a little larger than these would be, further in, and its lines with no room between them.
-            const CGFloat margin = 28, inside = kWide - 2 * margin;
+            const CGFloat margin = 28, thumb = 44, inside = kWide - 2 * margin, beside = cover ? margin + thumb + kGap : margin;
             type.size *= 1.045;
             while (type.size > kWordsLeast && widestWord(lines, type) > inside) type.size--;
             NSAttributedString *words = wordsOf(lines, ink, nil, type, kTight);
-            CGFloat top = kSide + kThumb + 20, high = heightOf(words, inside);
-            const CGFloat full = MAX(tall, top + high + 20 + kMark + kSide), mark = full - kSide - kMark;
+            CGFloat top = margin + thumb + 20, high = heightOf(words, inside);
+            const CGFloat full = MAX(tall, top + high + 20 + kMark + margin), mark = full - margin - kMark;
             return drawCard(full, type.square, ground, ^(CGContextRef context, CGRect card) {
-                if (cover) drawClipped(cover, thumbAt(kSide));
-                drawSong(title, artist, side, kSide + 7, kWide - kSide - side, ink);
+                if (cover) drawClipped(cover, [UIBezierPath bezierPathWithRoundedRect:CGRectMake(margin, margin, thumb, thumb) cornerRadius:SGRRadiusThumb]);
+                drawSong(title, artist, beside, margin + 1, kWide - margin - beside, ink);
                 drawWords(words, CGRectMake(margin, top + (mark - 20 - top - high) / 2, inside, high));
-                drawMark(kSide, mark, ink, ground);
+                drawMark(margin, mark, ink, ground);
             });
         }
     }

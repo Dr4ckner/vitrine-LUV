@@ -328,7 +328,7 @@ static UILabel *letter(CGFloat size) {
     [row addSubview:both];
     // In the middle while it fits; a longer one scrolls.
     NSLayoutConstraint *snug = [row.contentLayoutGuide.widthAnchor constraintEqualToAnchor:both.widthAnchor];
-    snug.priority = UILayoutPriorityDefaultHigh;
+    snug.priority = UILayoutPriorityDefaultLow;   // under what makes the controls as wide as the page
     [NSLayoutConstraint activateConstraints:@[
         [both.topAnchor constraintEqualToAnchor:row.contentLayoutGuide.topAnchor],
         [both.bottomAnchor constraintEqualToAnchor:row.contentLayoutGuide.bottomAnchor],
