@@ -216,7 +216,7 @@ static UIView *lyricsView(Look look, NSInteger step) {
     if (look.withoutLyrics == SGLiveActivityWithoutLyricsNote) {
         UIStackView *note = stack(@[label(kQuietTitle, font(kHeadline, UIFontWeightSemibold), UIColor.whiteColor, 1, edge),
                                     label(kArtist, font(kSubheadline, UIFontWeightMedium), dim(0.6), 1, edge),
-                                    label(@"No synced lyrics for this song", font(kCaption, UIFontWeightMedium), dim(0.6), 1, edge)],
+                                    label(SGL(@"No synced lyrics for this song"), font(kCaption, UIFontWeightMedium), dim(0.6), 1, edge)],
                                   UILayoutConstraintAxisVertical, 2);
         [note setCustomSpacing:6 afterView:note.arrangedSubviews[1]];
         return note;
@@ -235,7 +235,7 @@ static NSAttributedString *trackLine(NSString *title, NSString *artist, CGFloat 
 }
 
 static UIView *queueView(void) {
-    NSMutableArray<UIView *> *views = [NSMutableArray arrayWithObject:label(@"Up next", font(kCaption, UIFontWeightSemibold), dim(0.6), 1, NSTextAlignmentNatural)];
+    NSMutableArray<UIView *> *views = [NSMutableArray arrayWithObject:label(SGL(@"Up next"), font(kCaption, UIFontWeightSemibold), dim(0.6), 1, NSTextAlignmentNatural)];
     for (NSInteger i = 0; i < 3; i++) {
         UILabel *row = label(nil, nil, nil, 1, NSTextAlignmentNatural);
         row.attributedText = trackLine(kQueue[i][0], kQueue[i][1], kSubheadline);
@@ -247,9 +247,10 @@ static UIView *queueView(void) {
 
 static UIView *chip(NSString *name, NSString *text, BOOL lit, Look look) {
     UIColor *color = lit ? accentOf(look) : UIColor.whiteColor;
-    UIStackView *content = stack(@[symbol(name, kHeadline, UIFontWeightSemibold, color),
-                                   label(text, font(kCaption2, UIFontWeightMedium), color, 1, NSTextAlignmentCenter)],
-                                 UILayoutConstraintAxisVertical, 3);
+    UILabel *word = label(text, font(kCaption2, UIFontWeightMedium), color, 1, NSTextAlignmentCenter);
+    word.adjustsFontSizeToFitWidth = YES;   // as the card's: some languages have a longer word for the chip
+    word.minimumScaleFactor = 0.6;
+    UIStackView *content = stack(@[symbol(name, kHeadline, UIFontWeightSemibold, color), word], UILayoutConstraintAxisVertical, 3);
     content.alignment = UIStackViewAlignmentCenter;
     return filled(content, lit ? [accentOf(look) colorWithAlphaComponent:0.22] : idle(), 12, 56, 0);
 }
@@ -262,7 +263,7 @@ static UIStackView *chipRow(NSArray<UIView *> *chips, CGFloat spacing) {
 
 static UIView *panelView(Look look, NSInteger tab) {
     NSArray<NSString *> *symbols = @[@"slider.horizontal.3", @"list.bullet", @"moon.zzz"];
-    NSArray<NSString *> *titles = @[@"Controls", @"Queue", @"Timer"];
+    NSArray<NSString *> *titles = @[SGL(@"Controls"), SGL(@"Queue"), SGL(@"Timer")];
     NSMutableArray<UIView *> *tabs = [NSMutableArray array];
     for (NSInteger i = 0; i < TabCount; i++) {
         BOOL on = i == tab;
@@ -277,9 +278,9 @@ static UIView *panelView(Look look, NSInteger tab) {
         case TabControls: {
             UILabel *track = label(nil, nil, nil, 1, NSTextAlignmentNatural);
             track.attributedText = trackLine(kTitle, kArtist, kSubheadline);
-            page = stack(@[track, chipRow(@[chip(@"backward.fill", @"Previous", NO, look), chip(@"pause.fill", @"Pause", NO, look),
-                                             chip(@"forward.fill", @"Next", NO, look), chip(@"shuffle", @"Shuffle", YES, look),
-                                             chip(@"repeat", @"Repeat", NO, look)], 10)],
+            page = stack(@[track, chipRow(@[chip(@"backward.fill", SGL(@"Previous"), NO, look), chip(@"pause.fill", SGL(@"Pause"), NO, look),
+                                             chip(@"forward.fill", SGL(@"Next"), NO, look), chip(@"shuffle", SGL(@"Shuffle"), YES, look),
+                                             chip(@"repeat", SGL(@"Repeat"), NO, look)], 10)],
                          UILayoutConstraintAxisVertical, 8);
             break;
         }
@@ -298,7 +299,7 @@ static UIView *panelView(Look look, NSInteger tab) {
         }
         default:
             page = chipRow(@[chip(@"moon", @"15m", NO, look), chip(@"moon", @"30m", NO, look), chip(@"moon", @"1h", NO, look),
-                             chip(@"music.note", @"Track", NO, look), chip(@"square.stack", @"Album", NO, look)], 8);
+                             chip(@"music.note", SGL(@"Track"), NO, look), chip(@"square.stack", SGL(@"Album"), NO, look)], 8);
     }
     UIStackView *tabRow = chipRow(tabs, 6);
     return stack(@[tabRow, page], UILayoutConstraintAxisVertical, 6);

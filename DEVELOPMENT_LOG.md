@@ -55,6 +55,16 @@ Só o que mudou neste fork. As mudanças do projeto original estão em [CHANGELO
 - O registro para diagnóstico continua em inglês.
 - Continuam em inglês os erros do download do modelo, que vêm de `Shared/ModelDownload/SGModelStore.m`.
 
+## 2027-01-01: rodada da madrugada, cartão da tela de bloqueio
+
+- **Corrigido:** a Live Activity (cartão da tela de bloqueio e Dynamic Island) falava inglês em qualquer idioma: abas Controles, Fila
+  e Timer, botões, "A seguir", o aviso de música sem letra sincronizada e o que o VoiceOver lê. São 37 textos, agora nas 12 línguas.
+  A prévia na página Live Activity também.
+- O cartão é desenhado por uma extensão, que não alcança as tabelas do mod. `scripts/live-activity-words.py` leva só essas palavras
+  para dentro dela na montagem, e `make check` acusa uma que falte. O app manda junto o idioma escolhido.
+- Continuam em inglês os botões da Central de Controle e os nomes dos atalhos: o iOS os lê de um pacote de idiomas que o mod não tem.
+- Teste novo: `harness/live-activity-card/`.
+
 ## 2026-12-24: análise inicial
 
 - Linha de base: `4d92063`. O build do IPA passou no GitHub Actions e o pacote gerado foi inspecionado: Spotify 9.2.10,

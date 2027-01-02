@@ -27,6 +27,9 @@ PROCESSOR="$(xcrun --find appintentsmetadataprocessor)"
 WORK="$OUT/.build"
 rm -rf "$APPEX" "$OUT/app" "$WORK"
 mkdir -p "$APPEX" "$OUT/app" "$WORK"
+# The card's words in the app's languages, out of the tweak's tables.
+python3 "$ROOT/scripts/live-activity-words.py" "$WORK/CardWords.swift"
+WIDGET+=("$WORK/CardWords.swift")
 
 # The protocols Xcode has swiftc record constant values for (SWIFT_EMIT_CONST_VALUE_PROTOCOLS in
 # Xcode's App Intents build rules); the metadata processor reads the intents out of those values.

@@ -33,6 +33,12 @@ private extension State {
     // Whether a line is being sung. The tweak sends a note before the first line and in a break (LiveActivity.x), and
     // nothing for a track without timed lyrics.
     var hasLine: Bool { !line.isEmpty && line != "♪" }
+
+    // `english` in the app language, which the tweak sends along, or `english` itself. The words come out of the tweak's
+    // tables (Core/Languages): scripts/live-activity-words.py finds each word("…") in this file and writes cardWords.
+    func word(_ english: String) -> String {
+        language.flatMap { cardWords[$0]?[english] } ?? english
+    }
 }
 
 @main
@@ -110,6 +116,7 @@ private func coverImage(_ state: State) -> UIImage? {
 private struct Cover: View {
     let image: UIImage
     let side: CGFloat
+    let name: String
 
     var body: some View {
         Image(uiImage: image)
@@ -117,7 +124,7 @@ private struct Cover: View {
             .aspectRatio(contentMode: .fill)
             .frame(width: side, height: side)
             .clipShape(RoundedRectangle(cornerRadius: side / 6, style: .continuous))
-            .accessibilityLabel("Album artwork")
+            .accessibilityLabel(name)
     }
 }
 
@@ -129,7 +136,7 @@ private struct Badge: View {
 
     var body: some View {
         if let image = coverImage(state) {
-            Cover(image: image, side: 22)
+            Cover(image: image, side: 22, name: state.word("Album artwork"))
         } else {
             Image(systemName: "music.note")
                 .foregroundStyle(accent)
@@ -137,7 +144,7 @@ private struct Badge: View {
     }
 }
 
-extension SGLyricsAttributes.Tab {
+private extension Tab {
     var symbol: String {
         switch self {
         case .controls: "slider.horizontal.3"
@@ -146,11 +153,11 @@ extension SGLyricsAttributes.Tab {
         }
     }
 
-    var title: String {
+    func title(in state: State) -> String {
         switch self {
-        case .controls: "Controls"
-        case .queue: "Queue"
-        case .timer: "Timer"
+        case .controls: state.word("Controls")
+        case .queue: state.word("Queue")
+        case .timer: state.word("Timer")
         }
     }
 }
@@ -260,7 +267,7 @@ private struct SmallView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 8) {
                 if let image = coverImage(state) {
-                    Cover(image: image, side: 32)
+                    Cover(image: image, side: 32, name: state.word("Album artwork"))
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(lines.0)
@@ -293,7 +300,7 @@ private struct FamilyView: View {
         VStack(alignment: .leading, spacing: state.view == .panel ? 6 : 10) {
             HStack(alignment: .center, spacing: 12) {
                 if state.view != .panel, let image = coverImage(state) {
-                    Cover(image: image, side: 52)
+                    Cover(image: image, side: 52, name: state.word("Album artwork"))
                 }
                 ContentView(state: state, upNext: 3)
             }
@@ -457,7 +464,7 @@ private struct LyricsView: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: frameEdge)
                 .direction(of: state.artist)
-            Text("No synced lyrics for this song")
+            Text(state.word("No synced lyrics for this song"))
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.white.opacity(0.6))
                 .lineLimit(1)
@@ -532,11 +539,11 @@ private struct QueueView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Up next")
+            Text(state.word("Up next"))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.white.opacity(0.6))
             if state.tracks.isEmpty {
-                Text("Nothing up next")
+                Text(state.word("Nothing up next"))
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.6))
             }
@@ -566,18 +573,20 @@ private struct Summary: View {
             case .controls:
                 Text("\(state.title) · \(state.artist)")
             case .queue:
-                Text(state.tracks.first.map { "Next: \($0.title)" } ?? "Nothing up next")
+                Text(state.tracks.first.map { state.word("Next: %@").replacingOccurrences(of: "%@", with: $0.title) } ?? state.word("Nothing up next"))
             case .timer:
                 if let end = state.timerEnd, end > Date() {
-                    Text("Music stops in \(Text(timerInterval: Date()...end, countsDown: true))")
+                    // The countdown runs by itself, so it is a Text of its own where the language has it.
+                    let parts = state.word("Music stops in %@").components(separatedBy: "%@")
+                    Text("\(parts[0])\(Text(timerInterval: Date()...end, countsDown: true))\(parts.count > 1 ? parts[1] : "")")
                 } else if state.timerEndOfTrack {
-                    Text("Music stops at the end of this track")
+                    Text(state.word("Music stops at the end of this track"))
                 } else if state.timerEndOfAlbum == true {
-                    Text("Music stops at the end of this album")
+                    Text(state.word("Music stops at the end of this album"))
                 } else if state.timerEndOfChapter == true {
-                    Text("Music stops at the end of this chapter")
+                    Text(state.word("Music stops at the end of this chapter"))
                 } else {
-                    Text("No sleep timer")
+                    Text(state.word("No sleep timer"))
                 }
             }
         }
@@ -595,11 +604,11 @@ private struct PanelView: View {
             HStack(spacing: 6) {
                 ForEach(Tab.allCases, id: \.self) { tab in
                     Toggle(isOn: tab == state.tab, intent: SGLiveActivityActionIntent("tab:\(tab.rawValue)")) {
-                        Text(tab.title)
+                        Text(tab.title(in: state))
                     }
                     .toggleStyle(TabStyle(tab: tab))
-                    .accessibilityLabel(tab.title)
-                    .accessibilityValue(tab == state.tab ? "Selected" : "Not selected")
+                    .accessibilityLabel(tab.title(in: state))
+                    .accessibilityValue(state.word(tab == state.tab ? "Selected" : "Not selected"))
                 }
             }
             Group {
@@ -644,6 +653,9 @@ private struct ChipLabel: View {
             Text(label)
                 .font(.caption2.weight(.medium))
                 .lineLimit(1)
+                // Some languages have a longer word than English for the same chip.
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, 3)
         }
         .frame(maxWidth: .infinity)
         .frame(height: 56)
@@ -702,20 +714,20 @@ private struct ControlsPage: View {
             .lineLimit(1)
             .invalidatableContent()
             HStack(spacing: 10) {
-                ChipButton(action: "previous", symbol: "backward.fill", label: "Previous")
+                ChipButton(action: "previous", symbol: "backward.fill", label: state.word("Previous"))
                 // Named for what it shows, so Voice Control's "Tap Pause" finds it while it plays.
-                Toggle(isOn: !state.paused, intent: SGLiveActivityActionIntent("toggle")) { Text(state.paused ? "Play" : "Pause") }
-                    .accessibilityLabel(state.paused ? "Play" : "Pause")
-                    .toggleStyle(ChipStyle(symbol: "play.fill", onSymbol: "pause.fill", label: "Play", onLabel: "Pause", lights: false))
-                ChipButton(action: "next", symbol: "forward.fill", label: "Next")
-                Toggle(isOn: state.shuffle, intent: SGLiveActivityActionIntent("shuffle")) { Text("Shuffle") }
-                    .accessibilityLabel("Shuffle")
-                    .accessibilityValue(state.shuffle ? "On" : "Off")
-                    .toggleStyle(ChipStyle(symbol: "shuffle", label: "Shuffle"))
+                Toggle(isOn: !state.paused, intent: SGLiveActivityActionIntent("toggle")) { Text(state.word(state.paused ? "Play" : "Pause")) }
+                    .accessibilityLabel(state.word(state.paused ? "Play" : "Pause"))
+                    .toggleStyle(ChipStyle(symbol: "play.fill", onSymbol: "pause.fill", label: state.word("Play"), onLabel: state.word("Pause"), lights: false))
+                ChipButton(action: "next", symbol: "forward.fill", label: state.word("Next"))
+                Toggle(isOn: state.shuffle, intent: SGLiveActivityActionIntent("shuffle")) { Text(state.word("Shuffle")) }
+                    .accessibilityLabel(state.word("Shuffle"))
+                    .accessibilityValue(state.word(state.shuffle ? "On" : "Off"))
+                    .toggleStyle(ChipStyle(symbol: "shuffle", label: state.word("Shuffle")))
                 // Three states, so a button: the new one shows once the render lands.
                 ChipButton(action: "repeat", symbol: state.repeatMode == 2 ? "repeat.1" : "repeat",
-                           label: "Repeat", lit: state.repeatMode != 0)
-                    .accessibilityValue(["Off", "All", "One"][min(max(state.repeatMode, 0), 2)])
+                           label: state.word("Repeat"), lit: state.repeatMode != 0)
+                    .accessibilityValue(state.word(state.repeatMode <= 0 ? "Off" : state.repeatMode == 1 ? "All" : "One"))
                     .invalidatableContent()
             }
         }
@@ -729,7 +741,7 @@ private struct QueuePage: View {
     var body: some View {
         VStack(spacing: 4) {
             if state.tracks.isEmpty {
-                Text("Nothing up next")
+                Text(state.word("Nothing up next"))
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.6))
                     .frame(maxWidth: .infinity, minHeight: 60)
@@ -769,7 +781,7 @@ private struct TimerPage: View {
             if (state.timerEnd.map { $0 > Date() } ?? false) || state.timerEndOfTrack || state.timerEndOfAlbum == true || state.timerEndOfChapter == true {
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("Music stops")
+                        Text(state.word("Music stops"))
                             .font(.caption)
                             .foregroundStyle(.white.opacity(0.6))
                         if let end = state.timerEnd {
@@ -777,7 +789,7 @@ private struct TimerPage: View {
                                 .font(.system(size: 34, weight: .bold).monospacedDigit())
                                 .foregroundStyle(accent)
                         } else {
-                            Text(state.timerEndOfChapter == true ? "End of chapter" : (state.timerEndOfAlbum == true ? "End of album" : "End of track"))
+                            Text(state.word(state.timerEndOfChapter == true ? "End of chapter" : (state.timerEndOfAlbum == true ? "End of album" : "End of track")))
                                 .font(.title2.weight(.bold))
                                 .foregroundStyle(accent)
                         }
@@ -785,22 +797,22 @@ private struct TimerPage: View {
                     Spacer(minLength: 0)
                     HStack(spacing: 8) {
                         if state.timerEnd != nil {
-                            ChipButton(action: "timer:add", symbol: "plus", label: "15m", spoken: "Add 15 minutes")
+                            ChipButton(action: "timer:add", symbol: "plus", label: "15m", spoken: state.word("Add 15 minutes"))
                         }
-                        ChipButton(action: "timer:cancel", symbol: "xmark", label: "Cancel")
+                        ChipButton(action: "timer:cancel", symbol: "xmark", label: state.word("Cancel"))
                     }
                     .frame(width: state.timerEnd != nil ? 140 : 66)
                 }
             } else {
                 HStack(spacing: 8) {
-                    ChipButton(action: "timer:15", symbol: "moon", label: "15m", spoken: "15 minutes")
-                    ChipButton(action: "timer:30", symbol: "moon", label: "30m", spoken: "30 minutes")
-                    ChipButton(action: "timer:60", symbol: "moon", label: "1h", spoken: "1 hour")
-                    ChipButton(action: "timer:track", symbol: "music.note", label: "Track", spoken: "End of track")
+                    ChipButton(action: "timer:15", symbol: "moon", label: "15m", spoken: state.word("15 minutes"))
+                    ChipButton(action: "timer:30", symbol: "moon", label: "30m", spoken: state.word("30 minutes"))
+                    ChipButton(action: "timer:60", symbol: "moon", label: "1h", spoken: state.word("1 hour"))
+                    ChipButton(action: "timer:track", symbol: "music.note", label: state.word("Track"), spoken: state.word("End of track"))
                     if state.timerEndOfChapter != nil {
-                        ChipButton(action: "timer:chapter", symbol: "list.bullet", label: "Chapter", spoken: "End of chapter")
+                        ChipButton(action: "timer:chapter", symbol: "list.bullet", label: state.word("Chapter"), spoken: state.word("End of chapter"))
                     } else {
-                        ChipButton(action: "timer:album", symbol: "square.stack", label: "Album", spoken: "End of album")
+                        ChipButton(action: "timer:album", symbol: "square.stack", label: state.word("Album"), spoken: state.word("End of album"))
                     }
                 }
             }

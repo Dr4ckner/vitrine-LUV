@@ -235,7 +235,7 @@ public final class SGLiveActivityBridge: NSObject {
                                   timerEnd: Date?, timerEndOfTrack: Bool, timerEndOfAlbum: Bool, timerEndOfChapter: NSNumber?,
                                   tint: String?, trackStart: Date?, trackEnd: Date?, pausedAt: NSNumber?, translation: String?,
                                   cover: Data?, textSize: Int, alignment: Int, noLyrics: Bool, withoutLyrics: Int,
-                                  colors: Int, accent: String?, progressBar: Bool, showing id: String?) -> Bool {
+                                  colors: Int, accent: String?, progressBar: Bool, language: String?, showing id: String?) -> Bool {
         let tracks = titles.indices.map {
             SGLyricsAttributes.Track(title: titles[$0], artist: artists[$0], uri: uris[$0])
         }
@@ -247,7 +247,7 @@ public final class SGLiveActivityBridge: NSObject {
             tint: tint, trackStart: trackStart, trackEnd: trackEnd, pausedAt: pausedAt?.doubleValue,
             translation: translation, cover: cover, textSize: textSize, timerEndOfAlbum: timerEndOfAlbum, timerEndOfChapter: timerEndOfChapter?.boolValue,
             alignment: alignment, noLyrics: noLyrics, withoutLyrics: withoutLyrics, colors: colors, accent: accent,
-            progressBar: progressBar)
+            progressBar: progressBar, language: language)
         // ActivityKit drops a state over 4 KB without a word and the card freezes, so with long lines and
         // a busy cover the cover gives way.
         if cover != nil, let size = try? JSONEncoder().encode(state).count, size > maxStateBytes {
