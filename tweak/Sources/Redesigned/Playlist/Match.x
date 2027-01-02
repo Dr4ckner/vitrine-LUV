@@ -37,6 +37,7 @@ static char kMatchKey, kMoreKey, kPictureKey;
 - (void)growToTitle;
 - (void)wait;
 - (void)fill;
+- (void)goUnder:(UIViewController *)stories;
 // Back to their places on the page, or gone at once where the stories are over them.
 - (void)leave:(BOOL)back;
 @end
@@ -290,6 +291,21 @@ void SGRMatchFit(UIViewController *header, UIView *block, UIImageView *picture, 
     } completion:nil];
 }
 
+// A full screen transition takes the page into a container of its own, over this view in the window: the page would be seen
+// again, without its circles, behind the stories coming in (simulator, iOS 26.5, 2027-01-02). So this goes in there too.
+- (void)goUnder:(UIViewController *)stories {
+    [stories.transitionCoordinator animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+        UIView *container = context.containerView, *top = stories.viewIfLoaded;
+        while (top && top.superview != container) top = top.superview;
+        if (!container || !top || !self.superview) return;
+        [UIView performWithoutAnimation:^{
+            [container insertSubview:self belowSubview:top];
+            self.frame = container.bounds;
+        }];
+        [self fill];
+    } completion:nil];
+}
+
 - (void)leave:(BOOL)back {
     self.userInteractionEnabled = NO;
     SGRMatchCover *cover = _cover;
@@ -518,11 +534,11 @@ static BOOL mayHoldSheet(UIViewController *presented) {
         return;
     }
     if (opening.ran) {
-        [opening.stage fill];
         %orig(presented, animated, ^{
             if (completion) completion();
             [opening storiesUp];
         });
+        [opening.stage goUnder:presented];
         return;
     }
     if (opening.sheet || !mayHoldSheet(presented)) {

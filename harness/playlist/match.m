@@ -23,9 +23,20 @@ static void at(NSTimeInterval seconds, dispatch_block_t block) {
 static __weak UIViewController *sg_page;
 static NSInteger sg_stories, sg_sheets;
 static BOOL sg_underSheet, sg_seen;
+static NSString *sg_behind;
 
 @interface SGHStories : UIViewController @end
 @implementation SGHStories
+// What is right behind them as they come in.
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    at(0.1, ^{
+        NSArray<UIView *> *views = self.view.superview.subviews;
+        NSUInteger mine = [views indexOfObject:self.view];
+        sg_behind = mine != NSNotFound && mine > 0 ? NSStringFromClass(views[mine - 1].class) : @"nothing";
+    });
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = [UIColor colorWithRed:0.31 green:0.61 blue:0.96 alpha:1];
@@ -156,6 +167,7 @@ static void play(UIViewController *page, UIView *block, UIScrollView *list) {
         } else {
             check(sg_stories == 1 && [up isKindOfClass:SGHStories.class], [NSString stringWithFormat:@"the stories opened %ld times, %@ is up", (long)sg_stories, NSStringFromClass(up.class)]);
             check(!sg_underSheet, @"once Spotify's sheet had gone");
+            check([sg_behind isEqualToString:@"SGRMatchStage"], [NSString stringWithFormat:@"behind them as they come in: %@", sg_behind]);
         }
         // With no such row the sheet is shown as the circles go.
         if (!word(@"norow")) check(!sg_seen, @"Spotify's sheet was not seen");
