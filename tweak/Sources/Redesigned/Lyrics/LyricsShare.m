@@ -20,6 +20,18 @@ NSString *SGRLyricsCopyText(SGKaraokeLine *line, BOOL translated) {
     return translated && line.translation.length ? [NSString stringWithFormat:@"%@\n%@", text, line.translation] : text;
 }
 
+NSString *SGRLyricsArtists(SPTPlayerTrack *track) {
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    if (track.artistName.length) [names addObject:track.artistName];
+    NSDictionary *metadata = track.metadata;
+    for (NSUInteger i = 1; i < 8; i++) {
+        NSString *name = metadata[[NSString stringWithFormat:@"artist_name:%lu", (unsigned long)i]];
+        if (![name isKindOfClass:NSString.class] || !name.length) break;
+        [names addObject:name];
+    }
+    return [names componentsJoinedByString:@", "];
+}
+
 BOOL SGRLyricsShareToggle(NSMutableIndexSet *chosen, NSUInteger row) {
     if ([chosen containsIndex:row]) [chosen removeIndex:row];
     else if (chosen.count < SGRLyricsShareMost) [chosen addIndex:row];
@@ -59,6 +71,7 @@ static NSString *nameOf(SGRCardLook look) {
         case SGRCardLookBlur: return SGL(@"Blur");
         case SGRCardLookPoster: return SGL(@"Poster");
         case SGRCardLookVinyl: return SGL(@"Vinyl");
+        case SGRCardLookStrips: return SGL(@"Strips");
         default: return SGL(@"Original");
     }
 }
@@ -69,6 +82,7 @@ static NSString *nameOf(SGRCardLook look) {
 @end
 
 @implementation SGRLyricsLookButton {
+    UIView *_ring;
     UIImageView *_card;
     UILabel *_name;
 }
@@ -81,15 +95,20 @@ static NSString *nameOf(SGRCardLook look) {
     _card.clipsToBounds = YES;
     _card.layer.cornerRadius = 9;
     _card.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
-    [_card.widthAnchor constraintEqualToConstant:kLookWide].active = YES;
-    [_card.heightAnchor constraintEqualToConstant:kLookTall].active = YES;
+    _card.frame = CGRectMake(0, 0, kLookWide, kLookTall);
+    _ring = [UIView new];
+    _ring.layer.cornerRadius = 11;
+    _ring.layer.borderColor = UIColor.whiteColor.CGColor;
+    [_ring addSubview:_card];
+    [_ring.widthAnchor constraintEqualToConstant:kLookWide].active = YES;
+    [_ring.heightAnchor constraintEqualToConstant:kLookTall].active = YES;
     _name = [UILabel new];
     _name.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
     _name.text = nameOf(look);
     _name.adjustsFontSizeToFitWidth = YES;
     _name.minimumScaleFactor = 0.7;
     _name.textAlignment = NSTextAlignmentCenter;
-    UIStackView *both = [[UIStackView alloc] initWithArrangedSubviews:@[_card, _name]];
+    UIStackView *both = [[UIStackView alloc] initWithArrangedSubviews:@[_ring, _name]];
     both.axis = UILayoutConstraintAxisVertical;
     both.alignment = UIStackViewAlignmentCenter;
     both.spacing = 5;
@@ -111,8 +130,9 @@ static NSString *nameOf(SGRCardLook look) {
 
 - (void)setSelected:(BOOL)selected {
     [super setSelected:selected];
-    _card.layer.borderWidth = selected ? 2.5 : 0;
-    _card.layer.borderColor = UIColor.whiteColor.CGColor;
+    _ring.layer.borderWidth = selected ? 2.5 : 0;
+    // Smaller inside the ring, which would lie over the card's words otherwise.
+    _card.transform = selected ? CGAffineTransformMakeScale((kLookWide - 8) / kLookWide, (kLookWide - 8) / kLookWide) : CGAffineTransformIdentity;
     _name.textColor = selected ? UIColor.whiteColor : SGRSecondary();
     self.accessibilityTraits = UIAccessibilityTraitButton | (selected ? UIAccessibilityTraitSelected : 0);
 }
@@ -133,7 +153,30 @@ static NSString *hexOf(UIColor *color) {
     return [NSString stringWithFormat:@"#%02X%02X%02X", part(red), part(green), part(blue)];
 }
 
+// The color a card takes from its cover.
+static UIColor *groundOf(UIImage *cover, UIColor *without) {
+    return SGRCardShade(SGRCardColorOf(cover) ?: without, 0.68, 1.2);
+}
+
+@implementation SGRCardStyle
+
+- (instancetype)initWithCover:(UIImage *)cover {
+    if (!(self = [super init])) return nil;
+    _type = (SGRCardType){kWordsUsual, UIFontWeightBold, NSTextAlignmentLeft};
+    _ground = groundOf(cover, SGRNeutralField());
+    return self;
+}
+
+- (BOOL)plain {
+    return _look == SGRCardLookOriginal && !_colored && _type.size == kWordsUsual && _type.weight == UIFontWeightBold && _type.alignment == NSTextAlignmentLeft;
+}
+
+@end
+
 @interface SGRLyricsShareLook : UIViewController <UIColorPickerViewControllerDelegate>
+// Set before the page opens: it styles a card that is shared elsewhere, so Done takes the place of where the picture goes.
+@property (nonatomic, copy) void (^styled)(SGRCardStyle *style);
+- (void)startWith:(SGRCardStyle *)style;
 @property (nonatomic, strong) NSURL *link;   // to the song, for where a picture can carry one
 @end
 
@@ -148,7 +191,7 @@ static NSString *hexOf(UIColor *color) {
     SGRCardType _type;
     NSArray<SGRLyricsLookButton *> *_looks;
     UISegmentedControl *_fonts;
-    BOOL _drawing, _stale, _looksDrawn;
+    BOOL _drawing, _stale, _looksDrawn, _colored;
     UIImageView *_preview;
     UIStackView *_actions;
     NSArray<NSLayoutConstraint *> *_above, *_beside;   // the picture over the controls, or next to them
@@ -162,11 +205,19 @@ static NSString *hexOf(UIColor *color) {
     _artist = artist;
     _cover = cover;
     UIColor *own = SGRCardColorOf(cover) ?: ground;
-    _grounds = @[SGRCardShade(own, 0.68, 1.2), SGRCardShade(own, 0.27, 0.8), [UIColor colorWithWhite:0.36 alpha:1], [UIColor colorWithWhite:0 alpha:1], [UIColor colorWithWhite:1 alpha:1]];
+    _grounds = @[groundOf(cover, ground), SGRCardShade(own, 0.27, 0.8), [UIColor colorWithWhite:0.36 alpha:1], [UIColor colorWithWhite:0 alpha:1], [UIColor colorWithWhite:1 alpha:1]];
     _ground = _grounds.firstObject;
     _type = (SGRCardType){kWordsUsual, UIFontWeightBold, NSTextAlignmentLeft};
     self.title = SGL(@"Share Lyrics");
     return self;
+}
+
+- (void)startWith:(SGRCardStyle *)style {
+    _look = style.look;
+    _type = style.type;
+    _colored = style.colored;
+    if (_colored) _ground = style.ground;
+    self.title = SGL(@"Style");
 }
 
 static UISegmentedControl *segments(NSArray *items, NSInteger picked, id target, SEL action) {
@@ -258,10 +309,10 @@ static UILabel *letter(CGFloat size) {
 
     NSMutableArray<UIImage *> *samples = [NSMutableArray array];
     for (NSNumber *weight in weights()) [samples addObject:sample(weight.doubleValue)];
-    UISegmentedControl *fonts = _fonts = segments(samples, [weights() indexOfObject:@(UIFontWeightBold)], self, @selector(weighted:));
+    UISegmentedControl *fonts = _fonts = segments(samples, [weights() indexOfObject:@(_type.weight)], self, @selector(weighted:));
     fonts.accessibilityLabel = SGL(@"Font");
     UISegmentedControl *sides = segments(@[[UIImage systemImageNamed:@"text.alignleft"], [UIImage systemImageNamed:@"text.aligncenter"], [UIImage systemImageNamed:@"text.alignright"]],
-                                         0, self, @selector(aligned:));
+                                         _type.alignment == NSTextAlignmentLeft ? 0 : _type.alignment == NSTextAlignmentCenter ? 1 : 2, self, @selector(aligned:));
     sides.accessibilityLabel = SGL(@"Alignment");
     UIStackView *type = [[UIStackView alloc] initWithArrangedSubviews:@[fonts, sides]];
     type.spacing = 14;
@@ -299,6 +350,7 @@ static UILabel *letter(CGFloat size) {
         actionButton(SGL(@"Save"), @"square.and.arrow.down", self, @selector(savePicture)),
         actionButton(SGL(@"More"), @"square.and.arrow.up", self, @selector(sharePicture)),
     ]];
+    if (self.styled) _actions = [[UIStackView alloc] initWithArrangedSubviews:@[footButton(SGL(@"Done"), self, @selector(finish))]];
     _actions.distribution = UIStackViewDistributionFillEqually;
     _actions.spacing = 10;
 
@@ -367,7 +419,7 @@ static UILabel *letter(CGFloat size) {
         [controls.heightAnchor constraintLessThanOrEqualToAnchor:_preview.heightAnchor],
     ];
     _controlsHeight = [choices systemLayoutSizeFittingSize:UILayoutFittingCompressedSize].height + controls.spacing + [_actions systemLayoutSizeFittingSize:UILayoutFittingCompressedSize].height;
-    [self markSwatch:0];
+    [self markSwatch:_colored ? MIN([_grounds indexOfObject:_ground], _grounds.count) : 0];
     [self redraw];
 }
 
@@ -390,6 +442,16 @@ static UILabel *letter(CGFloat size) {
 
 - (void)close {
     [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)finish {
+    SGRCardStyle *style = [[SGRCardStyle alloc] initWithCover:_cover];
+    style.look = _look;
+    style.type = _type;
+    style.ground = _ground;
+    style.colored = _colored;
+    self.styled(style);
+    [self close];
 }
 
 #pragma mark the choices
@@ -427,6 +489,7 @@ static UILabel *letter(CGFloat size) {
 
 - (void)colored:(UIButton *)swatch {
     _ground = _grounds[swatch.tag];
+    _colored = swatch.tag > 0;
     [self markSwatch:swatch.tag];
     [self redraw];
 }
@@ -442,6 +505,7 @@ static UILabel *letter(CGFloat size) {
 
 - (void)colorPickerViewController:(UIColorPickerViewController *)picker didSelectColor:(UIColor *)color continuously:(BOOL)continuously {
     _ground = color;
+    _colored = YES;
     [self markSwatch:_grounds.count];
     [self redraw];
 }
@@ -469,12 +533,29 @@ static UILabel *letter(CGFloat size) {
     UIColor *ground = _ground;
     SGRCardLook look = _look;
     SGRCardType type = _type;
+    type.picked = _colored;
     __weak SGRLyricsShareLook *weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         UIImage *backdrop = kept ?: SGRCardBackdrop(cover);
         UIImage *picture = SGRCardPicture(look, texts, song, artist, cover, backdrop, ground, type);
         dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf drew:picture on:backdrop]; });
     });
+}
+
+// The whole of a card at the size of a small one, on its color: the original is as tall as its lines, so it can be of
+// another shape, and filling the small one with it cut its words off at the sides.
+static UIImage *smallCard(UIImage *picture, UIColor *ground) {
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 3;
+    CGSize box = CGSizeMake(kLookWide, kLookTall), size = picture.size;
+    if (size.width <= 0 || size.height <= 0) return picture;
+    CGFloat fit = MIN(box.width / size.width, box.height / size.height);
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:box format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [ground setFill];
+        [context fillRect:CGRectMake(0, 0, box.width, box.height)];
+        CGContextSetInterpolationQuality(context.CGContext, kCGInterpolationHigh);
+        [picture drawInRect:CGRectMake((box.width - size.width * fit) / 2, (box.height - size.height * fit) / 2, size.width * fit, size.height * fit)];
+    }];
 }
 
 // The small cards of the looks, once: in the color the page opens with, whatever is picked later.
@@ -489,8 +570,7 @@ static UILabel *letter(CGFloat size) {
         for (NSInteger look = 0; look < SGRCardLookCount; look++) {
             SGRCardType type = {kWordsUsual, look == SGRCardLookPoster ? UIFontWeightBlack : UIFontWeightBold, NSTextAlignmentLeft};
             UIImage *picture = SGRCardPicture(look, texts, song, artist, cover, backdrop, ground, type);
-            CGFloat fill = MAX(kLookWide / picture.size.width, kLookTall / picture.size.height) * 3;
-            UIImage *card = [picture imageByPreparingThumbnailOfSize:CGSizeMake(picture.size.width * fill, picture.size.height * fill)];
+            UIImage *card = smallCard(picture, ground);
             dispatch_async(dispatch_get_main_queue(), ^{
                 SGRLyricsShareLook *page = weakSelf;
                 if (page) page->_looks[look].card = card;
@@ -551,10 +631,15 @@ static UILabel *letter(CGFloat size) {
     SGShowNotice(self, error ? SGL(@"Could not make the picture") : SGL(@"Saved to Photos"), error.localizedDescription);
 }
 
+// Square corners here: apps that take the file as a JPEG, Instagram's stories among them, paint the round ones' outside black.
 - (void)sharePicture {
+    SGRCardType type = _type;
+    type.square = YES;
+    type.picked = _colored;
+    UIImage *picture = SGRCardPicture(_look, _texts, _song, _artist, _cover, _backdrop, _ground, type);
     NSURL *file = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"Lyrics.png"]];
     NSError *error;
-    if (![UIImagePNGRepresentation(_picture) writeToURL:file options:NSDataWritingAtomic error:&error]) {
+    if (![UIImagePNGRepresentation(picture) writeToURL:file options:NSDataWritingAtomic error:&error]) {
         SGShowNotice(self, SGL(@"Could not make the picture"), error.localizedDescription);
         return;
     }
@@ -590,7 +675,7 @@ static UILabel *letter(CGFloat size) {
     if (chosen != NSNotFound) [_chosen addIndex:chosen];
     SPTPlayerTrack *track = SGKaraokeTrackFor(trackID);
     _song = track.trackTitle ?: @"";
-    _artist = track.artistName ?: @"";
+    _artist = SGRLyricsArtists(track);
     _ground = SGRNeutralField();
     // Until the playing song's own picture is in, the last one published is another song's.
     NSString *shows;
@@ -737,10 +822,8 @@ static UILabel *letter(CGFloat size) {
 
 @end
 
-void SGRShareLyrics(NSArray<SGKaraokeLine *> *lines, SGKaraokeLine *chosen, NSString *trackID) {
-    if (!lines.count) return;
-    NSUInteger row = chosen ? [lines indexOfObjectIdenticalTo:chosen] : NSNotFound;
-    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[[SGRLyricsPicker alloc] initWithLines:lines chosen:row track:trackID]];
+static void present(UIViewController *page) {
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:page];
     nav.view.tintColor = SGRAccent();
     SGPresentDark(nav);
     UISheetPresentationController *sheet = nav.sheetPresentationController;
@@ -750,4 +833,17 @@ void SGRShareLyrics(NSArray<SGKaraokeLine *> *lines, SGKaraokeLine *chosen, NSSt
     // Over the landscape lyrics it stays a card on the bottom edge that can be pulled down, as a meaning's sheet does.
     sheet.prefersEdgeAttachedInCompactHeight = YES;
     SGPresentAfterMenu(nav);
+}
+
+void SGRStyleLyricsCard(NSArray<NSString *> *texts, NSString *song, NSString *artist, UIImage *cover, SGRCardStyle *style, void (^done)(SGRCardStyle *style)) {
+    SGRLyricsShareLook *page = [[SGRLyricsShareLook alloc] initWithTexts:texts song:song artist:artist cover:cover ground:SGRNeutralField()];
+    page.styled = done;
+    [page startWith:style];
+    present(page);
+}
+
+void SGRShareLyrics(NSArray<SGKaraokeLine *> *lines, SGKaraokeLine *chosen, NSString *trackID) {
+    if (!lines.count) return;
+    NSUInteger row = chosen ? [lines indexOfObjectIdenticalTo:chosen] : NSNotFound;
+    present([[SGRLyricsPicker alloc] initWithLines:lines chosen:row track:trackID]);
 }

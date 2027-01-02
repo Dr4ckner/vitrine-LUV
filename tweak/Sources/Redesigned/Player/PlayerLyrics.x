@@ -36,6 +36,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Lyrics/SGRKaraokeView.h"
 #import "Redesigned/Lyrics/SGRSingButton.h"
+#import "Redesigned/Lyrics/SpotifyShare.h"
 #import "Settings/SGPageStyle.h"
 #import "Redesigned/ContextMenu/ContextMenu.h"
 #import "Shared/Sing/Sing.h"
@@ -250,6 +251,9 @@ static void setOpen(BOOL open, BOOL animated);
         // Sing's mic stays while the lines are on their own, moving down with them (setAlone).
         _lyrics.keepsSing = YES;
         _lyrics.pausesWhenPlayerClosed = YES;
+        // On its side the lines have a window of their own over Spotify's (PlayerLandscape.x), so there the mod's picker opens.
+        __weak SGRKaraokeView *weakLyrics = _lyrics;
+        _lyrics.shareElsewhere = ^BOOL(void (^otherwise)(void)) { return SGRShareWithSpotify(weakLyrics, otherwise); };
     }
     [self dropQueue];
     if (_lyrics.superview != _stage) [_stage addSubview:_lyrics];

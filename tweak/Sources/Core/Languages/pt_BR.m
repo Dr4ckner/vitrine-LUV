@@ -234,6 +234,7 @@ const char *const SGLanguage_pt_BR[] = {
     "Animated", "Animado",
     "CD cover", "Capa com CD",
     "Vinyl", "Vinil",
+    "Strips", "Faixas",
     "Animated covers", "Capas animadas",
     "Animated mini player cover", "Capa animada no mini player",
     "Only the names of albums and artists are sent to Apple Music. The cover stays still in Low Power Mode.", "Somente os nomes de álbuns e artistas são enviados ao Apple Music. A capa fica parada no Modo de Pouca Energia.",

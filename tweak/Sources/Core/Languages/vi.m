@@ -234,6 +234,7 @@ const char *const SGLanguage_vi[] = {
     "Animated", "Động",
     "CD cover", "Ảnh bìa kèm đĩa CD",
     "Vinyl", "Đĩa than",
+    "Strips", "Dải chữ",
     "Animated covers", "Ảnh bìa động",
     "Animated mini player cover", "Ảnh bìa động ở trình phát thu nhỏ",
     "Only the names of albums and artists are sent to Apple Music. The cover stays still in Low Power Mode.", "Chỉ tên album và nghệ sĩ được gửi đến Apple Music. Ảnh bìa đứng yên ở Chế độ nguồn điện thấp.",

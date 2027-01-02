@@ -354,6 +354,7 @@ void MSHookMessageEx(Class _class, SEL message, IMP hook, IMP *old) {
 
 void SGOpenModSettings(UIView *source) {}
 NSURL *sgr_harnessOpened;   // the last one, for queue.m
+BOOL SGRShareWithSpotify(UIView *page, void (^otherwise)(void)) { NSLog(@"[harness] share with Spotify"); return NO; }   // SpotifyShare.m
 BOOL SGOpenSpotifyURI(NSURL *uri) { NSLog(@"[harness] open %@", uri); sgr_harnessOpened = uri; return NO; }
 // The harness's player is the whole screen from the start.
 BOOL SGPlayerIsOpen(void) { return YES; }

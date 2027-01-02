@@ -1490,12 +1490,17 @@ Redesigned:
                   Show Meaning; VoiceOver has the same three as the line's actions. Share Lyrics (LyricsShare.m) is a list
                   of the song's lines to choose up to five of, starting on the held or the sung one, and shares a picture of
                   them with the cover, title and artist. Its editor has a row of looks (LyricsCards.m: Spotify's own first, then the cover over the whole card, the
-                  cover out of focus, a poster and a vinyl record), and the picture over the controls, or beside them where it comes
+                  cover out of focus, a poster, a vinyl record, and the lines on white strips over the cover), and the picture over the controls, or beside them where it comes
                   out larger there, as on an open iPhone Duo (LyricsShareLayout.h, checked for every size of iPhone by harness/lyrics-share-layout, and
-                  laid out at each by harness/lyrics-share-app). On Spotify's full screen lyrics page Share Lyrics presses
-                  Spotify's own share button, which is still there under the karaoke view, so its picker and cards open; the
-                  mod's list is for a page without that button, or a press that opens nothing (KaraokePage.x). A Style button on Spotify's share screen lays the mod's looks
-                  over its card, whose own look stays the first (SpotifyShareCards.x). Neither has been seen on a phone yet. With the Lyrics page's Romanized lyrics on, a line in another alphabet has the same
+                  laid out at each by harness/lyrics-share-app). In the player Share Lyrics presses the
+                  share button of Spotify's lyrics card, which is there at no height, or else opens Spotify's lyrics page and
+                  presses the one there; on that page it presses its button under the karaoke view. Spotify's picker and cards
+                  open then (SpotifyShare.m). The mod's list is for a press that opens nothing, and for the player on its
+                  side, whose lines have a window over Spotify's. A Style button next to Edit lyrics on Spotify's
+                  share screen opens the mod's editor for the look, size, weight, side and color, and lays the result over
+                  its card, whose own look stays the first (SpotifyShareCards.x); what goes to Instagram, Facebook,
+                  Snapchat or a WhatsApp status takes the mod's picture in place of Spotify's (ShareExport.m). While the
+                  corner button is a menu a share button stands next to it. With the Lyrics page's Romanized lyrics on, a line in another alphabet has the same
                   again in Latin letters right under its words (the source's own pronunciation where it is hidden, none
                   where it shows), before the translation, at the pronunciation's size, lit with its line but never swept.
                   With the Lyrics page's Furigana on (`spotifyglass.lyricsFurigana`, off by default), small hiragana sit
