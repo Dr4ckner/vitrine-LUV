@@ -1671,8 +1671,8 @@ Redesigned:
                   Spotify 9.2.10's Select where the pills are collapsed; it is checked while Select mode is on, and ends it.
                   A Match (Spotify's Blend, whose format list type is `blend`) has its cover's two circles drawn again over Spotify's
                   picture, in the picture's own colors, so that they move to say that they can be tapped (Match.x, MatchCircles.m; still
-                  under Reduce Motion, one round in Low Power Mode, ten otherwise). A tap opens Spotify's stories of the Match, and the
-                  first time an account opens that Match they open by themselves (`spotifyglass.redesign.match.opened`). Spotify's own
+                  under Reduce Motion, one round in Low Power Mode, eight otherwise). A tap opens Spotify's stories of the Match, nothing
+                  else does: the circles go once around each other over the page while Spotify fetches them, and a tap sends them back. Spotify's own
                   `BEPresentStoryContextMenuAction` opens them: its ⋯ sheet is asked for unseen, the action taken as the sheet asks it for
                   its title, and run once the sheet has gone. With no such row a tap shows the sheet. A cover that is not two flat circles
                   is left alone and tapped all the same.

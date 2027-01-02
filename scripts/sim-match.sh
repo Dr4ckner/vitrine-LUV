@@ -34,7 +34,7 @@ status=0
 page() {
     local name=$1 film=""
     shift
-    case $name in still|first|tap)
+    case $name in still|tap|cancel)
         xcrun simctl io "$udid" recordVideo --codec h264 --force "$OUT/$name.mp4" >/dev/null 2>&1 &
         film=$!
         sleep 2 ;;
@@ -51,10 +51,9 @@ page() {
     ! grep -F "[harness] WRONG" "$OUT/$name.txt" >/dev/null || status=1
 }
 page still still
-page first first
 page tap tap
 page norow norow
 page photo photo
-page scrolled scrolled
+page cancel cancel
 page square tap -spotifyglass.redesign.fullBleedCovers NO
 exit $status

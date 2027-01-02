@@ -9,9 +9,13 @@ const CGFloat SGRMatchReach = kRadius + kAway;
 
 // The side everything is laid out for; the view scales it to its own.
 static const CGFloat kSide = 390;
-static const NSTimeInterval kCycle = 4.5;
-static const float kCycles = 10;
-static NSString *const kHint = @"match.hint";
+static const NSTimeInterval kCycle = 5.5;
+const NSTimeInterval SGRMatchMeeting = 1.35;
+static const float kCycles = 8;
+static NSString *const kHint = @"match.hint", *const kMeet = @"match.meet";
+// The light around a circle, by its radius, and how strong it is at most.
+static const CGFloat kLight = 1.9;
+static const float kLit = 0.5;
 
 #pragma mark - the colors
 
@@ -71,40 +75,55 @@ static UIColor *colorOf(Tone tone) {
 
 #pragma mark - the circles
 
-// Where the circles are at a time of the cycle: the upper one's place, the other's being the same the other way, and how
-// large both are.
-typedef struct { CGFloat time, x, y, scale; } Pose;
-static const Pose kPoses[] = {
-    {.time = 0, .x = 0, .y = 0, .scale = 1},        {.time = 0.07, .x = -13, .y = 12, .scale = 0.97}, {.time = 0.15, .x = 6, .y = -5, .scale = 1.04},
-    {.time = 0.23, .x = -2, .y = 2, .scale = 1},    {.time = 0.34, .x = 0, .y = 0, .scale = 1},       {.time = 0.67, .x = 3, .y = -2, .scale = 1.01},
-    {.time = 1, .x = 0, .y = 0, .scale = 1},
-};
-enum { kPoseCount = sizeof kPoses / sizeof *kPoses };
+// Where the circles are at a time of a movement: how far the upper one is from its place, right and down, the other's being
+// the same the other way, how large both are and how strong their light is.
+typedef struct { CGFloat x, y, scale, light; } Pose;
+typedef Pose (*Movement)(CGFloat time);
 
-static CAKeyframeAnimation *keyframes(NSString *path, float cycles) {
-    CAKeyframeAnimation *animation = [CAKeyframeAnimation animationWithKeyPath:path];
-    animation.duration = kCycle;
-    animation.repeatCount = cycles;
-    return animation;
+// Turned around the middle by an angle, clockwise, and as far from it as `spread` says.
+static Pose turned(CGFloat angle, CGFloat spread, CGFloat scale, CGFloat light) {
+    CGFloat far = kAway * kSide * M_SQRT2 * spread, at = angle - M_PI_4;
+    return (Pose){.x = far * cos(at) - kAway * kSide, .y = far * sin(at) + kAway * kSide, .scale = scale, .light = light};
 }
 
-static CAKeyframeAnimation *posed(NSString *path, float cycles, id (^value)(Pose pose)) {
-    CAKeyframeAnimation *animation = keyframes(path, cycles);
-    NSMutableArray *values = [NSMutableArray array], *times = [NSMutableArray array], *timings = [NSMutableArray array];
-    for (int i = 0; i < kPoseCount; i++) {
-        [values addObject:value(kPoses[i])];
-        [times addObject:@(kPoses[i].time)];
-        if (i) [timings addObject:[CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut]];
-    }
+// On the page: they sway around each other and light up, and are at rest for a moment between two times.
+static Pose swaying(CGFloat time) {
+    CGFloat up = pow(sin(M_PI * time), 2);
+    return turned(0.3 * sin(2 * M_PI * time) * up, 1 - 0.16 * up, 1 + 0.045 * up, up);
+}
+
+// Where the circles that are about to meet were found.
+static Pose sg_start;
+
+// Once, on the way to the middle of the screen: once around each other, nearly one circle halfway.
+static Pose meeting(CGFloat time) {
+    CGFloat up = pow(sin(M_PI * time), 2), way = time * time * time * (time * (6 * time - 15) + 10);
+    Pose pose = turned(2 * M_PI * way, 1 - 0.72 * up, 1 - 0.06 * up, way);
+    CGFloat left = pow(1 - MIN(1, time / 0.4), 2) * (1 + 2 * MIN(1, time / 0.4));
+    pose.x += sg_start.x * left;
+    pose.y += sg_start.y * left;
+    pose.scale += (sg_start.scale - 1) * left;
+    pose.light += (1 - pose.light) * sg_start.light * left;
+    return pose;
+}
+
+// Close enough together that what is between two is a straight line: no easing of its own, the movement has it.
+enum { kSteps = 60 };
+
+static CAKeyframeAnimation *moving(NSString *path, Movement movement, NSTimeInterval duration, float cycles, id (^value)(Pose pose)) {
+    CAKeyframeAnimation *animation = [CAKeyframeAnimation animationWithKeyPath:path];
+    animation.duration = duration;
+    animation.repeatCount = cycles;
+    NSMutableArray *values = [NSMutableArray arrayWithCapacity:kSteps + 1];
+    for (int i = 0; i <= kSteps; i++) [values addObject:value(movement((CGFloat)i / kSteps))];
     animation.values = values;
-    animation.keyTimes = times;
-    animation.timingFunctions = timings;
     return animation;
 }
 
 @implementation SGRMatchCircles {
     CALayer *_stage, *_upper, *_lower, *_meet, *_both;   // _both, the upper circle again, is cut to the lower one by _meet
-    NSArray<CALayer *> *_rings;                          // two around the upper one, two around the lower
+    NSArray<CAGradientLayer *> *_lights;                 // the upper one's, the lower one's
+    BOOL _lit;
 }
 
 static CALayer *circle(CGPoint center) {
@@ -122,20 +141,24 @@ static CALayer *circle(CGPoint center) {
     CGPoint upper = CGPointMake(middle + away, middle - away), lower = CGPointMake(middle - away, middle + away);
     _stage = [CALayer layer];
     _stage.bounds = CGRectMake(0, 0, kSide, kSide);
-    NSMutableArray<CALayer *> *rings = [NSMutableArray array];
-    for (int i = 0; i < 4; i++) {
-        CALayer *ring = circle(i < 2 ? upper : lower);
-        ring.borderWidth = 2;
-        ring.opacity = 0;
-        [_stage addSublayer:ring];
-        [rings addObject:ring];
+    NSMutableArray<CAGradientLayer *> *lights = [NSMutableArray array];
+    for (int i = 0; i < 2; i++) {
+        CAGradientLayer *light = [CAGradientLayer layer];
+        light.type = kCAGradientLayerRadial;
+        light.startPoint = CGPointMake(0.5, 0.5);
+        light.endPoint = CGPointMake(1, 1);
+        light.bounds = CGRectMake(0, 0, kRadius * kSide * 2 * kLight, kRadius * kSide * 2 * kLight);
+        light.position = i ? lower : upper;
+        light.opacity = 0;
+        [_stage addSublayer:light];
+        [lights addObject:light];
     }
-    _rings = rings;
+    _lights = lights;
     _lower = circle(lower);
     _upper = circle(upper);
     _meet = circle(lower);
     _meet.masksToBounds = YES;
-    _both = circle([self bothAt:kPoses[0]]);
+    _both = circle([self bothAt:swaying(0)]);
     [_meet addSublayer:_both];
     for (CALayer *layer in @[_lower, _upper, _meet]) [_stage addSublayer:layer];
     [self.layer addSublayer:_stage];
@@ -155,7 +178,12 @@ static CALayer *circle(CGPoint center) {
     _upper.backgroundColor = colors.upper.CGColor;
     _lower.backgroundColor = colors.lower.CGColor;
     _both.backgroundColor = colors.both.CGColor;
-    [_rings enumerateObjectsUsingBlock:^(CALayer *ring, NSUInteger i, BOOL *stop) { ring.borderColor = (i < 2 ? colors.upper : colors.lower).CGColor; }];
+    // The circle's own edge is at 1 / kLight of the way out; it is under it up to there.
+    [_lights enumerateObjectsUsingBlock:^(CAGradientLayer *light, NSUInteger i, BOOL *stop) {
+        UIColor *color = i ? colors.lower : colors.upper;
+        light.colors = @[(id)color.CGColor, (id)[color colorWithAlphaComponent:0.9].CGColor, (id)[color colorWithAlphaComponent:0.28].CGColor, (id)[color colorWithAlphaComponent:0].CGColor];
+        light.locations = @[@0, @(1 / kLight), @(1.35 / kLight), @1];
+    }];
     [CATransaction commit];
 }
 
@@ -169,33 +197,70 @@ static CALayer *circle(CGPoint center) {
     [CATransaction commit];
 }
 
-- (void)hint {
-    if (!self.window || SGRReduceMotion() || [_upper animationForKey:kHint]) return;
-    float cycles = SGLowPowerStills() ? 1 : kCycles;
+- (void)move:(Movement)movement for:(NSTimeInterval)duration times:(float)cycles as:(NSString *)key {
     NSValue *(^moved)(CGFloat, Pose) = ^NSValue *(CGFloat way, Pose pose) {
         return [NSValue valueWithCATransform3D:CATransform3DScale(CATransform3DMakeTranslation(way * pose.x, way * pose.y, 0), pose.scale, pose.scale, 1)];
     };
-    [_upper addAnimation:posed(@"transform", cycles, ^id(Pose pose) { return moved(1, pose); }) forKey:kHint];
-    for (CALayer *layer in @[_lower, _meet]) [layer addAnimation:posed(@"transform", cycles, ^id(Pose pose) { return moved(-1, pose); }) forKey:kHint];
-    [_both addAnimation:posed(@"position", cycles, ^id(Pose pose) { return [NSValue valueWithCGPoint:[self bothAt:pose]]; }) forKey:kHint];
-    [_rings enumerateObjectsUsingBlock:^(CALayer *ring, NSUInteger i, BOOL *stop) {
-        CGFloat late = i % 2 ? 0.062 : 0;
-        NSArray<NSNumber *> *times = @[@0, @(0.12 + late), @(0.13 + late), @(0.38 + late), @1];
-        CAKeyframeAnimation *fade = keyframes(@"opacity", cycles), *grow = keyframes(@"transform.scale", cycles);
-        fade.values = @[@0, @0, @0.75, @0, @0];
-        grow.values = @[@1, @1, @1, @1.42, @1.42];
-        CAMediaTimingFunction *even = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
-        CAMediaTimingFunction *out = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
-        for (CAKeyframeAnimation *animation in @[fade, grow]) {
-            animation.keyTimes = times;
-            animation.timingFunctions = @[even, even, out, even];
-            [ring addAnimation:animation forKey:[kHint stringByAppendingString:animation.keyPath ?: @""]];
-        }
-    }];
+    CAKeyframeAnimation *upper = moving(@"transform", movement, duration, cycles, ^id(Pose pose) { return moved(1, pose); });
+    CAKeyframeAnimation *lower = moving(@"transform", movement, duration, cycles, ^id(Pose pose) { return moved(-1, pose); });
+    for (CALayer *layer in @[_upper, _lights[0]]) [layer addAnimation:upper forKey:key];
+    for (CALayer *layer in @[_lower, _meet, _lights[1]]) [layer addAnimation:lower forKey:key];
+    [_both addAnimation:moving(@"position", movement, duration, cycles, ^id(Pose pose) { return [NSValue valueWithCGPoint:[self bothAt:pose]]; }) forKey:key];
+    // Lit for good, they stay so.
+    if (_lit && movement != meeting) return;
+    CAKeyframeAnimation *light = moving(@"opacity", movement, duration, cycles, ^id(Pose pose) { return @(kLit * pose.light); });
+    for (CALayer *layer in _lights) [layer addAnimation:light forKey:[key stringByAppendingString:@".light"]];
+}
+
+- (void)hint {
+    if (!self.window || SGRReduceMotion() || [_upper animationForKey:kHint]) return;
+    [self move:swaying for:kCycle times:SGLowPowerStills() ? 1 : kCycles as:kHint];
+}
+
+- (Pose)seen {
+    CALayer *upper = _upper.presentationLayer ?: _upper, *light = _lights[0].presentationLayer ?: _lights[0];
+    CATransform3D transform = upper.transform;
+    return (Pose){.x = transform.m41, .y = transform.m42, .scale = transform.m11, .light = light.opacity / kLit};
+}
+
+- (void)meetFrom:(SGRMatchCircles *)other {
+    if (!self.window || SGRReduceMotion()) return;
+    sg_start = other ? [other seen] : swaying(0);
+    _lit = YES;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    for (CALayer *light in _lights) light.opacity = kLit;
+    [CATransaction commit];
+    [self move:meeting for:SGRMatchMeeting times:1 as:kMeet];
+}
+
+- (void)settle {
+    NSArray<CALayer *> *circles = @[_upper, _lower, _meet, _both];
+    _lit = NO;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    for (CALayer *layer in [circles arrayByAddingObjectsFromArray:_lights]) {
+        CALayer *seen = layer.presentationLayer;
+        NSMutableArray<NSString *> *paths = [NSMutableArray arrayWithObject:layer == _both ? @"position" : @"transform"];
+        if (![circles containsObject:layer]) [paths addObject:@"opacity"];
+        NSMutableArray *from = [NSMutableArray array];
+        for (NSString *path in paths) [from addObject:[seen valueForKeyPath:path] ?: NSNull.null];
+        [layer removeAllAnimations];
+        if (paths.count > 1) layer.opacity = 0;
+        [paths enumerateObjectsUsingBlock:^(NSString *path, NSUInteger i, BOOL *stop) {
+            if (from[i] == NSNull.null) return;
+            CABasicAnimation *home = [CABasicAnimation animationWithKeyPath:path];
+            home.fromValue = from[i];
+            home.duration = 0.4;
+            home.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            [layer addAnimation:home forKey:path];
+        }];
+    }
+    [CATransaction commit];
 }
 
 - (void)rest {
-    for (CALayer *layer in [@[_upper, _lower, _meet, _both] arrayByAddingObjectsFromArray:_rings]) [layer removeAllAnimations];
+    for (CALayer *layer in [@[_upper, _lower, _meet, _both] arrayByAddingObjectsFromArray:_lights]) [layer removeAllAnimations];
 }
 
 - (void)didMoveToWindow {

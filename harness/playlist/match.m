@@ -1,11 +1,10 @@
 // `match` on the launch line: the page of a Match, Spotify's ⋯ sheet with its stories row and the stories it opens, for
 // Redesigned/Playlist/Match.x. The page opens at rest. Words with it:
-//   still     the stories opened before, so nothing opens by itself: the circles alone
-//   tap       the same, and the circles are tapped
-//   norow     the same, but the sheet has no such row: the tap has to show the sheet
+//   still     nothing is tapped: the circles alone, and nothing opens by itself
+//   tap       the circles are tapped
+//   cancel    the same, and tapped again on their way: the page is back and no stories come
+//   norow     tapped, but the sheet has no such row: the tap has to show the sheet
 //   photo     a cover that is not the two circles, tapped
-//   scrolled  the first time, with the list scrolled meanwhile: nothing opens
-// With none of them it is the first time, and the stories open by themselves, once.
 #import <UIKit/UIKit.h>
 #import "Core/SGPrefs.h"
 #import "Core/SGViewTree.h"
@@ -90,14 +89,7 @@ static UIView *stage(void) {
     return SGFirstView(sg_page.view.window, ^BOOL(UIView *v) { return [NSStringFromClass(v.class) isEqualToString:@"SGRMatchStage"]; });
 }
 
-static BOOL tapped(void) { return word(@"tap") || word(@"norow") || word(@"photo"); }
-
-// Before the page's first pass, which asks whether this Match was opened before.
-__attribute__((constructor(101))) static void opened(void) {
-    if (!word(@"match")) return;
-    BOOL before = tapped() || word(@"still");
-    [NSUserDefaults.standardUserDefaults setObject:before ? @{@"harness": @[@"spotify:playlist:harness"]} : @{} forKey:@"spotifyglass.redesign.match.opened"];
-}
+static BOOL tapped(void) { return word(@"tap") || word(@"cancel") || word(@"norow") || word(@"photo"); }
 
 // Whether Spotify's sheet was ever on screen while the circles were grown over the page.
 static void watchSheet(CFTimeInterval until) {
@@ -106,7 +98,7 @@ static void watchSheet(CFTimeInterval until) {
     if (CACurrentMediaTime() < until) at(0.02, ^{ watchSheet(until); });
 }
 
-static CALayer *upperCircle(void) { return named(@"SGRMatchCircles").layer.sublayers.firstObject.sublayers[5]; }
+static CALayer *upperCircle(void) { return named(@"SGRMatchCircles").layer.sublayers.firstObject.sublayers[3]; }
 
 // Runs the block once the test holds, or after that many looks 0.1 s apart, which the block's own checks then report. Looks
 // and not seconds: a simulator that stops for ten of them has not given the page any.
@@ -127,14 +119,9 @@ static void play(UIViewController *page, UIView *block, UIScrollView *list) {
     [more addTarget:sheet action:@selector(opened) forControlEvents:UIControlEventTouchUpInside];
 
     BOOL tap = tapped();
-    // The mock's page starts before its header is where it ends up.
-    if (word(@"scrolled")) at(0.8, ^{ list.contentOffset = CGPointMake(0, 200); });
-
     watchSheet(CACurrentMediaTime() + 30);
 
-    // The first time, before the stories come up by themselves.
-    // Opening by themselves puts the circles at rest, so only the other cases wait for them to move.
-    BOOL moves = !word(@"photo") && (tap || word(@"still") || word(@"scrolled"));
+    BOOL moves = !word(@"photo");
     dispatch_block_t look = ^{
         UIView *circles = named(@"SGRMatchCircles"), *element = named(@"SGRMatchElement");
         check((circles != nil) == !word(@"photo"), circles ? @"the circles are drawn" : @"the cover is left as it is");
@@ -154,14 +141,18 @@ static void play(UIViewController *page, UIView *block, UIScrollView *list) {
         check(inPage && !control, [NSString stringWithFormat:@"a finger on the circles lands on %@", NSStringFromClass(hit.class)]);
         [element accessibilityActivate];
         check((stage() != nil), @"the circles grow at once");
+        if (word(@"cancel")) at(0.4, ^{ [stage() touchesEnded:[NSSet set] withEvent:nil]; });
     };
     dispatch_block_t result = ^{
         UIViewController *up = page.presentedViewController;
         if (word(@"norow")) {
             check(sg_stories == 0 && [NSStringFromClass(up.class) containsString:@"ContextMenu"], @"with no row for the stories, Spotify's sheet is up");
             check(up.presentationController.containerView.alpha == 1 && up.presentationController.containerView.userInteractionEnabled, @"and it can be seen and used");
-        } else if (word(@"still") || word(@"scrolled")) {
+        } else if (word(@"still")) {
             check(sg_stories == 0 && sg_sheets == 0 && !up, @"nothing opened by itself");
+        } else if (word(@"cancel")) {
+            check(sg_stories == 0 && !up, @"no stories and no sheet after the second tap");
+            check(named(@"SGRMatchCircles").alpha == 1 && moving(), @"the circles are back on the page and move");
         } else {
             check(sg_stories == 1 && [up isKindOfClass:SGHStories.class], [NSString stringWithFormat:@"the stories opened %ld times, %@ is up", (long)sg_stories, NSStringFromClass(up.class)]);
             check(!sg_underSheet, @"once Spotify's sheet had gone");
@@ -169,23 +160,23 @@ static void play(UIViewController *page, UIView *block, UIScrollView *list) {
         // With no such row the sheet is shown as the circles go.
         if (!word(@"norow")) check(!sg_seen, @"Spotify's sheet was not seen");
         check(stage() == nil, @"the grown circles are gone");
-        if (word(@"still") || word(@"scrolled") || word(@"norow")) {
+        if (word(@"still") || word(@"cancel") || word(@"norow")) {
             NSLog(@"[harness] done");
             return;
         }
         NSLog(@"[harness] stories");
         [page dismissViewControllerAnimated:YES completion:nil];
         at(4, ^{ when(^BOOL { return word(@"photo") || moving(); }, 30, ^{
-            check(sg_stories == 1 && !page.presentedViewController, @"back on the page, they do not open again");
+            check(sg_stories == 1 && !page.presentedViewController, @"back on the page, they do not open by themselves");
             if (!word(@"photo")) check(upperCircle().animationKeys.count > 0, @"and the circles move again");
             NSLog(@"[harness] done");
         }); });
     };
-    at(tap || word(@"still") ? 2 : 1, ^{
+    at(2, ^{
         when(^BOOL { return !moves || moving(); }, 50, ^{
             look();
             // Where nothing is to open, it is given the time to.
-            if (word(@"still") || word(@"scrolled") || word(@"norow")) at(7, result);
+            if (word(@"still") || word(@"cancel") || word(@"norow")) at(7, result);
             else when(^BOOL { return [page.presentedViewController isKindOfClass:SGHStories.class] && !stage(); }, 100, ^{ at(0.5, result); });
         });
     });
