@@ -117,6 +117,9 @@ UIImage *SGRCardBackdrop(UIImage *cover) {
 
 #pragma mark - the parts of a card
 
+// A leading as good as 1, under which the lines have no room between them.
+static const CGFloat kTight = 0.999;
+
 // The lines, one under the other. Every second one takes `other` where that is given.
 static NSAttributedString *wordsOf(NSArray<NSString *> *lines, UIColor *ink, UIColor *other, SGRCardType type, CGFloat leading) {
     NSMutableAttributedString *words = [NSMutableAttributedString new];
@@ -469,15 +472,19 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
             });
         }
         default: {
-            // As tall as its lines, so only a word wider than the card makes them smaller.
+            // At least as tall as the others and then as its lines, so only a word wider than the card makes them smaller.
+            // Spotify's card has its words a little larger than these would be, further in, and its lines with no room between them.
+            const CGFloat margin = 28, inside = kWide - 2 * margin;
+            type.size *= 1.045;
             while (type.size > kWordsLeast && widestWord(lines, type) > inside) type.size--;
-            NSAttributedString *words = wordsOf(lines, ink, nil, type, 1);
+            NSAttributedString *words = wordsOf(lines, ink, nil, type, kTight);
             CGFloat top = kSide + kThumb + 20, high = heightOf(words, inside);
-            return drawCard(top + high + 20 + kMark + kSide, type.square, ground, ^(CGContextRef context, CGRect card) {
+            const CGFloat full = MAX(tall, top + high + 20 + kMark + kSide), mark = full - kSide - kMark;
+            return drawCard(full, type.square, ground, ^(CGContextRef context, CGRect card) {
                 if (cover) drawClipped(cover, thumbAt(kSide));
                 drawSong(title, artist, side, kSide + 7, kWide - kSide - side, ink);
-                drawWords(words, CGRectMake(kSide, top, inside, high));
-                drawMark(kSide, top + high + 20, ink, ground);
+                drawWords(words, CGRectMake(margin, top + (mark - 20 - top - high) / 2, inside, high));
+                drawMark(kSide, mark, ink, ground);
             });
         }
     }

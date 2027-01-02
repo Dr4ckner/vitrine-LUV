@@ -13,6 +13,7 @@ on:
       - tweak/Sources/Redesigned/Lyrics/LyricsCards.*
       - tweak/Sources/Redesigned/Lyrics/SpotifyShare.*
       - tweak/Sources/Redesigned/Lyrics/ShareExport.*
+      - tweak/Sources/Redesigned/Lyrics/ShownWatch.*
 
 permissions:
   contents: read

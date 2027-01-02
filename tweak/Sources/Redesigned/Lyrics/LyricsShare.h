@@ -21,6 +21,7 @@ void SGRShareLyrics(NSArray<SGKaraokeLine *> *lines, SGKaraokeLine *chosen, NSSt
 @property (nonatomic) SGRCardLook look;
 @property (nonatomic) SGRCardType type;
 @property (nonatomic, strong) UIColor *ground;
+@property (nonatomic, strong) UIColor *own;   // the color offered first, which an unpicked ground has: the cover's, or that of Spotify's card
 @property (nonatomic, readonly) BOOL plain;   // nothing chosen: the original look with its own type and color
 @property (nonatomic, strong) UIImage *photo;  // what the looks on a photo stand on, nil for the song's cover
 @property (nonatomic) BOOL colored;           // whether the color was picked rather than taken from the cover

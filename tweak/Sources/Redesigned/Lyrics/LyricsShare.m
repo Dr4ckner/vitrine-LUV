@@ -111,7 +111,7 @@ static NSString *nameOf(SGRCardLook look) {
     _card.frame = CGRectMake(0, 0, kLookWide, kLookTall);
     _ring = [UIView new];
     _ring.layer.cornerRadius = 11;
-    _ring.layer.borderColor = UIColor.whiteColor.CGColor;
+    _ring.layer.borderColor = UIColor.systemBlueColor.CGColor;   // as a picked color and photo
     [_ring addSubview:_card];
     [_ring.widthAnchor constraintEqualToConstant:kLookWide].active = YES;
     [_ring.heightAnchor constraintEqualToConstant:kLookTall].active = YES;
@@ -176,8 +176,13 @@ static UIColor *groundOf(UIImage *cover, UIColor *without) {
 - (instancetype)initWithCover:(UIImage *)cover {
     if (!(self = [super init])) return nil;
     _type = (SGRCardType){.size = kWordsUsual, .weight = UIFontWeightBold, .alignment = NSTextAlignmentLeft};
-    _ground = groundOf(cover, SGRNeutralField());
+    _own = _ground = groundOf(cover, SGRNeutralField());
     return self;
+}
+
+- (void)setOwn:(UIColor *)own {
+    _own = own;
+    if (!_colored) _ground = own;
 }
 
 - (BOOL)plain {
@@ -200,10 +205,10 @@ static UIColor *groundOf(UIImage *cover, UIColor *without) {
     UIImage *_cover, *_backdrop, *_picture;
     UIImage *_photo;   // nil for the cover; _backdrop is made of what stands here
     NSMutableArray<UIButton *> *_photos;   // the cover's first
-    UIStackView *_colorRow, *_photoStack;
-    UIScrollView *_photoRow;
+    UIStackView *_colorRow, *_photoStack;   // next to one another in one row, of which a look shows what it takes
     UIActivityIndicatorView *_waiting;
     BOOL _asked;
+    NSUInteger _looksTurn;   // the small cards drawn for an earlier choice are dropped
     NSArray<UIColor *> *_grounds;
     NSMutableArray<UIButton *> *_swatches;
     UIColor *_ground;
@@ -237,6 +242,11 @@ static UIColor *groundOf(UIImage *cover, UIColor *without) {
     _type = style.type;
     _photo = style.photo;
     _colored = style.colored;
+    NSMutableArray<UIColor *> *grounds = [_grounds mutableCopy];
+    grounds[0] = style.own;
+    grounds[1] = SGRCardShade(style.own, 0.27, 0.8);
+    _grounds = grounds;
+    _ground = style.own;
     if (_colored) _ground = style.ground;
     self.title = SGL(@"Style");
 }
@@ -303,22 +313,31 @@ static UILabel *letter(CGFloat size) {
     return swatch;
 }
 
-- (UIScrollView *)makePhotoRow {
+// One row whatever the look takes, so the picture and the controls stay where they are as the looks change.
+- (UIScrollView *)rowWithColors {
     _photos = [NSMutableArray array];
     _waiting = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
     _waiting.color = UIColor.whiteColor;
     _photoStack = [[UIStackView alloc] initWithArrangedSubviews:@[_waiting]];
-    _photoStack.spacing = 10;
-    _photoStack.translatesAutoresizingMaskIntoConstraints = NO;
+    UIStackView *both = [[UIStackView alloc] initWithArrangedSubviews:@[_photoStack, _colorRow]];
+    both.alignment = UIStackViewAlignmentCenter;
+    both.translatesAutoresizingMaskIntoConstraints = NO;
+    for (UIStackView *stack in @[_photoStack, _colorRow, both]) stack.spacing = 12;
     UIScrollView *row = [UIScrollView new];
     row.showsHorizontalScrollIndicator = NO;
-    [row addSubview:_photoStack];
+    [row addSubview:both];
+    // In the middle while it fits; a longer one scrolls.
+    NSLayoutConstraint *snug = [row.contentLayoutGuide.widthAnchor constraintEqualToAnchor:both.widthAnchor];
+    snug.priority = UILayoutPriorityDefaultHigh;
     [NSLayoutConstraint activateConstraints:@[
-        [_photoStack.topAnchor constraintEqualToAnchor:row.contentLayoutGuide.topAnchor],
-        [_photoStack.bottomAnchor constraintEqualToAnchor:row.contentLayoutGuide.bottomAnchor],
-        [_photoStack.leadingAnchor constraintEqualToAnchor:row.contentLayoutGuide.leadingAnchor],
-        [_photoStack.trailingAnchor constraintEqualToAnchor:row.contentLayoutGuide.trailingAnchor],
+        [both.topAnchor constraintEqualToAnchor:row.contentLayoutGuide.topAnchor],
+        [both.bottomAnchor constraintEqualToAnchor:row.contentLayoutGuide.bottomAnchor],
+        [both.centerXAnchor constraintEqualToAnchor:row.contentLayoutGuide.centerXAnchor],
+        [both.widthAnchor constraintLessThanOrEqualToAnchor:row.contentLayoutGuide.widthAnchor],
+        [row.contentLayoutGuide.widthAnchor constraintGreaterThanOrEqualToAnchor:row.frameLayoutGuide.widthAnchor],
+        snug,
         [_photoStack.heightAnchor constraintEqualToConstant:kPhoto],
+        [both.heightAnchor constraintEqualToConstant:kPhoto],
         [row.heightAnchor constraintEqualToConstant:kPhoto],
     ]];
     if (_cover) [self addPhoto:_cover];
@@ -328,7 +347,8 @@ static UILabel *letter(CGFloat size) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = UIColor.blackColor;
+    // A black card has an edge on it.
+    self.view.backgroundColor = [UIColor colorWithWhite:0.09 alpha:1];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemClose target:self action:@selector(close)];
 
     _preview = [UIImageView new];
@@ -366,7 +386,6 @@ static UILabel *letter(CGFloat size) {
     [fonts.widthAnchor constraintEqualToAnchor:sides.widthAnchor multiplier:1.5].active = YES;
 
     UIStackView *colors = [UIStackView new];
-    colors.distribution = UIStackViewDistributionEqualSpacing;
     _swatches = [NSMutableArray array];
     for (NSUInteger i = 0; i < _grounds.count; i++) {
         UIButton *swatch = [self swatchAt:i];
@@ -413,8 +432,7 @@ static UILabel *letter(CGFloat size) {
     strip.distribution = UIStackViewDistributionFillEqually;
 
     _colorRow = colors;
-    _photoRow = [self makePhotoRow];
-    UIStackView *choices = [[UIStackView alloc] initWithArrangedSubviews:@[strip, sizes, type, colors, _photoRow]];
+    UIStackView *choices = [[UIStackView alloc] initWithArrangedSubviews:@[strip, sizes, type, [self rowWithColors]]];
     choices.axis = UILayoutConstraintAxisVertical;
     choices.spacing = 14;
     choices.translatesAutoresizingMaskIntoConstraints = NO;
@@ -467,10 +485,7 @@ static UILabel *letter(CGFloat size) {
         [controls.centerYAnchor constraintEqualToAnchor:_preview.centerYAnchor],
         [controls.heightAnchor constraintLessThanOrEqualToAnchor:_preview.heightAnchor],
     ];
-    // With one of the two rows, which are about as high: the picture stays where it is as the looks change.
-    _photoRow.hidden = YES;
     _controlsHeight = [choices systemLayoutSizeFittingSize:UILayoutFittingCompressedSize].height + controls.spacing + [_actions systemLayoutSizeFittingSize:UILayoutFittingCompressedSize].height;
-    [self markSwatch:_colored ? MIN([_grounds indexOfObject:_ground], _grounds.count) : 0];
     [self showRows];
     [self redraw];
 }
@@ -498,10 +513,12 @@ static UILabel *letter(CGFloat size) {
 
 - (void)finish {
     SGRCardStyle *style = [[SGRCardStyle alloc] initWithCover:_cover];
+    style.own = _grounds.firstObject;
     style.look = _look;
     style.type = _type;
     style.ground = _ground;
-    style.colored = _colored;
+    // The card's own color picked is none picked, but for the strips, which are white then.
+    style.colored = _colored && (_look == SGRCardLookStrips || ![_ground isEqual:style.own]);
     style.photo = _photo;
     self.styled(style);
     [self close];
@@ -527,8 +544,9 @@ static UILabel *letter(CGFloat size) {
 // The colors only where the card is on one, or has strips of it, and the photos where it is on one.
 - (void)showRows {
     BOOL colors = SGRLookTakesColor(_look), photos = SGRLookTakesPhoto(_look) && (_photos.count || self.artists.count);
+    [self markSwatch:_colored ? MIN([_grounds indexOfObject:_ground], _grounds.count) : _look == SGRCardLookStrips ? _grounds.count - 1 : 0];
     if (_colorRow.hidden == colors) _colorRow.hidden = !colors;
-    if (_photoRow.hidden == photos) _photoRow.hidden = !photos;
+    if (_photoStack.hidden == photos) _photoStack.hidden = !photos;
     if (!photos || _asked) return;
     _asked = YES;
     if (!self.artists.count) return;
@@ -540,7 +558,7 @@ static UILabel *letter(CGFloat size) {
 - (void)offer:(NSArray<UIImage *> *)photos {
     [_waiting stopAnimating];
     for (UIImage *photo in photos) if (photo != _photo) [self addPhoto:photo];
-    if (!_photos.count) _photoRow.hidden = YES;
+    if (!_photos.count) _photoStack.hidden = YES;
 }
 
 - (void)addPhoto:(UIImage *)photo {
@@ -566,6 +584,7 @@ static UILabel *letter(CGFloat size) {
     if (photo == _photo) return;
     _photo = photo;
     _backdrop = nil;
+    _looksDrawn = NO;
     [self markPhotos];
     [self redraw];
 }
@@ -602,7 +621,8 @@ static void mark(UIButton *choice, BOOL on) {
 
 - (void)colored:(UIButton *)swatch {
     _ground = _grounds[swatch.tag];
-    _colored = swatch.tag > 0;
+    _colored = swatch.tag > 0 || _look == SGRCardLookStrips;
+    _looksDrawn = NO;
     [self markSwatch:swatch.tag];
     [self redraw];
 }
@@ -619,6 +639,7 @@ static void mark(UIButton *choice, BOOL on) {
 - (void)colorPickerViewController:(UIColorPickerViewController *)picker didSelectColor:(UIColor *)color continuously:(BOOL)continuously {
     _ground = color;
     _colored = YES;
+    if (!continuously) _looksDrawn = NO;
     [self markSwatch:_grounds.count];
     [self redraw];
 }
@@ -666,22 +687,24 @@ static UIImage *smallCard(UIImage *picture, UIColor *ground) {
     }];
 }
 
-// The small cards of the looks, once: in the color and on the photo the page opens with, whatever is picked later.
+// The small cards of the looks, in the color and on the photo picked: again when another is.
 - (void)drawLooks {
     _looksDrawn = YES;
     NSArray<NSString *> *texts = _texts;
     NSString *song = _song, *artist = _artist;
     UIImage *cover = _cover, *photo = _photo, *backdrop = _backdrop;
     UIColor *ground = _ground;
+    BOOL picked = _colored;
+    NSUInteger turn = ++_looksTurn;
     __weak SGRLyricsShareLook *weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         for (NSInteger look = 0; look < SGRCardLookCount; look++) {
-            SGRCardType type = {.size = kWordsUsual, .weight = look == SGRCardLookPoster ? UIFontWeightBlack : UIFontWeightBold, .alignment = NSTextAlignmentLeft};
+            SGRCardType type = {.size = kWordsUsual, .weight = look == SGRCardLookPoster ? UIFontWeightBlack : UIFontWeightBold, .alignment = NSTextAlignmentLeft, .picked = picked};
             UIImage *picture = SGRCardPicture(look, texts, song, artist, cover, photo, backdrop, ground, type);
             UIImage *card = smallCard(picture, ground);
             dispatch_async(dispatch_get_main_queue(), ^{
                 SGRLyricsShareLook *page = weakSelf;
-                if (page) page->_looks[look].card = card;
+                if (page && page->_looksTurn == turn) page->_looks[look].card = card;
             });
         }
     });

@@ -2,6 +2,7 @@
 // whose button comes late, and buttons that open nothing. Says which screen Share Lyrics ended on in each case.
 #import "Core/SGCore.h"
 #import "Redesigned/Lyrics/ShareExport.h"
+#import "Redesigned/Lyrics/ShownWatch.h"
 #import "Redesigned/Lyrics/SpotifyShare.h"
 
 __weak UIView *sgr_lyricsPageRoot;
@@ -145,9 +146,47 @@ static BOOL exportsRight(NSMutableString *report) {
     return all;
 }
 
+// The Style button goes and comes back with Edit lyrics, which Spotify fades with the view around it and lays nothing out for; and
+// the color the editor opens with is the one on the screen.
+static void watchRight(NSMutableString *report, void (^done)(BOOL right)) {
+    UIView *around = [[UIView alloc] initWithFrame:CGRectMake(40, 200, 200, 200)], *edit = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 50, 20)];
+    around.backgroundColor = [UIColor colorWithRed:1 green:0.04 blue:0 alpha:1];
+    [around addSubview:edit];
+    [sg_root.view addSubview:around];
+    __block NSUInteger told = 0;
+    __block SGRShownWatch *watch = [[SGRShownWatch alloc] initWithView:edit changed:^{ told++; }];
+    void (^later)(void (^)(void)) = ^(void (^then)(void)) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), then); };
+    later(^{
+        CGFloat red = 0, green = 0, blue = 0, alpha = 0;
+        [SGRColorSeen(around, CGPointMake(0.03, 0.5)) getRed:&red green:&green blue:&blue alpha:&alpha];
+        BOOL color = fabs(red - 1) < 0.02 && fabs(green - 0.04) < 0.02 && blue < 0.02 && alpha == 1 && !SGRColorSeen(around, CGPointMake(-1, 0.5));
+        [UIView animateWithDuration:0.2 animations:^{ around.alpha = 0; }];
+        later(^{
+            NSUInteger gone = told;
+            [UIView animateWithDuration:0.2 animations:^{ around.alpha = 1; }];
+            later(^{
+                NSUInteger back = told;
+                edit.hidden = YES;
+                later(^{
+                    NSUInteger hid = told;
+                    watch = nil;   // and nothing is told after it
+                    around.alpha = 0.5;
+                    [around removeFromSuperview];
+                    later(^{
+                        BOOL right = color && gone && back > gone && hid > back && told == hid;
+                        [report appendFormat:@"%@ o botao Estilo acompanha o Editar letra: cor %d (%.2f %.2f %.2f), avisos %lu %lu %lu %lu\n", right ? @"ok" : @"ERRADO", color, red, green, blue,
+                                             (unsigned long)gone, (unsigned long)back, (unsigned long)hid, (unsigned long)told];
+                        done(right);
+                    });
+                });
+            });
+        });
+    });
+}
+
 void SGRTestSpotifyShare(UIViewController *root, void (^done)(NSString *report)) {
     sg_root = root;
     NSMutableString *report = [NSMutableString string];
     BOOL exports = exportsRight(report);
-    runFrom(0, report, exports, done);
+    watchRight(report, ^(BOOL watches) { runFrom(0, report, exports && watches, done); });
 }

@@ -27,7 +27,7 @@ typedef struct {
 static inline BOOL SGRLookTakesColor(SGRCardLook look) { return look == SGRCardLookOriginal || look == SGRCardLookPoster || look == SGRCardLookStrips; }
 static inline BOOL SGRLookTakesPhoto(SGRCardLook look) { return look != SGRCardLookOriginal && look != SGRCardLookPoster; }
 
-// How tall those are for their width: square, as Spotify's own card. The original is as tall as its lines.
+// How tall those are for their width: square, as Spotify's own card. The original is taller where its lines need it.
 static const CGFloat SGRCardShape = 1;
 
 // The cover's average color, nil for no cover.

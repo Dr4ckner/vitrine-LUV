@@ -19,13 +19,15 @@
 #import "LyricsCards.h"
 #import "LyricsShare.h"
 #import "ShareExport.h"
+#import "ShownWatch.h"
 
-static char kPictureKey, kButtonKey, kPaintKey;
+static char kPictureKey, kButtonKey, kPaintKey, kWatchKey;
 
 // For as long as one share screen is open; the next opens with Spotify's card again. nil is Spotify's.
 static SGRCardStyle *sgr_style;
 static UIImage *sgr_picture;   // of sgr_style, as last drawn for the card on screen
 static __weak UIViewController *sgr_screen;
+static UIColor *sgr_own;   // the color of Spotify's card there, as last seen without a look over it
 
 @interface SGRSharePictureView : UIImageView
 @end
@@ -163,6 +165,8 @@ static void pickStyle(void) {
     SPTPlayerTrack *track = SGPlayerState().track;
     UIImage *cover = playingCover();
     SGRCardStyle *style = sgr_style ?: [[SGRCardStyle alloc] initWithCover:cover];
+    if (!sgr_style) sgr_own = SGRColorSeen(card, CGPointMake(0.03, 0.5)) ?: sgr_own;   // between the card's edge and its words
+    if (sgr_own) style.own = sgr_own;
     SGRCardType type = style.type;
     type.shape = shapeOf(card);
     style.type = type;
@@ -204,13 +208,18 @@ static void place(UIViewController *screen) {
     UIButton *button = objc_getAssociatedObject(screen, &kButtonKey);
     UIView *root = screen.view, *window = root.window, *card = cardIn(root);
     UIView *edit = SGFirstView(window, ^BOOL(UIView *view) { return [view.accessibilityIdentifier isEqualToString:@"LyricsShareFormat.editButton"]; });
-    button.hidden = !card || !window || (edit && !seenIn(edit, window));
+    SGRShownWatch *watch = objc_getAssociatedObject(screen, &kWatchKey);
+    if (edit && watch.view != edit) objc_setAssociatedObject(screen, &kWatchKey, [[SGRShownWatch alloc] initWithView:edit changed:^{
+        if (sgr_screen) place(sgr_screen);
+    }], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // With Edit lyrics in sight its card is on its way, if not there yet.
+    button.hidden = !window || (edit ? !seenIn(edit, window) : !card);
     if (button.hidden) return;
     CGSize size = [button systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
     BOOL mirrored = root.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     CGFloat gap = 8, aside = (mirrored ? 1 : -1) * (size.width + gap) / 2;
     UIView *home = root;
-    CGRect at = [card convertRect:card.bounds toView:root];
+    CGRect at = card ? [card convertRect:card.bounds toView:root] : CGRectZero;
     CGRect frame = CGRectMake(mirrored ? CGRectGetMinX(at) + gap : CGRectGetMaxX(at) - gap - size.width, CGRectGetMinY(at) + gap, size.width, size.height);
     // One as wide as the screen has no room next to it.
     if (edit && edit.bounds.size.width + gap + size.width < window.bounds.size.width - 32) {
@@ -234,6 +243,19 @@ static void place(UIViewController *screen) {
     } else if (home.subviews.lastObject != button) [home bringSubviewToFront:button];
     if (!CGRectEqualToRect(button.frame, frame)) button.frame = frame;
 }
+
+// Spotify's own editor shows Spotify's card, so that is what it leaves on the share screen: a look over it would hide what was
+// changed there.
+%hook _TtC34Stickers_EnhancedShareCardPageImpl31EnhancedShareCardViewController
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    UIViewController *screen = sgr_screen;
+    if (!sgr_style || !screen) return;
+    sgr_style = nil;
+    sgr_picture = nil;
+    SGForEachView(screen.view, ^(UIView *view) { if (isCard(view)) dress(view); });
+}
+%end
 
 #pragma mark - what leaves
 
@@ -296,6 +318,7 @@ static void hookLeaving(void) {
         sgr_screen = screen;
         sgr_style = nil;
         sgr_picture = nil;
+        sgr_own = nil;
         objc_setAssociatedObject(screen, &kButtonKey, styleButton(), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         hookLeaving();
     }

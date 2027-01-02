@@ -85,7 +85,7 @@ int main(int argc, char **argv) {
                                       @"A Made Up Song With a Title Much Too Long for One Row", @"Nobody, Somebody Else and Another", cover, ground);
         UIImage *bare = card(SGRCardLookOriginal, @[@"שורה קצרה"], nil, nil, nil, ground);
         check(CGImageGetWidth(one.CGImage) == 1080 && CGImageGetWidth(most.CGImage) == 1080, @"1080 pixels wide");
-        check(most.size.height > one.size.height + 200, @"as tall as its lines");
+        check(one.size.height == one.size.width && most.size.height > one.size.height + 80, @"square, and taller where its lines need it");
         CGFloat top = 300, tall = CGImageGetHeight(bare.CGImage) - top - 192;   // over the mark
         check(lightIn(bare, CGRectMake(540, top, 540, tall)) > 0 && lightIn(bare, CGRectMake(0, top, 540, tall)) == 0, @"a right to left line keeps to the right");
         check(lightIn(one, CGRectMake(0, top, 540, tall)) > 0, @"a left to right one starts at the left");

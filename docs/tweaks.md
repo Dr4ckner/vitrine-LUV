@@ -1509,7 +1509,7 @@ Redesigned:
                   share button of Spotify's lyrics card, which is there at no height, or else opens Spotify's lyrics page and
                   presses the one there; on that page it presses its button under the karaoke view. Spotify's picker and cards
                   open then (SpotifyShare.m). The mod's list is for a press that opens nothing, and for the player on its
-                  side, whose lines have a window over Spotify's. A Style button next to Edit lyrics on Spotify's
+                  side, whose lines have a window over Spotify's. A Style button next to Edit lyrics, which comes and goes with it (ShownWatch.m), on Spotify's
                   share screen opens the mod's editor for the look, size, weight, side, and color or photo, and lays the result over
                   its card, whose own look stays the first (SpotifyShareCards.x); what goes to Instagram, Facebook,
                   Snapchat or a WhatsApp status takes the mod's picture in place of Spotify's (ShareExport.m). While the
