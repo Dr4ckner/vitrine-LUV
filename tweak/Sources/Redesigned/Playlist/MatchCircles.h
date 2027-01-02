@@ -14,9 +14,14 @@ extern const CGFloat SGRMatchReach;
 // A square, the cover's: the circles on nothing. What is under them is the caller's.
 @interface SGRMatchCircles : UIView
 @property (nonatomic, strong) SGRMatchColors *colors;
-// The circles draw together, spring apart and send a ring out, again and again for a while, to say that they can be tapped.
+// The circles sway around each other and light up, again and again for a while, to say that they can be tapped.
 // Still under Reduce Motion, and once only in Low Power Mode. Asked again while it plays, it plays on.
 - (void)hint;
+// Once around each other, and lit from then on, starting as the other ones are seen at the moment.
+- (void)meetFrom:(SGRMatchCircles *)other;
+extern const NSTimeInterval SGRMatchMeeting;   // how long it takes
+// From wherever they are to rest, unlit.
+- (void)settle;
 - (void)rest;
 @end
 

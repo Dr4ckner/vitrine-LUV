@@ -251,14 +251,14 @@ BOOL SGPrefsKeyIsInstallState(NSString *key) {
             @"spotifyglass.sing.stems.downloadPaused",
             // The same of the DJ's match files.
             @"spotifyglass.vitrineDJ.match.500k.downloadPaused", @"spotifyglass.vitrineDJ.match.1m.downloadPaused",
+            // Of builds in which the stories of a Match opened by themselves; nothing writes it now.
+            @"spotifyglass.redesign.match.opened",
         ];
         // What one account played, has or was asked about. Another can sign in on the same phone, so the code that keeps one of
         // these keeps SGAccount() (Shared/Player/SGAccount.h) with it (scripts/check-mistakes.py).
         NSArray<NSString *> *accounts = @[
             @"spotifyglass.lastTrack", @"spotifyglass.albumPlaces", @"spotifyglass.episodePause", @"spotifyglass.djqueue.session",
             @"spotifyglass.vitrineDJ.memory", @"spotifyglass.vitrineDJ.queues", @"spotifyglass.redesign.home.shelvesSeen",
-            // The Matches whose stories have opened by themselves.
-            @"spotifyglass.redesign.match.opened",
             // When Spotify was last asked for the plays from other devices.
             @"spotifyglass.stats.others.asked",
             // The order of Your Library's pins, kept to this device as its page says.

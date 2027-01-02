@@ -1,41 +1,33 @@
-// The page of a Match (Spotify's Blend, a playlist made for two): the two circles on its cover move, a tap on them opens
-// Spotify's stories of the Match, and the first time a Match is opened they open by themselves. Without this they are only
-// behind the ⋯, as this look draws the cover itself and Spotify's, which had them on it, is concealed (PlaylistHeader.x).
+// The page of a Match (Spotify's Blend, a playlist made for two): the two circles on its cover move, and a tap on them opens
+// Spotify's stories of the Match. Nothing opens by itself. Without this they are only behind the ⋯, as this look draws the cover itself and Spotify's, which had them on it, is concealed (PlaylistHeader.x).
 //
 // A Match is a playlist whose format list type is "blend", what Spotify's own additions to its header ask for (9.2.10, read off
 // the binary). Its stories have no address known to open them, so they are opened the way the user would: Spotify's ⋯ sheet is
 // asked for, kept out of sight, and once it has its "stories" row's action (BEPresentStoryContextMenuAction, its title read for
 // the row) the sheet goes and the action is run. If the row does not come, a tap shows the sheet, so the tap is never lost.
 //
-// Meanwhile the circles grow over the page, which is what the user sees of the wait.
+// Meanwhile the circles leave the page, go around each other and come to rest over it, which is what the user sees of the
+// wait. A tap sends them back.
 #import "Core/SGCore.h"
 #import "Core/SGLanguage.h"
 #import "MatchCircles.h"
 #import "Playlist.h"
 #import "Redesigned/ContextMenu/SGRContextMenuRows.h"
 #import "Redesigned/Kit/SGRKit.h"
-#import "Shared/Player/PlayerEvents.h"
-#import "Shared/Player/SGAccount.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
 
-// The Matches whose stories have opened by themselves: account to playlists.
-#define SGRKeyMatchOpened @"spotifyglass.redesign.match.opened"
-static const NSUInteger kMostKept = 100;
-
-// From the page being on screen to its stories opening by themselves.
-static const NSTimeInterval kBeforeOpening = 1.2;
 // How long Spotify has to put its sheet up, the sheet to have the row, and the stories to come up.
 static const NSTimeInterval kSheetWait = 3, kRowWait = 3, kStoryWait = 5;
-static const NSTimeInterval kGrow = 0.95, kSetOff = 0.05;
+static const NSTimeInterval kGrow = 1.15, kSetOff = 0.05;
 
-static char kMatchKey, kMoreKey, kListKey, kPictureKey;
+static char kMatchKey, kMoreKey, kPictureKey;
 
 @interface SGRMatch : NSObject <UIGestureRecognizerDelegate>
 @property (nonatomic, weak) UIViewController *header;
 @property (nonatomic, weak) UIView *page, *block;
 @property (nonatomic, weak) UIImageView *picture;
-@property (nonatomic, copy) NSString *name, *link;
+@property (nonatomic, copy) NSString *name;
 @property (nonatomic, strong) SGRMatchCover *cover;
 - (void)fit;
 @end
@@ -45,13 +37,14 @@ static char kMatchKey, kMoreKey, kListKey, kPictureKey;
 - (void)growToTitle;
 - (void)wait;
 - (void)fill;
-- (void)leave;
+// Back to their places on the page, or gone at once where the stories are over them.
+- (void)leave:(BOOL)back;
 @end
 
 // One opening of the stories, from the tap to their being up.
 @interface SGRMatchOpening : NSObject
 @property (nonatomic, strong) SGRMatch *match;
-@property (nonatomic) BOOL byItself, ran;
+@property (nonatomic) BOOL ran, asked, cancelled;
 @property (nonatomic, strong) SGRMatchStage *stage;
 @property (nonatomic) CFTimeInterval stagedAt;
 @property (nonatomic, strong) UIViewController *sheet;
@@ -61,6 +54,7 @@ static char kMatchKey, kMoreKey, kListKey, kPictureKey;
 - (void)hideOwn:(UIViewController *)sheet;
 - (void)found;
 - (void)storiesUp;
+- (void)cancel;
 - (void)end;
 @end
 
@@ -70,37 +64,16 @@ static void later(NSTimeInterval seconds, dispatch_block_t block) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), block);
 }
 
-#pragma mark - opened once
-
-static NSArray<NSString *> *openedFor(NSString *account) {
-    NSDictionary *all = [NSUserDefaults.standardUserDefaults dictionaryForKey:SGRKeyMatchOpened];
-    NSArray *links = all[account];
-    return [links isKindOfClass:NSArray.class] ? links : @[];
-}
-
-static void noteOpened(NSString *link) {
-    NSString *account = SGAccount();
-    if (!account || !link.length) return;
-    NSArray<NSString *> *links = openedFor(account);
-    if ([links containsObject:link]) return;
-    links = [links arrayByAddingObject:link];
-    if (links.count > kMostKept) links = [links subarrayWithRange:NSMakeRange(links.count - kMostKept, kMostKept)];
-    NSMutableDictionary *all = [NSMutableDictionary dictionaryWithDictionary:[NSUserDefaults.standardUserDefaults dictionaryForKey:SGRKeyMatchOpened] ?: @{}];
-    all[account] = links;
-    SGPrefsWriteUnmemoized(^{ [NSUserDefaults.standardUserDefaults setObject:all forKey:SGRKeyMatchOpened]; });
-}
-
 #pragma mark - the page
 
 @interface SGRMatchElement : UIView
 @property (nonatomic, weak) SGRMatch *match;
 @end
 
-static void openStories(SGRMatch *match, BOOL byItself) {
+static void openStories(SGRMatch *match) {
     if (sg_opening || !match.page.window) return;
     sg_opening = [SGRMatchOpening new];
     sg_opening.match = match;
-    sg_opening.byItself = byItself;
     [sg_opening begin];
 }
 
@@ -109,7 +82,7 @@ static void openStories(SGRMatch *match, BOOL byItself) {
 - (BOOL)accessibilityActivate {
     SGRMatch *match = self.match;
     if (!match) return NO;
-    openStories(match, NO);
+    openStories(match);
     return YES;
 }
 @end
@@ -117,7 +90,6 @@ static void openStories(SGRMatch *match, BOOL byItself) {
 @implementation SGRMatch {
     SGRMatchElement *_element;
     __weak UIImage *_read;
-    BOOL _waiting, _tried;
 }
 
 - (void)takePicture {
@@ -175,7 +147,6 @@ static void openStories(SGRMatch *match, BOOL byItself) {
     BOOL shown = !CGRectIsNull(target) && self.shown;
     if (_element.hidden == shown) _element.hidden = !shown;
     if (shown && !CGRectEqualToRect(_element.frame, target)) _element.frame = target;
-    [self maybeOpen];
 }
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)tap shouldReceiveTouch:(UITouch *)touch {
@@ -192,42 +163,12 @@ static void openStories(SGRMatch *match, BOOL byItself) {
 }
 
 - (void)tapped {
-    openStories(self, NO);
-}
-
-// Not over anything else of the user's: a page left, scrolled, or with something in front of it waits for its next opening.
-- (BOOL)free {
-    UIView *page = self.page;
-    if (!page.window) return NO;
-    if (self.header.presentedViewController || SGPlayerIsOpen() || UIAccessibilityIsVoiceOverRunning()) return NO;
-    UIScrollView *list = (UIScrollView *)SGRFindByIdentifier(page, SGRPlaylistListIdentifier, &kListKey);
-    return !list.isDragging && !list.isDecelerating && list.contentOffset.y + list.adjustedContentInset.top < 60;
-}
-
-- (void)maybeOpen {
-    if (_waiting || _tried || !self.page.window || !self.picture.image) return;
-    NSString *account = SGAccount();
-    if (!account || !self.link.length) return;
-    if ([openedFor(account) containsObject:self.link]) {
-        _tried = YES;
-        return;
-    }
-    _waiting = YES;
-    __weak SGRMatch *weakSelf = self;
-    later(kBeforeOpening, ^{
-        SGRMatch *match = weakSelf;
-        if (!match) return;
-        match->_waiting = NO;
-        // Spotify is not in front: asked again on the page's next pass.
-        if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-        match->_tried = YES;   // once a page, however it goes
-        if (match.free) openStories(match, YES);
-    });
+    openStories(self);
 }
 
 @end
 
-void SGRMatchFit(UIViewController *header, UIView *block, UIImageView *picture, NSString *name, NSURL *link) {
+void SGRMatchFit(UIViewController *header, UIView *block, UIImageView *picture, NSString *name) {
     SGRMatch *match = objc_getAssociatedObject(header, &kMatchKey);
     if (!match) {
         if (!picture || ![SGRPlaylistFormatListType(header) isEqualToString:@"blend"]) return;
@@ -239,7 +180,6 @@ void SGRMatchFit(UIViewController *header, UIView *block, UIImageView *picture, 
     match.page = SGRPlaylistPageOf(header.viewIfLoaded);
     match.block = block;
     match.name = name;
-    match.link = [link isKindOfClass:NSURL.class] ? link.absoluteString : nil;
     if (match.picture != picture) {
         match.picture = picture;
         // A cover that comes in after the page was laid out.
@@ -255,6 +195,7 @@ void SGRMatchFit(UIViewController *header, UIView *block, UIImageView *picture, 
     SGRMatchCircles *_circles;
     UIView *_ground;
     UILabel *_name, *_line;
+    __weak SGRMatchCover *_cover;
     CGRect _from;
 }
 
@@ -274,6 +215,7 @@ void SGRMatchFit(UIViewController *header, UIView *block, UIImageView *picture, 
         _circles = [[SGRMatchCircles alloc] initWithFrame:_from];
         _circles.colors = colors;
         [self addSubview:_circles];
+        _cover = match.cover;
     }
     _name = [self labelled:match.name style:UIFontTextStyleTitle1 weight:UIFontWeightBold color:SGRPrimary()];
     _line = [self labelled:SGL(@"You made a Blend.") style:UIFontTextStyleTitle3 weight:UIFontWeightMedium color:SGRPageSecondary()];
@@ -313,12 +255,21 @@ void SGRMatchFit(UIViewController *header, UIView *block, UIImageView *picture, 
         SGRAnimate(SGRMotionFade, ^{ self->_circles.alpha = self->_ground.alpha = self->_name.alpha = self->_line.alpha = 1; }, nil);
         return;
     }
-    // Quick, or the page's own circles are seen under the ones that leave them.
-    [UIView animateWithDuration:0.18 animations:^{ self->_ground.alpha = 1; }];
-    [UIView animateWithDuration:kGrow delay:0 usingSpringWithDamping:0.68 initialSpringVelocity:0 options:0 animations:place completion:nil];
+    [_circles meetFrom:_cover.circles];
+    // They are the page's own, gone from it while they are here. The page fades its picture to its field and these are not
+    // faded, so they come in over those.
+    _circles.alpha = 0;
+    SGRMatchCover *cover = _cover;
+    [UIView animateWithDuration:0.08 animations:^{ self->_circles.alpha = 1; } completion:^(BOOL finished) {
+        if (!self.userInteractionEnabled) return;
+        cover.circles.alpha = 0;
+        [cover.circles rest];
+    }];
+    [UIView animateWithDuration:0.45 delay:0 options:UIViewAnimationOptionCurveEaseInOut animations:^{ self->_ground.alpha = 1; } completion:nil];
+    [UIView animateWithDuration:1.1 delay:0 usingSpringWithDamping:0.9 initialSpringVelocity:0 options:0 animations:place completion:nil];
     for (UILabel *label in @[_name, _line]) {
-        label.transform = CGAffineTransformMakeTranslation(0, 14);
-        [UIView animateWithDuration:0.4 delay:label == _name ? 0.3 : 0.4 options:UIViewAnimationOptionCurveEaseOut animations:^{
+        label.transform = CGAffineTransformMakeTranslation(0, 22);
+        [UIView animateWithDuration:0.7 delay:label == _name ? 0.6 : 0.72 usingSpringWithDamping:1 initialSpringVelocity:0 options:0 animations:^{
             label.alpha = 1;
             label.transform = CGAffineTransformIdentity;
         } completion:nil];
@@ -327,27 +278,48 @@ void SGRMatchFit(UIViewController *header, UIView *block, UIImageView *picture, 
 
 // Alive while Spotify fetches the stories, however long it takes.
 - (void)wait {
-    [_circles hint];
+    if (self.userInteractionEnabled) [_circles hint];   // not on their way back
 }
 
 // The circles over the whole screen, as the stories come up over them.
 - (void)fill {
     if (SGRReduceMotion() || !_circles) return;
-    [UIView animateWithDuration:0.55 delay:0 options:UIViewAnimationOptionCurveEaseIn | UIViewAnimationOptionBeginFromCurrentState animations:^{
+    [UIView animateWithDuration:0.6 delay:0 options:UIViewAnimationOptionCurveEaseInOut | UIViewAnimationOptionBeginFromCurrentState animations:^{
         self->_name.alpha = self->_line.alpha = 0;
-        self->_circles.transform = CGAffineTransformScale(self->_circles.transform, 5, 5);
+        self->_circles.transform = CGAffineTransformScale(self->_circles.transform, 2.4, 2.4);
     } completion:nil];
 }
 
-- (void)leave {
+- (void)leave:(BOOL)back {
     self.userInteractionEnabled = NO;
-    [UIView animateWithDuration:0.3 delay:0 options:UIViewAnimationOptionBeginFromCurrentState animations:^{ self.alpha = 0; }
-                     completion:^(BOOL finished) { [self removeFromSuperview]; }];
+    SGRMatchCover *cover = _cover;
+    void (^gone)(BOOL) = ^(BOOL finished) {
+        cover.circles.alpha = 1;
+        [self removeFromSuperview];
+        later(0.6, ^{ [cover.circles hint]; });
+    };
+    if (!back) return gone(YES);
+    if (SGRReduceMotion() || !_circles) {
+        [UIView animateWithDuration:0.3 delay:0 options:UIViewAnimationOptionBeginFromCurrentState animations:^{ self.alpha = 0; } completion:gone];
+        return;
+    }
+    [_circles settle];
+    [UIView animateWithDuration:0.2 delay:0 options:UIViewAnimationOptionBeginFromCurrentState animations:^{ self->_name.alpha = self->_line.alpha = 0; } completion:nil];
+    [UIView animateWithDuration:0.5 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:UIViewAnimationOptionBeginFromCurrentState animations:^{
+        self->_ground.alpha = 0;
+        self->_circles.transform = CGAffineTransformIdentity;
+        self->_circles.center = CGPointMake(CGRectGetMidX(self->_from), CGRectGetMidY(self->_from));
+    } completion:gone];
 }
 
-// The wait is Spotify's to end; a tap gives the page back.
+// The user's way out, from the first moment; the touch that began it all has ended by then.
 - (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
-    if (CACurrentMediaTime() - sg_opening.stagedAt > 1.5) [sg_opening end];
+    [sg_opening cancel];
+}
+
+- (BOOL)accessibilityPerformEscape {
+    [sg_opening cancel];
+    return YES;
 }
 
 @end
@@ -400,6 +372,8 @@ static BOOL mayHoldSheet(UIViewController *presented) {
     self.stage = [[SGRMatchStage alloc] initOver:self.match];
     self.stagedAt = CACurrentMediaTime();
     [self.stage growToTitle];
+    __weak SGRMatchStage *stage = self.stage;
+    later(SGRMatchMeeting, ^{ [stage wait]; });
 }
 
 - (void)begin {
@@ -409,9 +383,8 @@ static BOOL mayHoldSheet(UIViewController *presented) {
         sg_opening = nil;
         return;
     }
-    [self.match.cover.circles rest];
-    // By themselves, nothing is shown before the stories are known to be there.
-    if (!self.byItself) [self putStage];
+    [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleSoft] impactOccurred];
+    [self putStage];
     __weak SGRMatchOpening *weakSelf = self;
     // The circles set off first: Spotify builds its sheet on the main thread, and what was asked to move in the same turn
     // would wait for it.
@@ -421,6 +394,7 @@ static BOOL mayHoldSheet(UIViewController *presented) {
 - (void)askForSheet:(UIView *)more {
     if (sg_opening != self) return;
     // The mod's menu takes the sheet that follows a touch on the pinned ⋯: this one is not its.
+    self.asked = YES;
     SGRPinnedMoreSpend();
     SGRActivate(more);
     __weak SGRMatchOpening *weakSelf = self;
@@ -434,6 +408,10 @@ static BOOL mayHoldSheet(UIViewController *presented) {
     if (sg_opening != self) return;
     _up = YES;
     [self hideSheet];
+    if (self.cancelled) {
+        [self end];
+        return;
+    }
     if (self.action) {
         [self found];
         return;
@@ -474,7 +452,6 @@ static BOOL mayHoldSheet(UIViewController *presented) {
     if (_going || !_up || !self.action || sg_opening != self) return;   // -sheetUp comes back here
     _going = YES;
     [_rows invalidate];
-    [self putStage];
     __weak SGRMatchOpening *weakSelf = self;
     dispatch_block_t run = ^{
         SGRMatchOpening *opening = weakSelf;
@@ -489,41 +466,45 @@ static BOOL mayHoldSheet(UIViewController *presented) {
 - (void)run {
     if (sg_opening != self || self.ran) return;
     self.ran = YES;
-    [self.stage wait];
-    SGLog(@"redesign match: the stories opened, %@", self.byItself ? @"by themselves" : @"from the cover");
-    noteOpened(self.match.link);
+    SGLog(@"redesign match: the stories opened");
     ((id (*)(id, SEL, id))objc_msgSend)(self.action, NSSelectorFromString(@"execute:"), nil);
     __weak SGRMatchOpening *weakSelf = self;
     later(kStoryWait, ^{ [weakSelf end]; });
 }
 
 - (void)storiesUp {
-    [self end];
+    [self endBack:NO];
 }
 
 - (void)fail:(NSString *)why {
     if (sg_opening != self) return;
     SGLog(@"redesign match: %@", why);
-    UIViewController *sheet = self.sheet;
-    if (self.byItself) {
-        [sheet.presentingViewController dismissViewControllerAnimated:NO completion:nil];
-    } else {
-        UIView *container = self.container;
-        container.userInteractionEnabled = YES;
-        SGRAnimate(SGRMotionFade, ^{ container.alpha = 1; }, nil);
-    }
+    UIView *container = self.container;
+    container.userInteractionEnabled = YES;
+    SGRAnimate(SGRMotionFade, ^{ container.alpha = 1; }, nil);
     self.sheet = nil;
     [self end];
 }
 
+- (void)cancel {
+    [self.stage leave:YES];
+    self.stage = nil;
+    // Asked for and not here yet, the sheet would come up in plain sight: it is waited for and sent away unseen.
+    if (self.asked && !self.sheet) self.cancelled = YES;
+    else [self end];
+}
+
 - (void)end {
+    [self endBack:YES];
+}
+
+- (void)endBack:(BOOL)back {
     if (sg_opening != self) return;
     [_rows invalidate];
     // Ended by a tap while the sheet was still being read.
     UIViewController *sheet = self.sheet;
     if (!_going && sheet.presentingViewController && !sheet.isBeingDismissed) [sheet.presentingViewController dismissViewControllerAnimated:NO completion:nil];
-    [self.stage leave];
-    [self.match.cover.circles hint];
+    [self.stage leave:back];
     sg_opening = nil;
 }
 

@@ -82,7 +82,7 @@ UIViewController *SGRPlaylistHeaderOf(UIView *view);
 NSString *SGRPlaylistFormatListType(UIViewController *headerVC);
 // Match.x. The header of a playlist with a cover was laid out, the cover drawn in `picture`: for a Match its circles move and
 // a tap on them opens the stories. Does nothing for any other playlist.
-void SGRMatchFit(UIViewController *header, UIView *block, UIImageView *picture, NSString *name, NSURL *link);
+void SGRMatchFit(UIViewController *header, UIView *block, UIImageView *picture, NSString *name);
 BOOL SGRPlaylistIsLikedSongs(UIViewController *headerVC);
 // The page `view` is on -- FTPViewController's own view, the one the field and the pinned ⋯ belong to --
 // or nil when it is on no playlist page.
