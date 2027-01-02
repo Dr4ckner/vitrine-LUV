@@ -72,6 +72,8 @@ struct SGLyricsAttributes: ActivityAttributes {
         var accent: String?
         // The track's progress bar; nil or true shows it.
         var progressBar: Bool?
+        // The app language the card's own words are shown in, a code of SGLanguageCodes(); nil for English.
+        var language: String?
     }
 }
 

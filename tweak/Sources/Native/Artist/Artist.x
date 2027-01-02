@@ -8,10 +8,11 @@
 //
 // Only the heading names the section, so the list remembers the heading above every cell it sizes
 // and a hidden section's cells all answer height 0, down to the next heading. The headings are
-// told apart by their English titles.
+// told apart by their titles, in whatever language Spotify runs in.
 #import <objc/runtime.h>
 #import <CoreImage/CoreImage.h>
 #import "Core/SGCore.h"
+#import "Shared/Navigation/StockTabs.h"
 #import "Artist.h"
 
 static BOOL onArtistPage(UIView *view) {
@@ -284,29 +285,30 @@ static void hideTabBar(UIView *strip) {
 
 #pragma mark - sections
 
-static const struct { __unsafe_unretained NSString *title, *key; BOOL prefix; } sections[] = {
-    {@"Popular", SGHideArtistPopular, NO},
-    {@"Artist pick", SGHideArtistPick, NO},
-    {@"Popular releases", SGHideArtistReleases, NO},
-    {@"Featuring ", SGHideArtistFeaturing, YES},
-    {@"Music videos", SGHideArtistVideos, NO},
-    {@"Watch more from ", SGHideArtistVideos, YES},
-    {@"About", SGHideArtistAbout, NO},
-    {@"Artist playlists", SGHideArtistPlaylists, NO},
-    {@"Fans also like", SGHideArtistFansAlsoLike, NO},
-    {@"Appears on", SGHideArtistAppearsOn, NO},
-    {@"Discovered on", SGHideArtistDiscoveredOn, NO},
+// By their English titles, %@ for a name; StockTabs.h knows them in the language Spotify runs in.
+static const struct { __unsafe_unretained NSString *title, *key; } sections[] = {
+    {@"Popular", SGHideArtistPopular},
+    {@"Artist pick", SGHideArtistPick},
+    {@"Popular releases", SGHideArtistReleases},
+    {@"Featuring %@", SGHideArtistFeaturing},
+    {@"Music videos", SGHideArtistVideos},
+    {@"Watch more from %@", SGHideArtistVideos},
+    {@"About", SGHideArtistAbout},
+    {@"Artist playlists", SGHideArtistPlaylists},
+    {@"Fans also like", SGHideArtistFansAlsoLike},
+    {@"Appears on", SGHideArtistAppearsOn},
+    {@"Discovered on", SGHideArtistDiscoveredOn},
 };
 
 static BOOL sectionHidden(NSString *title) {
-    for (size_t i = 0; i < sizeof(sections) / sizeof(sections[0]); i++) {
-        NSString *wanted = sections[i].title;
-        BOOL match = sections[i].prefix
-            ? [title rangeOfString:wanted options:NSCaseInsensitiveSearch | NSAnchoredSearch].location != NSNotFound
-            : [title caseInsensitiveCompare:wanted] == NSOrderedSame;
-        if (match) return SGHidden(sections[i].key);
+    static NSArray<NSString *> *titles;
+    if (!titles) {
+        NSMutableArray *all = [NSMutableArray array];
+        for (size_t i = 0; i < sizeof(sections) / sizeof(sections[0]); i++) [all addObject:sections[i].title];
+        titles = all;
     }
-    return NO;
+    NSUInteger i = SGSpotifyHeading(title, titles);
+    return i != NSNotFound && SGHidden(sections[i].key);
 }
 
 static BOOL anySectionSwitch(void) {

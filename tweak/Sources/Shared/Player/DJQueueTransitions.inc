@@ -136,7 +136,7 @@ static void endNextSegmentSkip(BOOL changed, NSString *problem, BOOL contextChan
         } else [player resume:nil];
     }
     if (problem.length && !contextChanged) {
-        [SGAlbumQueueNotice showIn:sQueuePageView.window title:@"Couldn't change DJ set"
+        [SGAlbumQueueNotice showIn:sQueuePageView.window title:SGL(@"Couldn't change DJ set")
                            detail:problem symbol:@"exclamationmark.circle"];
     }
 }
@@ -152,7 +152,7 @@ static void pollNextSegmentSkip(NSTimer *timer) {
     NSTimeInterval elapsed = CACurrentMediaTime() - sNextSegmentStarted;
     if (elapsed > kNextSegmentTimeout) {
         SGLog(@"queue: next segment did not arrive in %.0f seconds", elapsed);
-        endNextSegmentSkip(NO, @"DJ didn't load another segment. Try again.", NO);
+        endNextSegmentSkip(NO, SGL(@"DJ didn't load another segment. Try again."), NO);
         return;
     }
     if (!sNextSegmentRemote) SGPlayerSetDJTransitionMuted(YES);   // again: the mute ends by itself before kNextSegmentTimeout
@@ -160,7 +160,7 @@ static void pollNextSegmentSkip(NSTimer *timer) {
         // The pause acknowledgement must arrive before a targeted skip: skip
         // commands can resume audio before a second pause has been accepted.
         if (!sNextSegmentRemote && !state.isPaused) {
-            if (elapsed > 2.5) endNextSegmentSkip(NO, @"DJ didn't pause before changing sets.", NO);
+            if (elapsed > 2.5) endNextSegmentSkip(NO, SGL(@"DJ didn't pause before changing sets."), NO);
             return;
         }
         sNextSegmentAnchorSent = YES;
@@ -230,8 +230,8 @@ static void skipToNextDJSegment(void) {
     BOOL remote = SGPlayerMusicOutput() == NULL;
     if (!remote && !canMuteDJLocally()) {
 
-        [SGAlbumQueueNotice showIn:sQueuePageView.window title:@"Next DJ Set unavailable"
-                            detail:@"Local playback isn't ready for the transition yet."
+        [SGAlbumQueueNotice showIn:sQueuePageView.window title:SGL(@"Next DJ Set unavailable")
+                            detail:SGL(@"Local playback isn't ready for the transition yet.")
                             symbol:@"exclamationmark.circle"];
         return;
     }
@@ -255,8 +255,8 @@ static void skipToNextDJSegment(void) {
         if (isDJTrack(track)) anchor = track; // last *song*, not its closing narration
     }
     if (!anchor && ![SGURIString(state.track.URI) hasPrefix:@"spotify:media:"]) {
-        [SGAlbumQueueNotice showIn:sQueuePageView.window title:@"Couldn't change DJ set"
-                           detail:@"DJ's current segment isn't available yet." symbol:@"exclamationmark.circle"];
+        [SGAlbumQueueNotice showIn:sQueuePageView.window title:SGL(@"Couldn't change DJ set")
+                           detail:SGL(@"DJ's current segment isn't available yet.") symbol:@"exclamationmark.circle"];
         return;
     }
     sNextSegmentContext = [SGURIString(state.contextURI) copy];

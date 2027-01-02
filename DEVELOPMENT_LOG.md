@@ -20,6 +20,14 @@ Só o que mudou neste fork. As mudanças do projeto original estão em [CHANGELO
 - Os registros que o fork tinha posto em `LockScreenMotion.x`, sobre o que o iOS pede para a tela bloqueada, foram levados
   para o código novo.
 
+## 2027-01-02: rodada da madrugada, seções do álbum e do artista
+
+- As chaves que mostram ou escondem seções das páginas de álbum e de artista só reconheciam os títulos em inglês. Agora
+  procuram cada título nas tabelas de texto do próprio Spotify, na língua em que ele está (`SGSpotifyHeading`, StockTabs.m).
+- Conferido nas tabelas do Spotify 9.2.10, em 74 línguas. "Discovered on" não está nelas e segue só em inglês; em russo,
+  "Featuring" é só o nome do artista e não dá para reconhecer.
+- Não testado: dentro do Spotify, no iPhone.
+
 ## 2026-12-25: rodada da madrugada, dados de cada conta
 
 - **Corrigido:** quem troca de conta do Spotify no mesmo iPhone não recebe mais o que era da outra. Músicas arrastadas para
@@ -42,6 +50,13 @@ Só o que mudou neste fork. As mudanças do projeto original estão em [CHANGELO
 - Os nomes dos atalhos e as frases que chamam a Siri continuam em inglês: o iOS os lê de um pacote de idiomas que o mod não tem.
 - Teste mudado: `harness/shortcuts/`, com o aviso de desistência nas palavras do Spotify.
 
+## 2026-12-31: rodada da madrugada, avisos do DJ
+
+- **Corrigido:** quando o botão **Próximo set do DJ** não conseguia trocar de set, o motivo saía em inglês em qualquer idioma, e às vezes
+  o título também. São 8 textos, agora nas 12 línguas, nos dois modos do botão: pular de segmento e pedir um set novo.
+- O pedido que o mod manda ao DJ continua em inglês: é o texto do próprio Spotify, e os ajustes dizem isso.
+- Teste mudado: `harness/dj-pick/`, que agora acusa um aviso do DJ sem tradução.
+
 ## 2026-12-26: rodada da madrugada, textos da letra
 
 - **Corrigido:** dois avisos da tela de letra do visual Redesenhado saíam em inglês em qualquer idioma: a folha com o
@@ -56,6 +71,16 @@ Só o que mudou neste fork. As mudanças do projeto original estão em [CHANGELO
   São 56 textos, agora nas 12 línguas, no botão do microfone, na página Karaokê e na página Palco.
 - O registro para diagnóstico continua em inglês.
 - Continuam em inglês os erros do download do modelo, que vêm de `Shared/ModelDownload/SGModelStore.m`.
+
+## 2027-01-01: rodada da madrugada, cartão da tela de bloqueio
+
+- **Corrigido:** a Live Activity (cartão da tela de bloqueio e Dynamic Island) falava inglês em qualquer idioma: abas Controles, Fila
+  e Timer, botões, "A seguir", o aviso de música sem letra sincronizada e o que o VoiceOver lê. São 37 textos, agora nas 12 línguas.
+  A prévia na página Live Activity também.
+- O cartão é desenhado por uma extensão, que não alcança as tabelas do mod. `scripts/live-activity-words.py` leva só essas palavras
+  para dentro dela na montagem, e `make check` acusa uma que falte. O app manda junto o idioma escolhido.
+- Continuam em inglês os botões da Central de Controle e os nomes dos atalhos: o iOS os lê de um pacote de idiomas que o mod não tem.
+- Teste novo: `harness/live-activity-card/`.
 
 ## 2026-12-24: análise inicial
 

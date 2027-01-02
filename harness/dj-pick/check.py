@@ -24,6 +24,9 @@ assert 'SGPBString(1, @"Surprise me with a new mix based on my taste.")' in sour
 assert 'SGPBVarint(2, 3)' in source
 assert 'NSSelectorFromString(@"signal:parameters:options:loggingParams:")' in source
 assert 'kDJPromptTimeout = 20' in source
+spoken = r'DJPickError\((?!NSString)|SGAlbumQueueNotice showIn:\S+ title:|detail:(?!error\.|problem\b)|endNextSegmentSkip\(NO, (?!nil)'
+for match in re.finditer(spoken, source + queue):
+    assert (source + queue).startswith('SGL(@"', match.end()), 'text the user reads is not translated: ' + (source + queue)[match.start():match.end() + 60]
 print('Direct DJ request, native hook removal and obsolete setting: PASS')
 
 if sys.platform != 'darwin':
@@ -38,6 +41,7 @@ prelude = r'''
 #import "Protobuf.h"
 #include <assert.h>
 #define SGLog(...) do {} while (0)
+static NSString *SGL(NSString *english) { return english; }
 @interface SPTPlayerTrack : NSObject
 @property NSString *URI, *UID, *provider;
 @property NSDictionary *metadata;

@@ -1044,7 +1044,10 @@ Shared:
                   colors (Spotify's green; Artwork, the cover's color lightened to about the green's luminance in its
                   place; Plain, white on the system's own background), and the progress bar. Artwork off sends no
                   cover at all. The page's preview (SGLiveActivityPreview.m) is a mock of the card in UIKit, not the
-                  widget, checked in the simulator against harness/live-activity-page/. Taps are
+                  widget, checked in the simulator against harness/live-activity-page/. The card's own words are in
+                  the app language: the state names the language, and scripts/live-activity-words.py compiles the lines
+                  the card needs, each `state.word("…")`, out of Core/Languages into the extension (seen in
+                  harness/live-activity-card/). Taps are
                   LiveActivityIntents run inside Spotify and take a second or two to show on the card. The widget is extension/LiveActivity; ActivityKit pairs the two
                   by the attributes' type in LiveActivityShared.swift, compiled into both. It starts only with Spotify
                   in front; its settings apply at once. It ends when Spotify is swiped away while running; killed
@@ -1780,8 +1783,8 @@ Redesigned:
                   The album's genre comes before the kind in the header (AlbumNote.m; the switch Album notes, on until
                   switched off). Both come from the catalog search the animated cover makes, one search for the two, in
                   the US catalog, so in English. Each dropped section is back
-                  once its switch on the Albums page is off (told apart by its English heading; in another
-                  language Everything else covers them all; Album.h lists its files). A podcast's episode page is the same template, so it is given the same field, and what it
+                  once its switch on the Albums page is off (told apart by its heading, looked up in Spotify's own
+                  tables for the language it runs in: SGSpotifyHeading in StockTabs.m; Album.h lists its files). A podcast's episode page is the same template, so it is given the same field, and what it
                   paints over it is taken off. A podcast show's page uses the album page's template too, but Spotify
                   gives it no Play, Shuffle or Add to library button. The row of buttons under its title is, in
                   order, a gear that opens Spotify's settings page for the show, a Follow capsule that reads Follow
@@ -3028,8 +3031,8 @@ and would then be shown as that line's translation. So a row whose subtitle is f
 `subtitleTranslated`, and a section header put together from translated parts is drawn with `SGSectionHeaderAsIs`.
 
 Not translated, because their code does not call `SGL`: the names of Spotify's pages in the tab editor (a
-name becomes the tab's stored title), icon names, the Karaoke state line ("Needs its voice model"), the mock lock
-screen in the Live Activity preview, the dates on the Updates page, error text that iOS or a server wrote,
+name becomes the tab's stored title), icon names, the Karaoke state line ("Needs its voice model"), the songs and
+lyrics in the Live Activity preview, the dates on the Updates page, error text that iOS or a server wrote,
 context menus, most of the tour, and most text outside Mod Settings, including the Karaoke level in the player
 (the speed and pitch panel and the DJ's menu are translated).
 This list is not complete: the test language described below shows

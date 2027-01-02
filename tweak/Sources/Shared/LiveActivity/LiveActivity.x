@@ -40,7 +40,7 @@ API_AVAILABLE(ios(17.0))
                 tint:(NSString *)tint trackStart:(NSDate *)trackStart trackEnd:(NSDate *)trackEnd pausedAt:(NSNumber *)pausedAt
          translation:(NSString *)translation cover:(NSData *)cover textSize:(NSInteger)textSize
            alignment:(NSInteger)alignment noLyrics:(BOOL)noLyrics withoutLyrics:(NSInteger)withoutLyrics
-             colors:(NSInteger)colors accent:(NSString *)accent progressBar:(BOOL)progressBar showing:(NSString *)showing;
+             colors:(NSInteger)colors accent:(NSString *)accent progressBar:(BOOL)progressBar language:(NSString *)language showing:(NSString *)showing;
 + (void)end;
 + (void)endBeforeExit;
 @end
@@ -503,6 +503,9 @@ static NSInteger update(void) API_AVAILABLE(ios(17.0)) {
         cover ? sg_artTrack : @"", @(textSize).stringValue, @(alignment).stringValue, noLyrics ? @"1" : @"0",
         @(withoutLyrics).stringValue, @(colors).stringValue, accent ?: @"", progressBar ? @"1" : @"0", chapterTimer.stringValue ?: @"", nil];
     for (NSUInteger i = 0; i < titles.count; i++) [parts addObject:[NSString stringWithFormat:@"%@\t%@\t%@", titles[i], artists[i], uris[i]]];
+    // The card's own words; read once per launch, so it is not among the fields. English needs no mention.
+    NSString *language = SGLanguageInUse();
+    if ([language isEqualToString:@"en"]) language = nil;
     send([parts componentsJoinedByString:@"\n"], fields, ^BOOL(NSString *showing) {
         return [SGLiveActivityBridge showWithView:view paused:paused line:line nextLine:next titles:titles artists:artists uris:uris
                                         tab:tab title:title artist:artist shuffle:shuffle repeatMode:repeatMode
@@ -511,7 +514,7 @@ static NSInteger update(void) API_AVAILABLE(ios(17.0)) {
                           timerEndOfChapter:chapterTimer
                                        tint:tint trackStart:trackStart trackEnd:trackEnd pausedAt:pausedAt translation:translation
                                       cover:cover textSize:textSize alignment:alignment noLyrics:noLyrics
-                              withoutLyrics:withoutLyrics colors:colors accent:accent progressBar:progressBar showing:showing];
+                              withoutLyrics:withoutLyrics colors:colors accent:accent progressBar:progressBar language:language showing:showing];
     });
     return changeMs;
 }

@@ -37,8 +37,35 @@ static void expect(BOOL ok, NSString *what) {
     printf("%s %s\n", ok ? "ok  " : "FAIL", what.UTF8String);
 }
 
+// The headings of the album and artist pages, in the language this run is in.
+static void checkHeadings(NSString *language) {
+    NSArray *titles = @[@"More by %@", @"Featuring %@", @"Appears on", @"Fans also like"];
+    NSDictionary *shown = @{
+        @"en": @[@"More by The Weeknd", @"Featuring The Weeknd", @"Appears On", @"Fans also like"],
+        @"de": @[@"Mehr von The Weeknd", @"Mit The Weeknd", @"Erscheint auf", @"Was anderen Fans gefällt"],
+        @"fi": @[@"Lisää artistilta The Weeknd", @"Mukana The Weeknd", @"Mukana näissä", @"Fanien kuuntelulistalla"],
+        @"ja": @[@"The Weekndの他の作品", @"The Weekndをフィーチャー", @"参加作品", @"ファンの間で人気"],
+        @"ru": @[@"The Weeknd: другая музыка", @"", @"Еще с этим исполнителем", @"Поклонникам также нравится"],   // "Featuring" is the name alone
+    };
+    [shown[language] enumerateObjectsUsingBlock:^(NSString *title, NSUInteger i, BOOL *stop) {
+        if (title.length) expect(SGSpotifyHeading(title, titles) == i, [NSString stringWithFormat:@"%@: \"%@\" is %@", language, title, titles[i]]);
+    }];
+    expect(SGSpotifyHeading(@"more by the weeknd", titles) == 0 && SGSpotifyHeading(@"APPEARS ON", titles) == 2, @"the English ones are known too, in any case");
+    BOOL none = YES;
+    for (NSString *other in @[@"", @"The Weeknd", @"More by ", @"Mehr von ", @"の他の作品", @"Merch", @"Fans also like this"])
+        none = none && SGSpotifyHeading(other, titles) == NSNotFound;
+    expect(none && SGSpotifyHeading(nil, titles) == NSNotFound, @"a heading of no section, or without its name, is none of them");
+    expect(SGSpotifyHeading(@"Merch", @[@"Merch"]) == 0 && SGSpotifyHeading(@"Merch", titles) == NSNotFound, @"each list keeps its own");
+}
+
 int main(void) {
     @autoreleasepool {
+        NSString *language = NSBundle.mainBundle.preferredLocalizations.firstObject;
+        checkHeadings(language);
+        if (![language isEqual:@"de"]) {
+            printf(failures ? "%d failed\n" : "all hold\n", failures);
+            return failures != 0;
+        }
         [NSUserDefaults.standardUserDefaults removeObjectForKey:@"spotifyglass.tabNames"];
         NSString *own = NSUUID.UUID.UUIDString;
         // A bar composed in English, Search hidden and a tab of the mod's own added, as it was stored by name.
