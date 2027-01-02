@@ -1,6 +1,6 @@
 // Checks the parts of lyrics translation that need no network: Musixmatch's community translations
 // matched onto a song's lines as copies, each AI provider's request and reply (read into lines or a reason),
-// and saved translation files with and without their source. Built against
+// why a translation failed in Portuguese, and saved translation files with and without their source. Built against
 // this checkout's Musixmatch.m, LyricsTranslation.m, SavedTranslations.m and KaraokeTiming.m. Exits non-zero on the first
 // wrong answer.
 #import <UIKit/UIKit.h>
@@ -10,7 +10,14 @@
 #import "Settings/SGModPage.h"
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
 
-NSString *SGL(NSString *english) { return english; }
+// The text as written, or the Brazilian Portuguese table's while sg_portuguese is on.
+extern const char *const SGLanguage_pt_BR[];
+static BOOL sg_portuguese;
+NSString *SGL(NSString *english) {
+    for (const char *const *line = SGLanguage_pt_BR; sg_portuguese && *line; line += 2) if ([english isEqualToString:@(line[0])]) return @(line[1]);
+    return english;
+}
+void SGAskToErase(NSString *title, NSString *message, NSString *button, void (^then)(void)) { then(); }   // the page's confirmation
 
 // What the files reach outside what is checked here; none of it is called.
 @implementation SGLyricsResult
@@ -31,6 +38,17 @@ SGModRow *SGStatActionRow(NSString *t, NSString *s, NSString *(^v)(void), void (
 SGModRow *SGFormerly(SGModRow *row, NSString *name) { return row; }
 SGModRow *SGWithStyle(SGModRow *row, SGActionStyle style) { return row; }
 void SGGlassSheet(UINavigationController *sheet) {}
+// The API key's page, which no check opens.
+@implementation SGPage
+@end
+@implementation SGModPage
+@end
+UIColor *SGCardBackground(void) { return nil; }
+UIFont *SGTitleFont(void) { return nil; }
+SGModRow *SGActionRow(NSString *t, NSString *s, void (^a)(void)) { return nil; }
+SGModRow *SGEraseRow(NSString *t, NSString *s, void (^a)(void)) { return nil; }
+SGModRow *SGWarningRow(NSString *t, NSString *s, void (^a)(void)) { return nil; }
+SGModSection *SGNotedSection(NSString *t, NSArray<SGModRow *> *r, NSString *f) { return nil; }
 BOOL SGOnGlassSheet(UIViewController *page) { return NO; }
 SGModRow *SGOptionRow(NSString *t, NSString *s, NSString *k) { return nil; }
 SGModRow *SGSwitchRow(NSString *t, NSString *s, NSString *k) { return nil; }
@@ -154,6 +172,18 @@ static NSArray<NSString *> *readFrom(NSString *provider, NSString *json, NSInteg
 
 static NSDictionary *bodyOf(NSURLRequest *request) {
     return [NSJSONSerialization JSONObjectWithData:request.HTTPBody options:0 error:nil];
+}
+
+// The strings `pattern` finds in a source file, with what `inside` matches in them, a name or a number, as 7.
+static NSArray<NSString *> *sentencesIn(NSString *file, NSString *pattern, NSString *inside) {
+    NSString *source = [NSString stringWithContentsOfFile:[@(SG_TRANSLATION_SOURCES "/") stringByAppendingString:file] encoding:NSUTF8StringEncoding error:nil];
+    CHECK(source.length);
+    NSMutableArray<NSString *> *found = [NSMutableArray array];
+    for (NSTextCheckingResult *match in [[NSRegularExpression regularExpressionWithPattern:pattern options:0 error:nil] matchesInString:source options:0 range:NSMakeRange(0, source.length)]) {
+        [found addObject:[[source substringWithRange:[match rangeAtIndex:1]] stringByReplacingOccurrencesOfString:inside withString:@"7"
+                                                                                                          options:NSRegularExpressionSearch range:NSMakeRange(0, [match rangeAtIndex:1].length)]];
+    }
+    return found;
 }
 
 int main(int argc, const char *argv[]) {
@@ -312,6 +342,34 @@ int main(int argc, const char *argv[]) {
         }
         CHECK(!SGAITranslationsIn(@"gemini", nil, 0, [NSError errorWithDomain:NSURLErrorDomain code:-1009 userInfo:nil], 2, &problem)
               && [problem isEqualToString:@"Gemini could not be reached."]);
+
+        // Shown in the app language, the names and numbers kept and a server's own words as they came. In English nothing changes.
+        CHECK([SGLyricsErrorText(problem) isEqualToString:problem] && !SGLyricsErrorText(nil));
+        sg_portuguese = YES;
+        CHECK([SGLyricsErrorText(problem) isEqualToString:@"Não foi possível conectar a Gemini."]);
+        CHECK([SGLyricsErrorText(@"Download English and Portuguese in Settings > Apps > Translate > Languages, then try again.")
+               isEqualToString:@"Baixe English e Portuguese em Ajustes > Apps > Traduzir > Idiomas e tente de novo."]);
+        CHECK([SGLyricsErrorText(@"Gemini did not take the request: 100%@ of\nit. This model may be retired; choose another model in Vitrine settings > API keys.")
+               isEqualToString:@"Gemini não aceitou o pedido: 100%@ of\nit. Este modelo pode ter sido desativado; escolha outro em Ajustes do Vitrine > Chaves de API."]);
+        CHECK([SGLyricsErrorText(@"Gemini did not take the request: no such field") isEqualToString:@"Gemini não aceitou o pedido: no such field"]);
+        CHECK([SGLyricsErrorText(@"Gemini answered 3 lines for the song's 41. Try again.") isEqualToString:@"Gemini respondeu com 3 linhas, e a música tem 41. Tente de novo."]);
+        CHECK([SGLyricsErrorText(@"Something else") isEqualToString:@"Something else"]);
+        // Every sentence the sources can fail with has its line: a new one, or one changed, is added to kErrorForms.
+        NSMutableArray<NSString *> *sentences = [NSMutableArray arrayWithArray:@[@"Gemini named no songs. Try other words.",
+            @"Add a Gemini API key in Vitrine settings > API keys first.", @"Add a Gemini API key and choose a model in Vitrine settings > API keys first.",
+            @"The server URL is invalid. Check it in Vitrine settings > API keys.", @"Invalid server URL"]];
+        NSArray<NSString *> *swift = sentencesIn(@"OnDeviceTranslation.swift", @"\"([A-Z][^\"\\n]* [^\"\\n]*\\.)\"", @"\\\\\\((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*\\)");
+        NSArray<NSString *> *made = sentencesIn(@"LyricsTranslation.m", @"stringWithFormat:@\"((?:%@(?:'s)? [a-z]|The s|Set up )[^\"\\n]*)\"", @"%(?:@|l[ud])");
+        CHECK(swift.count >= 12 && made.count >= 28);
+        [sentences addObjectsFromArray:swift];
+        [sentences addObjectsFromArray:made];
+        for (NSString *sentence in sentences) {
+            if ([sentence isEqualToString:@"7 named no 7. Try other words."]) continue;   // the DJ's songs, above
+            if (![SGLyricsErrorText(sentence) isEqualToString:sentence]) continue;
+            fprintf(stderr, "FAILED: kErrorForms (LyricsTranslation.m) lacks \"%s\"\n", sentence.UTF8String);
+            exit(1);
+        }
+        sg_portuguese = NO;
 
         // OpenAI-compatible: choices[0].message.content holds {"lines": [...]}, or a bare array, or JSON in a fence.
         NSString *openAI = @"{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\"{\\\"lines\\\":[\\\"a\\\",\\\"b\\\"]}\"}}]}";

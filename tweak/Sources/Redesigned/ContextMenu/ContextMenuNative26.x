@@ -85,9 +85,9 @@ static __weak UIViewController *sg_pageSheet;
 // without case) and that row's item number, the accessibility identifier of its Encore ListRow on 9.1.78. The
 // number is matched first, so a sheet in another language still finds them; the title is the fallback.
 static NSArray<NSArray<NSString *> *> *quickItems(void) {
-    return @[@[@"Share", @"square.and.arrow.up", @"share", @"9"],
-             @[@"Add to Playlist", @"text.badge.plus", @"add to playlist", @"19"],
-             @[@"Add to Queue", @"text.line.last.and.arrowtriangle.forward", @"add to queue", @"11"]];
+    return @[@[SGL(@"Share"), @"square.and.arrow.up", @"share", @"9"],
+             @[SGL(@"Add to Playlist"), @"text.badge.plus", @"add to playlist", @"19"],
+             @[SGL(@"Add to Queue"), @"text.line.last.and.arrowtriangle.forward", @"add to queue", @"11"]];
 }
 
 // Spotify's switch for lyrics in the player, kept with the quick items: its row's name here, and its item numbers, one for

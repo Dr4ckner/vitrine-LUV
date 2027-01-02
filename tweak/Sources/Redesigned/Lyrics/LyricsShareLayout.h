@@ -20,9 +20,9 @@ enum { SGRShareSide = 16, SGRShareGap = 18, SGRShareTop = 12, SGRShareFoot = 8 }
 // `Aside` is the widest the controls get next to the picture, which has the rest.
 enum { SGRShareWidest = 480, SGRShareAside = 340, SGRShareLeastSide = 240, SGRShareLeastPicture = 200 };
 
-// How tall a picture of the shape most have, 4 wide to 5 tall, gets in a room.
+// How tall a picture of the square shape most have gets in a room.
 static inline double SGRSharePictureIn(double width, double height) {
-    return height < width * 1.25 ? height : width * 1.25;
+    return height < width ? height : width;
 }
 
 static inline double SGRShareControlsAside(double width) {

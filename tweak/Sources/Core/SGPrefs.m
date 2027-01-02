@@ -251,6 +251,8 @@ BOOL SGPrefsKeyIsInstallState(NSString *key) {
             @"spotifyglass.sing.stems.downloadPaused",
             // The same of the DJ's match files.
             @"spotifyglass.vitrineDJ.match.500k.downloadPaused", @"spotifyglass.vitrineDJ.match.1m.downloadPaused",
+            // Of builds in which the stories of a Match opened by themselves; nothing writes it now.
+            @"spotifyglass.redesign.match.opened",
         ];
         // What one account played, has or was asked about. Another can sign in on the same phone, so the code that keeps one of
         // these keeps SGAccount() (Shared/Player/SGAccount.h) with it (scripts/check-mistakes.py).

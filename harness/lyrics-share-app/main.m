@@ -2,7 +2,7 @@
 // Launched with "editor" it goes on to the second page; with "opcoes" it also moves that page's controls, taps Copy
 // and writes what reached the pasteboard to Documents/copiada.png. With "tamanhos" it lays the editor out at the size of
 // every iPhone, in windows of its own, and writes a picture of each and Documents/tamanhos.txt, whose last line says
-// whether everything had room. With "cartoes" it writes each look's picture, on this cover and on a white one, to
+// whether everything had room. With "spotify" it runs spotify.m's checks and writes Documents/spotify.txt. With "cartoes" it writes each look's picture, on this cover and on a white one, to
 // Documents/cartao-….png. A real iPhone Duo's bars and fold are not in it.
 #import "Redesigned/Lyrics/LyricsCards.h"
 #import "Redesigned/Lyrics/LyricsShare.h"
@@ -10,6 +10,8 @@
 #import "Redesigned/Kit/SGRPalette.h"
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Settings/SGPageStyle.h"
+
+void SGRTestSpotifyShare(UIViewController *root, void (^done)(NSString *report));   // spotify.m
 
 // The mod's own Portuguese, so the pictures show the words the phone will.
 extern const char *const SGLanguage_pt_BR[];
@@ -36,7 +38,7 @@ void SGShareFile(NSURL *file, UIActivityViewControllerCompletionWithItemsHandler
 void SGShowNotice(UIViewController *owner, NSString *title, NSString *message) {}
 UITableViewCell *SGDequeueCell(UITableView *table, NSString *identifier) { return nil; }
 void SGCheckCell(UITableViewCell *cell, BOOL checked, UIColor *color) {}
-void SGLogWrite(NSString *message) {}
+void SGLogWrite(NSString *message) { NSLog(@"%@", message); }
 static NSString *const kSong = @"spotify:track:teste";
 UIImage *SGRNowPlayingArtwork(NSString **trackURI, NSString **identity) {
     if (trackURI) *trackURI = kSong;
@@ -62,6 +64,7 @@ SPTPlayerState *SGPlayerState(void) { return nil; }
 NSString *SGURIString(id uri) { return kSong; }
 @interface TestTrack : NSObject
 @property (nonatomic, copy) NSString *trackTitle, *artistName;
+@property (nonatomic, copy) NSDictionary *metadata;
 @end
 @implementation TestTrack
 @end
@@ -69,7 +72,29 @@ SPTPlayerTrack *SGKaraokeTrackFor(NSString *trackID) {
     TestTrack *track = [TestTrack new];
     track.trackTitle = @"Barco de Papel";
     track.artistName = @"Artista de Teste";
+    track.metadata = @{@"artist_uri": @"spotify:artist:teste", @"artist_name:1": @"Convidada"};
     return (SPTPlayerTrack *)track;
+}
+// Photos drawn here in place of an artist's, a second late as from a server: a figure before a stage light.
+void SGSpotifyArtistPhotos(NSArray<NSString *> *artistURIs, void (^done)(NSArray<UIImage *> *photos)) {
+    static NSMutableArray<UIImage *> *photos;
+    if (!photos) {
+        photos = [NSMutableArray array];
+        for (int i = 0; i < 7; i++) {
+            [photos addObject:[[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(300, 200 + i * 40)] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+                CGRect all = context.format.bounds;
+                CGFloat middle = CGRectGetMidX(all), tall = all.size.height;
+                [[UIColor colorWithHue:i / 7.0 saturation:0.7 brightness:0.45 alpha:1] setFill];
+                [context fillRect:all];
+                [[UIColor colorWithHue:i / 7.0 saturation:0.35 brightness:1 alpha:1] setFill];
+                [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(middle - 90, tall * 0.1, 180, 180)] fill];
+                [[UIColor colorWithHue:i / 7.0 saturation:0.8 brightness:0.15 alpha:1] setFill];
+                [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(middle - 32, tall * 0.28, 64, 78)] fill];
+                [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(middle - 75, tall * 0.28 + 84, 150, tall) cornerRadius:55] fill];
+            }]];
+        }
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ done(photos); });
 }
 @implementation SGRPalette
 + (void)paletteForImage:(UIImage *)image request:(SGRPaletteRequest)request completion:(void (^)(SGRPalette *palette))completion {}
@@ -77,17 +102,30 @@ SPTPlayerTrack *SGKaraokeTrackFor(NSString *trackID) {
 @end
 
 
-// Tells run.sh that a page is on screen: an Intel Mac can take a minute to open the app, a new one a second.
-static void ready(NSString *page) {
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-        NSString *documents = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
-        [NSData.data writeToFile:[documents stringByAppendingPathComponent:[@"pronto-" stringByAppendingString:page]] atomically:YES];
-    });
-}
-
 static void each(UIView *view, void (^visit)(UIView *)) {
     visit(view);
     for (UIView *inner in view.subviews) each(inner, visit);
+}
+
+// Whether every small card of the editor has its picture; they come after the large one. YES on a page without them.
+static BOOL drawn(void) {
+    __block BOOL all = YES;
+    each(root.view.window, ^(UIView *view) {
+        if ([view isKindOfClass:NSClassFromString(@"SGRLyricsLookButton")] && ![view valueForKey:@"card"]) all = NO;
+    });
+    return all;
+}
+
+// Tells run.sh that a page is on screen: an Intel Mac can take a minute to open the app, a new one a second. The cards are
+// drawn off the main thread, so it waits for those too; run.sh gives up on a page whose cards never come.
+static void ready(NSString *page) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (!drawn()) {
+            ready(page);
+            return;
+        }
+        [NSData.data writeToFile:[NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:[@"pronto-" stringByAppendingString:page]] atomically:YES];
+    });
 }
 
 static void moveControls(UIView *page) {
@@ -136,7 +174,8 @@ static const PhoneSize kSizes[] = {
     {"duo-fechado", 466, 658, {0, 0, 34, 84}}, {"duo-fechado-deitado", 678, 446, {0, 0, 34, 84}},
     {"duo-aberto", 951, 655, {0, 0, 34, 84}}, {"duo-aberto-em-pe", 669, 869, {0, 0, 34, 0}},
     {"15-original", 393, 783, {0, 0, 34, 0}, 0}, {"15-capa", 393, 783, {0, 0, 34, 0}, 1}, {"15-desfoque", 393, 783, {0, 0, 34, 0}, 2},
-    {"15-poster", 393, 783, {0, 0, 34, 0}, 3}, {"15-vinil", 393, 783, {0, 0, 34, 0}, 4},
+    {"15-poster", 393, 783, {0, 0, 34, 0}, 3}, {"15-vinil", 393, 783, {0, 0, 34, 0}, 4}, {"15-faixas", 393, 783, {0, 0, 34, 0}, 5},
+    {"se-faixas", 375, 637, {0, 0, 0, 0}, 5}, {"se-deitado-faixas", 667, 375, {0, 0, 0, 0}, 5},
     {"duo-aberto-capa", 951, 655, {0, 0, 34, 84}, 1}, {"duo-aberto-desfoque", 951, 655, {0, 0, 34, 84}, 2},
     {"duo-aberto-poster", 951, 655, {0, 0, 34, 84}, 3}, {"duo-aberto-vinil", 951, 655, {0, 0, 34, 84}, 4},
 };
@@ -200,10 +239,20 @@ static void writeCards(void) {
     }];
     NSArray<NSString *> *lines = @[@"Um barco de papel no quintal", @"Desceu a rua com a chuva", @"Levou meu nome escrito a giz", @"E um bilhete pra lua"];
     NSArray<UIImage *> *covers = @[SGRNowPlayingArtwork(NULL, NULL), white];
+    // Two lines, a title and artists too long for the usual type, and a word wider than the card at the largest size.
+    for (NSInteger look = 0; look < SGRCardLookCount; look++) {
+        UIImage *longest = SGRCardPicture(look, @[@"Evite passar pela minha rua", @"Extraordinariamente"], @"Um barco de papel pra voltar", @"Artista de Teste, Convidada", covers[0], nil, SGRCardBackdrop(covers[0]),
+                                          SGRCardShade(SGRCardColorOf(covers[0]), 0.68, 1.2), (SGRCardType){44, UIFontWeightBlack, NSTextAlignmentLeft, 1});
+        [UIImagePNGRepresentation(longest) writeToFile:[documents() stringByAppendingFormat:@"/cartao-%ld-longo.png", (long)look] atomically:YES];
+    }
     for (NSUInteger i = 0; i < covers.count; i++) {
         UIColor *ground = SGRCardShade(SGRCardColorOf(covers[i]), 0.68, 1.2);
         for (NSInteger look = 0; look < SGRCardLookCount; look++) {
-            UIImage *picture = SGRCardPicture(look, lines, @"Barco de Papel", @"Artista de Teste", covers[i], SGRCardBackdrop(covers[i]), ground,
+            // As square as Spotify's card of two lines, with the square corners a file has.
+            UIImage *square = SGRCardPicture(look, lines, @"Barco de Papel", @"Artista de Teste", covers[i], nil, SGRCardBackdrop(covers[i]), ground,
+                                             (SGRCardType){26, look == SGRCardLookPoster ? UIFontWeightBlack : UIFontWeightBold, NSTextAlignmentLeft, 1, NO, YES});
+            if (!i) [UIImagePNGRepresentation(square) writeToFile:[documents() stringByAppendingFormat:@"/cartao-%ld-quadrado.png", (long)look] atomically:YES];
+            UIImage *picture = SGRCardPicture(look, lines, @"Barco de Papel", @"Artista de Teste", covers[i], nil, SGRCardBackdrop(covers[i]), ground,
                                               (SGRCardType){26, look == SGRCardLookPoster ? UIFontWeightBlack : UIFontWeightBold, NSTextAlignmentLeft});
             [UIImagePNGRepresentation(picture) writeToFile:[documents() stringByAppendingFormat:@"/cartao-%ld%s.png", (long)look, i ? "-branca" : ""] atomically:YES];
         }
@@ -233,6 +282,12 @@ static void writeCards(void) {
         @"A noite acende devagar", @"O vento sabe o caminho", @"Quem guarda o mar no bolso", @"Nunca navega sozinho",
         @"Deixa a janela aberta", @"Que a manhã já vem", @"Tem café na mesa", @"E o rádio toca também"]);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if ([NSProcessInfo.processInfo.arguments containsObject:@"spotify"]) {
+            SGRTestSpotifyShare(root, ^(NSString *report) {
+                [report writeToFile:[documents() stringByAppendingPathComponent:@"spotify.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+            });
+            return;
+        }
         if ([NSProcessInfo.processInfo.arguments containsObject:@"tamanhos"]) {
             laySizesFrom(0, [NSMutableString string], YES);
             return;
@@ -240,6 +295,27 @@ static void writeCards(void) {
         if ([NSProcessInfo.processInfo.arguments containsObject:@"cartoes"]) {
             writeCards();
             ready(@"cartoes");
+            return;
+        }
+        // The Style editor; "fotos-…" goes on to pick the fourth photo, on each look that takes one.
+        NSString *page = NSProcessInfo.processInfo.arguments.lastObject;
+        BOOL photos = [page hasPrefix:@"fotos-"];
+        if (photos || [page isEqualToString:@"estilo"]) {
+            UIImage *cover = SGRNowPlayingArtwork(NULL, NULL);
+            SGRCardStyle *style = [[SGRCardStyle alloc] initWithCover:cover];
+            style.look = photos ? [page substringFromIndex:6].integerValue : SGRCardLookCover;
+            style.type = (SGRCardType){34, UIFontWeightBlack, NSTextAlignmentCenter, 1};
+            SGRStyleLyricsCard(@[@"Um barco de papel no quintal", @"Desceu a rua com a chuva"], @"Barco de Papel", @"Artista de Teste", @[@"spotify:artist:teste"], cover, style, ^(SGRCardStyle *chosen) {});
+            if (!photos) {
+                ready(@"estilo");
+                return;
+            }
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+                each(root.view.window, ^(UIView *view) {
+                    if ([view.accessibilityLabel isEqualToString:[SGL(@"Photo") stringByAppendingString:@" 4"]]) [(UIButton *)view sendActionsForControlEvents:UIControlEventTouchUpInside];
+                });
+                ready(page);
+            });
             return;
         }
         SGRShareLyrics(lines, lines[1], @"teste");

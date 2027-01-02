@@ -89,6 +89,9 @@ void SGLyricsForgetAITranslation(NSString *trackID, NSString *languageTag);
 
 // A title describing why a translation failed, for an alert or a notice.
 NSString *SGLyricsErrorTitle(NSString *error);
+// The error itself in the app language, its names and numbers kept. Translations fail with an English sentence, which
+// callers compare, so it is turned only as it is shown.
+NSString *SGLyricsErrorText(NSString *error);
 
 // "“Title” by Artist" for a track the player or the local files know, for a translator's instructions; else nil.
 NSString *SGLyricsSongName(NSString *trackID);
@@ -118,7 +121,7 @@ NSArray<NSString *> *SGAIListProviders(void);
 NSString *SGAIProviderName(NSString *tag);
 NSString *SGAIProviderProblem(NSString *tag);
 // `prompt` answered as a list of at most `count` strings, `things` naming what they are ("songs"), or nil and a sentence
-// for the user. Neither the prompt nor the answer is logged. `done` runs on the main queue.
+// for the user, in the app language as SGAIProviderProblem's is. Neither the prompt nor the answer is logged. `done` runs on the main queue.
 void SGAIAskForList(NSString *tag, NSString *prompt, NSUInteger count, NSString *things, void (^done)(NSArray<NSString *> *list, NSString *error));
 
 // On the iPhone itself (OnDeviceTranslation.swift): Apple's Translate, with both languages downloaded in the

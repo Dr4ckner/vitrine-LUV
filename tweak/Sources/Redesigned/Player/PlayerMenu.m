@@ -55,7 +55,7 @@ static NSString *speedText(double speed) {
 
 static NSString *semitonesText(float semitones) {
     if (semitones == 0) return SGL(@"Original");
-    return [NSString stringWithFormat:@"%@%.0f %@", semitones > 0 ? @"+" : @"−", fabsf(semitones), fabsf(semitones) == 1 ? SGL(@"Semitone") : SGL(@"Semitones")];
+    return [NSString stringWithFormat:@"%@%.0f %@", semitones > 0 ? @"+" : @"−", fabsf(semitones), SGL(fabsf(semitones) == 1 ? @"Semitone" : @"Semitones")];
 }
 
 // While pitch follows a speed that is not normal, the speed sets the pitch and the semitones are not played
@@ -374,7 +374,7 @@ static UIMenu *lyricsTimingItem(UIView *more, UIContextMenuInteraction *hold) {
     NSMutableArray<UIAction *> *actions = [NSMutableArray array];
     for (NSNumber *step in @[@-100, @100, @-500, @500]) {
         NSInteger ms = step.integerValue;
-        NSString *title = [NSString stringWithFormat:ms < 0 ? SGL(@"Earlier %.1f s") : SGL(@"Later %.1f s"), labs(ms) / 1000.0];
+        NSString *title = [NSString stringWithFormat:@"%@ %.1f s", SGL(ms < 0 ? @"Earlier" : @"Later"), labs(ms) / 1000.0];
         UIAction *action = [UIAction actionWithTitle:title image:symbol(ms < 0 ? @"backward" : @"forward") identifier:nil
                                              handler:^(__unused UIAction *selected) { change(SGLyricsTrackOffsetMs(track) + ms); }];
         action.attributes = UIMenuElementAttributesKeepsMenuPresented;

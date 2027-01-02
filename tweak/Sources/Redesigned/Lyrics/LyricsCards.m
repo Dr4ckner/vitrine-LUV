@@ -2,6 +2,7 @@
 #import "Shared/Lyrics/KaraokeLines.h"
 #import "LyricsCards.h"
 #import <CoreImage/CoreImage.h>
+#import <CoreText/CoreText.h>
 
 // In points: a card is drawn 360 wide at three pixels to the point.
 static const CGFloat kWide = 360, kScale = 3, kSide = 24, kCorner = 18, kThumb = 56, kGap = 12, kLineGap = 8, kMark = 20, kWordsLeast = 10;
@@ -116,6 +117,9 @@ UIImage *SGRCardBackdrop(UIImage *cover) {
 
 #pragma mark - the parts of a card
 
+// A leading as good as 1, under which the lines have no room between them.
+static const CGFloat kTight = 0.999;
+
 // The lines, one under the other. Every second one takes `other` where that is given.
 static NSAttributedString *wordsOf(NSArray<NSString *> *lines, UIColor *ink, UIColor *other, SGRCardType type, CGFloat leading) {
     NSMutableAttributedString *words = [NSMutableAttributedString new];
@@ -167,14 +171,25 @@ static void drawWords(NSAttributedString *words, CGRect box) {
     [words drawWithRect:box options:NSStringDrawingUsesLineFragmentOrigin context:nil];
 }
 
+// The font at which `text` fits `width`, no smaller than three quarters of `size`: past that its end gives way to an ellipsis.
+static UIFont *fontFitting(NSString *text, CGFloat size, UIFontWeight weight, CGFloat width) {
+    CGFloat least = size * 0.75;
+    UIFont *font = [UIFont systemFontOfSize:size weight:weight];
+    while (size - 0.5 >= least && [text sizeWithAttributes:@{NSFontAttributeName: font}].width > width) font = [UIFont systemFontOfSize:size -= 0.5 weight:weight];
+    return font;
+}
+
 // The song over its artist, 42 high.
 static void drawSong(NSString *title, NSString *artist, CGFloat x, CGFloat y, CGFloat width, UIColor *ink) {
     NSMutableParagraphStyle *oneLine = [NSMutableParagraphStyle new];
     oneLine.lineBreakMode = NSLineBreakByTruncatingTail;
-    [title drawInRect:CGRectMake(x, y, width, 22) withAttributes:@{
-        NSFontAttributeName: [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: ink, NSParagraphStyleAttributeName: oneLine}];
+    UIFont *over = fontFitting(title, 17, UIFontWeightSemibold, width), *under = fontFitting(artist, 15, UIFontWeightRegular, width);
+    // A smaller title stands down on the artist.
+    CGFloat down = 22 - MIN(22, ceil(over.lineHeight) + 1);
+    [title drawInRect:CGRectMake(x, y + down, width, 22) withAttributes:@{
+        NSFontAttributeName: over, NSForegroundColorAttributeName: ink, NSParagraphStyleAttributeName: oneLine}];
     [artist drawInRect:CGRectMake(x, y + 22, width, 20) withAttributes:@{
-        NSFontAttributeName: [UIFont systemFontOfSize:15], NSForegroundColorAttributeName: [ink colorWithAlphaComponent:0.8], NSParagraphStyleAttributeName: oneLine}];
+        NSFontAttributeName: under, NSForegroundColorAttributeName: [ink colorWithAlphaComponent:0.8], NSParagraphStyleAttributeName: oneLine}];
 }
 
 static NSDictionary *markType(UIColor *ink) {
@@ -210,13 +225,27 @@ static void drawFoot(NSString *title, NSString *artist, CGFloat x, CGFloat tall,
     drawMark(mark, y + (42 - kMark) / 2, ink, under);
 }
 
-static UIImage *drawCard(CGFloat tall, UIColor *ground, void (^draw)(CGContextRef context, CGRect card)) {
+// The song and its artist in capitals on one row about `middle`, one over the other where that is too narrow, and the mark.
+static void drawBar(NSString *title, NSString *artist, CGFloat middle) {
+    NSString *song = title.localizedUppercaseString, *by = artist.localizedUppercaseString;
+    NSDictionary *bold = @{NSFontAttributeName: [UIFont systemFontOfSize:14 weight:UIFontWeightBold], NSForegroundColorAttributeName: UIColor.whiteColor, NSKernAttributeName: @0.6};
+    NSDictionary *plain = @{NSFontAttributeName: [UIFont systemFontOfSize:14], NSForegroundColorAttributeName: [UIColor colorWithWhite:1 alpha:0.8], NSKernAttributeName: @0.6};
+    CGFloat mark = kWide - kSide - markWidth(), room = mark - kGap - kSide;
+    CGSize one = [song sizeWithAttributes:bold], two = [by sizeWithAttributes:plain];
+    if (one.width + 8 + two.width <= room) {
+        [song drawAtPoint:CGPointMake(kSide, middle - one.height / 2) withAttributes:bold];
+        [by drawAtPoint:CGPointMake(kSide + one.width + 8, middle - two.height / 2) withAttributes:plain];
+    } else drawSong(song, by, kSide, middle - 21, room, UIColor.whiteColor);
+    drawMark(mark, middle - kMark / 2, UIColor.whiteColor, UIColor.blackColor);
+}
+
+static UIImage *drawCard(CGFloat tall, BOOL square, UIColor *ground, void (^draw)(CGContextRef context, CGRect card)) {
     UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
     format.scale = kScale;
     format.opaque = NO;
     CGRect card = CGRectMake(0, 0, kWide, tall);
     return [[[UIGraphicsImageRenderer alloc] initWithSize:card.size format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
-        [[UIBezierPath bezierPathWithRoundedRect:card cornerRadius:kCorner] addClip];
+        [[UIBezierPath bezierPathWithRoundedRect:card cornerRadius:square ? 0 : kCorner] addClip];
         [ground setFill];
         [context fillRect:card];
         CGContextSetInterpolationQuality(context.CGContext, kCGInterpolationHigh);
@@ -282,12 +311,71 @@ static void drawRecord(CGContextRef context, UIImage *cover, CGPoint middle, CGF
     [[UIBezierPath bezierPathWithArcCenter:middle radius:3 startAngle:0 endAngle:2 * M_PI clockwise:YES] fill];
 }
 
+#pragma mark - the strips
+
+static const CGFloat kStripSide = 8, kStripGap = 3, kVerseGap = 8, kBar = 76, kBarOver = 12;
+
+// The rows `line` breaks into at `width`.
+static NSArray<NSString *> *rowsAt(NSString *line, NSDictionary *look, CGFloat width) {
+    NSMutableArray<NSString *> *rows = [NSMutableArray array];
+    CTTypesetterRef setter = CTTypesetterCreateWithAttributedString((__bridge CFAttributedStringRef)[[NSAttributedString alloc] initWithString:line attributes:look]);
+    for (CFIndex from = 0; from < (CFIndex)line.length;) {
+        CFIndex count = MAX(1, CTTypesetterSuggestLineBreak(setter, from, width));
+        NSString *row = [[line substringWithRange:NSMakeRange(from, count)] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        if (row.length) [rows addObject:row];
+        from += count;
+    }
+    CFRelease(setter);
+    return rows;
+}
+
+// The same number of rows, as even as they get: a last word is not left on a strip alone.
+static NSArray<NSString *> *evenRows(NSString *line, NSDictionary *look, CGFloat width) {
+    NSArray<NSString *> *rows = rowsAt(line, look, width);
+    if (rows.count < 2) return rows;
+    for (CGFloat less = width * 0.95; less > width * 0.5; less -= width * 0.05) {
+        NSArray<NSString *> *narrower = rowsAt(line, look, less);
+        if (narrower.count > rows.count) break;
+        rows = narrower;
+    }
+    return rows;
+}
+
+// Draws the lines on their strips up from `foot`, or with `draw` NO only says how high they stand.
+static CGFloat strips(NSArray<NSString *> *lines, UIColor *paper, UIColor *ink, SGRCardType type, CGFloat width, CGFloat foot, BOOL draw) {
+    NSDictionary *look = @{NSFontAttributeName: [UIFont systemFontOfSize:type.size weight:type.weight], NSForegroundColorAttributeName: ink};
+    CGFloat text = ceil([look[NSFontAttributeName] lineHeight]), row = text + 4, tall = 0;
+    NSMutableArray<NSArray<NSString *> *> *all = [NSMutableArray array];
+    for (NSString *line in lines) {
+        NSArray<NSString *> *rows = evenRows(line, look, width - 2 * kStripSide);
+        [all addObject:rows];
+        tall += (tall ? kVerseGap : 0) + rows.count * row + (rows.count - 1) * kStripGap;
+    }
+    if (!draw) return tall;
+    CGFloat y = foot - tall;
+    for (NSUInteger i = 0; i < lines.count; i++) {
+        // Left and right are where a line starts and ends, so they change places for one read from the right.
+        BOOL atRight = (type.alignment == NSTextAlignmentRight) != SGKaraokeReadsRightToLeft(lines[i]);
+        for (NSString *words in all[i]) {
+            CGFloat wide = ceil([words sizeWithAttributes:look].width) + 2 * kStripSide, spare = width - wide;
+            CGFloat x = kSide + (type.alignment == NSTextAlignmentCenter ? spare / 2 : atRight ? spare : 0);
+            [paper setFill];
+            UIRectFill(CGRectMake(x, y, wide, row));
+            [words drawAtPoint:CGPointMake(x + kStripSide, y + 2) withAttributes:look];
+            y += row + kStripGap;
+        }
+        y += kVerseGap - kStripGap;
+    }
+    return tall;
+}
+
 #pragma mark - the cards
 
-UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *title, NSString *artist, UIImage *cover, UIImage *backdrop, UIColor *ground, SGRCardType type) {
+UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *title, NSString *artist, UIImage *cover, UIImage *photo, UIImage *backdrop, UIColor *ground, SGRCardType type) {
     const CGFloat inside = kWide - 2 * kSide, tall = round(kWide * (type.shape > 0 ? type.shape : SGRCardShape)), foot = tall - kSide - 42;
-    // What the cover's looks put under white words: the chosen color, dark.
-    UIColor *deep = SGRCardShade(ground, 0.13, 1.1);
+    if (!photo) photo = cover;
+    // What the photo's looks put under white words: the photo's own color, dark.
+    UIColor *deep = SGRCardShade((SGRLookTakesPhoto(look) ? SGRCardColorOf(photo) : nil) ?: ground, 0.13, 1.3);
     BOOL light = isLight(ground);
     UIColor *ink = light ? [UIColor colorWithWhite:0.05 alpha:1] : UIColor.whiteColor, *white = UIColor.whiteColor;
     CGFloat side = cover ? kSide + kThumb + kGap : kSide, wordsTall = 0;
@@ -297,11 +385,11 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
         case SGRCardLookCover: {
             type.size *= 0.92;
             NSAttributedString *words = fitted(lines, white, nil, type, 1, CGSizeMake(inside, foot - 20 - kSide), &wordsTall);
-            CGFloat veil = veilOver(cover, deep);
+            CGFloat veil = veilOver(photo, deep);
             CGFloat top = foot - 20 - wordsTall;
-            return drawCard(tall, deep, ^(CGContextRef context, CGRect card) {
-                drawFilling(cover, card);
-                // No darker than the words need, so the cover stays the picture; the foot goes on into the color.
+            return drawCard(tall, type.square, deep, ^(CGContextRef context, CGRect card) {
+                drawFilling(photo, card);
+                // No darker than the words need, so the photo stays the picture; the foot goes on into the color.
                 drawFade(context, [deep colorWithAlphaComponent:veil], top - 110, top, card);
                 drawFade(context, [deep colorWithAlphaComponent:0.75], top + wordsTall * 0.6, tall, card);
                 drawWords(words, CGRectMake(kSide, top, inside, wordsTall));
@@ -311,7 +399,7 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
         case SGRCardLookBlur: {
             CGFloat top = kSide + kThumb + 22, room = tall - kSide - kMark - 16 - top;
             NSAttributedString *words = fitted(lines, white, nil, type, 1, CGSizeMake(inside, room), &wordsTall);
-            return drawCard(tall, deep, ^(CGContextRef context, CGRect card) {
+            return drawCard(tall, type.square, deep, ^(CGContextRef context, CGRect card) {
                 drawFilling(backdrop, card);
                 [[deep colorWithAlphaComponent:0.12] setFill];
                 UIRectFillUsingBlendMode(card, kCGBlendModeNormal);
@@ -332,17 +420,18 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
             [ground getRed:&red green:&green blue:&blue alpha:&alpha];
             if (light && luminance(red, green, blue) > 0.30) second = nil;
             NSAttributedString *words = fitted(capitals, first, second, type, 0.86, CGSizeMake(inside, foot - 24 - kSide), &wordsTall);
-            return drawCard(tall, ground, ^(CGContextRef context, CGRect card) {
+            return drawCard(tall, type.square, ground, ^(CGContextRef context, CGRect card) {
                 drawWords(words, CGRectMake(kSide, kSide - 4, inside, wordsTall));
                 if (cover) drawClipped(cover, thumbAt(tall - kSide - kThumb + 7));
                 drawFoot(title, artist, side, tall, first, ground);
             });
         }
         case SGRCardLookVinyl: {
-            const CGFloat sleeve = 176, top = kSide + sleeve + 20;
+            // Smaller the shorter the card, so the words keep their room.
+            const CGFloat sleeve = MIN(176, MAX(96, 176 - (kWide * 1.25 - tall) * 0.75)), top = kSide + sleeve + 20;
             type.size *= 0.92;
             NSAttributedString *words = fitted(lines, white, nil, type, 1, CGSizeMake(inside, foot - 16 - top), &wordsTall);
-            return drawCard(tall, deep, ^(CGContextRef context, CGRect card) {
+            return drawCard(tall, type.square, deep, ^(CGContextRef context, CGRect card) {
                 drawFilling(backdrop, card);
                 [[deep colorWithAlphaComponent:0.25] setFill];
                 UIRectFillUsingBlendMode(card, kCGBlendModeNormal);
@@ -350,7 +439,7 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
                 drawRecord(context, cover, CGPointMake(CGRectGetMaxX(box) + 36, CGRectGetMidY(box)), sleeve / 2 - 4);
                 CGContextSaveGState(context);
                 CGContextSetShadowWithColor(context, CGSizeMake(3, 3), 14, [UIColor colorWithWhite:0 alpha:0.6].CGColor);
-                [SGRCardShade(ground, 0.3, 1) setFill];
+                [SGRCardShade(deep, 0.3, 0.8) setFill];
                 UIRectFill(box);
                 CGContextRestoreGState(context);
                 if (cover) drawClipped(cover, [UIBezierPath bezierPathWithRoundedRect:box cornerRadius:3]);
@@ -358,14 +447,44 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
                 drawFoot(title, artist, kSide, tall, white, deep);
             });
         }
+        case SGRCardLookStrips: {
+            UIColor *paper = type.picked ? ground : white, *words = isLight(paper) ? [UIColor colorWithWhite:0.05 alpha:1] : white;
+            // The strips stand on the photo's lower edge, a little over the bar.
+            const CGFloat edge = tall - kBar, on = edge + kBarOver;
+            type.size *= 0.88;
+            while (type.size > kWordsLeast && (widestWord(lines, type) > inside - 2 * kStripSide || strips(lines, paper, words, type, inside, 0, NO) > on - kSide)) type.size--;
+            SGRCardType fits = type;
+            CGFloat red = 1, green = 1, blue = 1, alpha = 1;
+            [(SGRCardColorOf(photo) ?: ground) getRed:&red green:&green blue:&blue alpha:&alpha];
+            BOOL pale = photo && luminance(red, green, blue) > 0.6;
+            return drawCard(tall, YES, UIColor.blackColor, ^(CGContextRef context, CGRect card) {
+                CGRect top = CGRectMake(0, 0, kWide, edge);
+                [deep setFill];
+                UIRectFill(top);
+                if (photo) drawClipped(photo, [UIBezierPath bezierPathWithRect:top]);
+                // Only a pale photo is darkened, for white strips to stand out from it.
+                if (pale) {
+                    [[deep colorWithAlphaComponent:0.15] setFill];
+                    UIRectFillUsingBlendMode(top, kCGBlendModeNormal);
+                }
+                strips(lines, paper, words, fits, inside, on, YES);
+                drawBar(title, artist, (on + tall) / 2);
+            });
+        }
         default: {
-            NSAttributedString *words = wordsOf(lines, ink, nil, type, 1);
-            CGFloat top = kSide + kThumb + 20, high = heightOf(words, inside);
-            return drawCard(top + high + 20 + kMark + kSide, ground, ^(CGContextRef context, CGRect card) {
-                if (cover) drawClipped(cover, thumbAt(kSide));
-                drawSong(title, artist, side, kSide + 7, kWide - kSide - side, ink);
-                drawWords(words, CGRectMake(kSide, top, inside, high));
-                drawMark(kSide, top + high + 20, ink, ground);
+            // At least as tall as the others and then as its lines, so only a word wider than the card makes them smaller.
+            // Spotify's card has its words a little larger than these would be, further in, and its lines with no room between them.
+            const CGFloat margin = 28, thumb = 44, inside = kWide - 2 * margin, beside = cover ? margin + thumb + kGap : margin;
+            type.size *= 1.045;
+            while (type.size > kWordsLeast && widestWord(lines, type) > inside) type.size--;
+            NSAttributedString *words = wordsOf(lines, ink, nil, type, kTight);
+            CGFloat top = margin + thumb + 20, high = heightOf(words, inside);
+            const CGFloat full = MAX(tall, top + high + 20 + kMark + margin), mark = full - margin - kMark;
+            return drawCard(full, type.square, ground, ^(CGContextRef context, CGRect card) {
+                if (cover) drawClipped(cover, [UIBezierPath bezierPathWithRoundedRect:CGRectMake(margin, margin, thumb, thumb) cornerRadius:SGRRadiusThumb]);
+                drawSong(title, artist, beside, margin + 1, kWide - margin - beside, ink);
+                drawWords(words, CGRectMake(margin, top + (mark - 20 - top - high) / 2, inside, high));
+                drawMark(margin, mark, ink, ground);
             });
         }
     }

@@ -199,7 +199,7 @@ static UILabel *label(UIFontTextStyle style, UIFontWeight weight, CGFloat size, 
     _lines = lyrics.karaokeLines;
     _timed = SGKaraokeLinesTiming(_lines) != SGKaraokeTimingNone;
     if (!_lines.count) {
-        _status.text = SGImportedLRCLinkedTo(_uri) ? SGL(@"This lyrics file has no lines to show.") : SGL(@"No imported lyrics for this track.");
+        _status.text = SGL(SGImportedLRCLinkedTo(_uri) ? @"This lyrics file has no lines to show." : @"No imported lyrics for this track.");
         return;
     }
     _status.hidden = YES;

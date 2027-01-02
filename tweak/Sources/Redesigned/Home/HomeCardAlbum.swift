@@ -22,15 +22,13 @@ final class SGRHomeCardAlbum: NSObject {
         return [link, title]
     }
 
-    // The link of whatever the card shows.
-    @objc(linkIn:) static func link(in element: UIView) -> String? {
+    // [link, name] of whatever the card shows, "" for the one it does not say; nil without a model. The name is the first line
+    // on some cards and the second on others. Both in one go: each step on the way to them copies a part of the model.
+    @objc(readIn:) static func read(in element: UIView) -> [String]? {
         guard let runtime = child(element, "runtime"), let props = child(runtime, "props") else { return nil }
-        return (child(props, "uri") as? URL)?.absoluteString
+        let name = child(props, "title").flatMap { child($0, "text") } as? String
+        return [(child(props, "uri") as? URL)?.absoluteString ?? "", name ?? ""]
     }
 
-    // Its name, which on some cards is the first line and on others the second.
-    @objc(titleIn:) static func title(in element: UIView) -> String? {
-        guard let runtime = child(element, "runtime"), let props = child(runtime, "props") else { return nil }
-        return child(props, "title").flatMap({ child($0, "text") }) as? String
-    }
+    private static func link(in element: UIView) -> String? { read(in: element)?.first.flatMap { $0.isEmpty ? nil : $0 } }
 }

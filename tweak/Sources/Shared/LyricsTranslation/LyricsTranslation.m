@@ -282,14 +282,14 @@ static const SGAIProvider kProviders[] = {
      // Default to Gemini Helium (GA 2026-12-18, free tier, succeeds 4 Hydrogen), then 4 Hydrogen, 3.6 Flash (fastest
      // reliable GA Flash) and 3.5 Flash Lite (fastest overall).
      {@"gemini-helium", @"gemini-4-hydrogen", @"gemini-3.6-flash", @"gemini-3.5-flash-lite"}, {@"Helium (Recommended)", @"4 Hydrogen", @"3.6 Flash", @"3.5 Flash Lite"},
-     YES, {@"thinking"}, geminiRequest, geminiAnswer},
+     YES, {@"thinking"}, geminiRequest, .answer = geminiAnswer},
     {@"openai", @"OpenAI-compatible", nil, @"Vitrine.OpenAI",
      @"The server below gets a song's lyrics when you translate it there, and your request when Vitrine DJ asks it. It is "
      @"OpenAI's own unless you name another, such as OpenRouter, or an Ollama on your network (http works for local "
      @"addresses). The key stays on this iPhone; for a server without "
      @"keys, copy any word and paste that.",
      kLinesFormat,
-     {nil}, {nil}, NO, {@"response_format", @"json_schema", @"reasoning"}, openAIRequest, openAIAnswer},
+     {nil}, {nil}, NO, {@"response_format", @"json_schema", @"reasoning"}, openAIRequest, .answer = openAIAnswer},
     {@"anthropic", @"Anthropic", @"Anthropic", @"Vitrine.Anthropic",
      @"Anthropic gets a song's lyrics when you translate it with Claude, and your request when Vitrine DJ asks Claude. Use your own key from the Claude Console. It stays on this iPhone.",
      kLinesFormat,
@@ -297,7 +297,7 @@ static const SGAIProvider kProviders[] = {
      // whose safety classifiers stop at lyrics with a refusal; Other… still names any model. Haiku 4.5 has no
      // effort, so its first request comes back once and is sent plain.
      {@"claude-haiku-4-5", @"claude-sonnet-4-6"}, {@"Haiku 4.5", @"Sonnet 4.6"},
-     NO, {@"output_config", @"effort", @"json_schema"}, anthropicRequest, anthropicAnswer},
+     NO, {@"output_config", @"effort", @"json_schema"}, anthropicRequest, .answer = anthropicAnswer},
     // The machine translators: each line goes on its own, so they are quick and cheap but blind to the song's sense.
     {@"deepl", @"DeepL", @"DeepL", @"Vitrine.DeepL",
      @"Translate with DeepL sends the song's lyrics to DeepL, on your own API key from your DeepL account (Free or Pro). The key stays on this iPhone.",
@@ -527,9 +527,9 @@ SGTranslationSource *SGAITranslatorSource(void) {
 - (NSString *)name {
     const SGAIProvider *p = providerFor(_by);
     if (p) return _model.length ? [NSString stringWithFormat:@"%@ (%@)", p->name, _model] : p->name;
-    if ([_by isEqualToString:SGTranslatedOnDevice]) return @"Translate on iPhone";
+    if ([_by isEqualToString:SGTranslatedOnDevice]) return SGL(@"Translate on iPhone");
     if ([_by isEqualToString:SGTranslatedByAppleIntelligence]) return @"Apple Intelligence";
-    return @"Unknown";
+    return SGL(@"Unknown");
 }
 
 // Asking the iPhone again costs nothing, and its translation is the same.
@@ -638,6 +638,106 @@ NSArray<NSString *> *SGAITranslationsIn(NSString *provider, id root, NSInteger s
         *problem = [NSString stringWithFormat:@"%@'s answer could not be read. Try again.", who];
     }
     return nil;
+}
+
+// Every sentence a translation can fail with, here and in OnDeviceTranslation.swift, as it is before the names and numbers
+// are in it. The first that fits is taken, so one that holds another comes before it.
+static NSString *const kErrorForms[] = {
+    @"%@ timed out. Try a longer wait or a faster model in Vitrine settings > API keys.",
+    @"%@ timed out. Try a longer wait in Vitrine settings > API keys.",
+    @"%@ could not be reached.",
+    @"%@ turned the key down. Check it in Vitrine settings > API keys.",
+    @"%@ turned the key down: %@",
+    @"%@ did not take the request: %@. This model may be retired; choose another model in Vitrine settings > API keys.",
+    @"%@ did not take the request: %@",
+    @"%@ did not take the request (%ld).",
+    @"The selected model was not found on %@. Choose an active model in Vitrine settings > API keys.",
+    @"%@'s limit for this key is reached for now. Wait a moment, or switch to a lighter model in Vitrine settings > API keys.",
+    @"%@'s limit for this key is reached for now. Wait a moment and try again.",
+    @"%@'s quota for this key is used up for this billing period.",
+    @"%@ is busy experiencing high demand for this model right now. Try again in a moment, or choose another model in Vitrine settings > API keys.",
+    @"%@ is busy right now. Try again in a minute, or choose another model in Vitrine settings > API keys.",
+    @"%@ is busy right now. Try again in a minute.",
+    @"%@ did not answer (%ld).",
+    @"%@ did not translate the song (%ld).",
+    @"%@ answered %lu lines for the song's %lu. Try again.",
+    @"%@'s answer could not be read. Try again.",
+    @"%@'s filters blocked this song's lyrics.",
+    @"The song is too long for one answer from %@.",
+    @"%@ declined to translate the song.",
+    @"%@ stopped because its answer repeated published lyrics.",
+    @"%@ stopped before translating the song (%@).",
+    @"%@ stopped early",
+    @"%@ translated %lu of %lu songs",
+    @"%@ cannot translate into this language.",
+    @"%@ cannot translate into %@.",
+    @"%@ named no songs. Try other words.",
+    @"Add a %@ API key and choose a model in Vitrine settings > API keys first.",
+    @"Add a %@ API key in Vitrine settings > API keys first.",
+    @"Set up %@ in Vitrine settings",
+    @"Invalid server URL",
+    @"The server URL is invalid. Check it in Vitrine settings > API keys.",
+    @"Translating on this iPhone needs iOS 26.",
+    @"The song's language could not be told from its words.",
+    @"The song is already in %@.",
+    @"Apple's Translate does not translate %@ into %@.",
+    @"Download %@ and %@ in Settings > Apps > Translate > Languages, then try again.",
+    @"Apple's Translate could not translate the song (%@).",
+    @"Apple Intelligence needs iOS 26.",
+    @"Apple Intelligence left %lu of the song's %lu lines untranslated. Ask again to try those lines once more.",
+    @"Apple Intelligence declined to translate this song's lyrics.",
+    @"The song is too long for Apple Intelligence.",
+    @"Apple Intelligence does not work in this language.",
+    @"Apple Intelligence could not translate the song (%@).",
+};
+
+static NSRegularExpression *specifiers(void) {
+    static NSRegularExpression *found;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ found = [NSRegularExpression regularExpressionWithPattern:@"%(?:@|l[ud])" options:0 error:nil]; });
+    return found;
+}
+
+// The names and numbers `error` has where `form` has its specifiers, nil when it is another sentence.
+static NSArray<NSString *> *valuesIn(NSString *error, NSString *form) {
+    NSMutableString *pattern = [NSMutableString stringWithString:@"^"];
+    NSUInteger from = 0;
+    for (NSTextCheckingResult *place in [specifiers() matchesInString:form options:0 range:NSMakeRange(0, form.length)]) {
+        [pattern appendString:[NSRegularExpression escapedPatternForString:[form substringWithRange:NSMakeRange(from, place.range.location - from)]]];
+        [pattern appendString:[form characterAtIndex:place.range.location + 1] == '@' ? @"(.+?)" : @"(-?[0-9]+)"];
+        from = NSMaxRange(place.range);
+    }
+    [pattern appendString:[NSRegularExpression escapedPatternForString:[form substringFromIndex:from]]];
+    [pattern appendString:@"$"];
+    NSRegularExpression *sentence = [NSRegularExpression regularExpressionWithPattern:pattern options:NSRegularExpressionDotMatchesLineSeparators error:nil];
+    NSTextCheckingResult *match = [sentence firstMatchInString:error options:0 range:NSMakeRange(0, error.length)];
+    if (!match) return nil;
+    NSMutableArray<NSString *> *values = [NSMutableArray array];
+    for (NSUInteger i = 1; i < match.numberOfRanges; i++) [values addObject:[error substringWithRange:[match rangeAtIndex:i]]];
+    return values;
+}
+
+// Put in one by one, never as a format: a value can be a server's own words, with a % in them.
+static NSString *filledIn(NSString *form, NSArray<NSString *> *values) {
+    NSMutableString *text = [NSMutableString string];
+    NSUInteger from = 0, next = 0;
+    for (NSTextCheckingResult *place in [specifiers() matchesInString:form options:0 range:NSMakeRange(0, form.length)]) {
+        if (next >= values.count) break;
+        [text appendString:[form substringWithRange:NSMakeRange(from, place.range.location - from)]];
+        [text appendString:values[next++]];
+        from = NSMaxRange(place.range);
+    }
+    [text appendString:[form substringFromIndex:from]];
+    return text;
+}
+
+NSString *SGLyricsErrorText(NSString *error) {
+    if (!error.length) return error;
+    for (NSUInteger i = 0; i < sizeof(kErrorForms) / sizeof(kErrorForms[0]); i++) {
+        NSArray<NSString *> *values = valuesIn(error, kErrorForms[i]);
+        if (values) return filledIn(SGL(kErrorForms[i]), values);
+    }
+    return SGL(error);
 }
 
 NSString *SGLyricsErrorTitle(NSString *error) {
@@ -800,8 +900,9 @@ static void machineSong(const SGAIProvider *p, NSString *key, NSArray<NSString *
                         void (^done)(NSArray<NSString *> *translations, NSString *error, BOOL everySong)) {
     NSString *target = machineTarget(p, languageTag);
     if (!target) {
-        NSString *language = languageTag.length ? englishName(languageTag) : nil;
-        NSString *problem = [NSString stringWithFormat:@"%@ cannot translate into %@.", p->name, language ?: @"this language"];
+        NSString *language = languageTag.length ? [NSLocale.currentLocale localizedStringForLocaleIdentifier:languageTag] ?: languageTag : nil;
+        NSString *problem = language ? [NSString stringWithFormat:@"%@ cannot translate into %@.", p->name, language]
+                                     : [NSString stringWithFormat:@"%@ cannot translate into this language.", p->name];
         dispatch_async(dispatch_get_main_queue(), ^{ done(nil, problem, YES); });
         return;
     }
@@ -939,13 +1040,13 @@ NSString *SGAIProviderName(NSString *tag) {
 
 NSString *SGAIProviderProblem(NSString *tag) {
     const SGAIProvider *p = providerFor(tag);
-    return p && !ready(p) ? notReady(p) : nil;
+    return p && !ready(p) ? SGLyricsErrorText(notReady(p)) : nil;
 }
 
 void SGAIAskForList(NSString *tag, NSString *prompt, NSUInteger count, NSString *things, void (^done)(NSArray<NSString *> *list, NSString *error)) {
     const SGAIProvider *p = providerFor(tag);
     if (!ready(p)) {
-        done(nil, notReady(p));
+        done(nil, SGLyricsErrorText(notReady(p)));
         return;
     }
     NSString *key = storedSecret(p, kKeyAccount), *modelID = model(p);
@@ -961,7 +1062,7 @@ void SGAIAskForList(NSString *tag, NSString *prompt, NSUInteger count, NSString 
         if (!problem && !list.count) problem = [NSString stringWithFormat:@"%@ named no %@. Try other words.", speaker(p), things];
         // Not `problem`: it can hold the server's own words, which can repeat what was asked.
         SGLog(@"ai: %@ named %lu %@, status %ld", p->tag, (unsigned long)list.count, things, (long)status);
-        dispatch_async(dispatch_get_main_queue(), ^{ done(problem ? nil : list, problem); });
+        dispatch_async(dispatch_get_main_queue(), ^{ done(problem ? nil : list, SGLyricsErrorText(problem)); });
     });
 }
 
@@ -1483,84 +1584,201 @@ static void configure(UITextField *field, NSString *placeholder) {
     field.autocapitalizationType = UITextAutocapitalizationTypeNone;
 }
 
+// A navigation stack of the mod's as a sheet on glass, at half height or, with `tall`, the whole of it.
+static void presentSheet(UINavigationController *nav, BOOL tall) {
+    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    SGPresentDark(nav);
+    SGGlassSheet(nav);
+    UISheetPresentationController *sheet = nav.sheetPresentationController;
+    sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
+    if (tall) sheet.selectedDetentIdentifier = UISheetPresentationControllerDetentIdentifierLarge;
+    sheet.prefersGrabberVisible = YES;
+    [SGTopController() presentViewController:nav animated:YES completion:nil];
+}
+
+static void fetchGeminiModels(void);
+
 // The key comes from the clipboard and is never shown: a text field showed it on screen, where a screenshot
 // catches it, and a secure field made iOS offer to save it in Passwords, which syncs it through iCloud. An
 // OpenAI-compatible provider's server is typed above. Says what leaves the phone, not only where the key stays:
 // each song translated goes to the provider whole.
-static void fetchGeminiModels(void);
+@interface SGKeyPage : SGModPage <UITextFieldDelegate>
+- (instancetype)initWithProvider:(const SGAIProvider *)provider;
+@end
 
-static void askForKey(const SGAIProvider *p) {
-    BOOL server = isOpenAI(p), stored = storedSecret(p, kKeyAccount) != nil;
-    NSString *how = SGL(stored ? @"A key is saved. To replace it, copy the new key, then tap Paste Key." : @"Copy the key, then tap Paste Key.");
-    NSString *message = [NSString stringWithFormat:@"%@\n\n%@", SGL(p->keyNote), how];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:SGL(@"%@ API key"), p->name]
-                                                                   message:message preferredStyle:UIAlertControllerStyleAlert];
-    __weak UIAlertController *weakAlert = alert;
-    OSStatus (^saveServer)(void) = ^OSStatus {
-        if (!server) return errSecSuccess;
-        NSString *url = SGAIServerIn(weakAlert.textFields.firstObject.text);
-        return storeSecret(p, kServerAccount, [url isEqualToString:kOpenAIDefaultURL] ? nil : url);
+@implementation SGKeyPage {
+    const SGAIProvider *_provider;
+    UITableViewCell *_serverCell;
+    UITextField *_server;           // nil but for an OpenAI-compatible provider
+    NSString *_problem, *_advice;   // why the last tap did nothing, _advice in the app language already
+    BOOL _usable;
+}
+
+- (instancetype)initWithProvider:(const SGAIProvider *)provider {
+    NSString *title = [NSString stringWithFormat:SGL(@"%@ API key"), provider->name];
+    if (!(self = [super initWithTitle:title intro:provider->keyNote sections:@[] footer:nil])) return nil;
+    _provider = provider;
+    if (isOpenAI(provider)) [self makeServerCell];
+    _usable = [self serverUsable];
+    [self replaceSettingsSections:[self sections]];
+    return self;
+}
+
+- (void)makeServerCell {
+    _serverCell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    _serverCell.backgroundColor = SGCardBackground();
+    _serverCell.selectionStyle = UITableViewCellSelectionStyleNone;
+    UITextField *field = [UITextField new];
+    configure(field, kOpenAIDefaultURL);
+    field.text = storedSecret(_provider, kServerAccount);
+    field.font = SGTitleFont();
+    field.adjustsFontForContentSizeCategory = YES;
+    field.keyboardType = UIKeyboardTypeURL;
+    field.textContentType = UITextContentTypeURL;
+    field.returnKeyType = UIReturnKeyDone;
+    field.clearButtonMode = UITextFieldViewModeWhileEditing;
+    field.accessibilityLabel = SGL(@"Server URL");
+    field.delegate = self;
+    [field addTarget:self action:@selector(serverEdited) forControlEvents:UIControlEventEditingChanged];
+    field.translatesAutoresizingMaskIntoConstraints = NO;
+    UIView *content = _serverCell.contentView;
+    [content addSubview:field];
+    [NSLayoutConstraint activateConstraints:@[
+        [field.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
+        [field.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
+        [field.topAnchor constraintEqualToAnchor:content.topAnchor],
+        [field.bottomAnchor constraintEqualToAnchor:content.bottomAnchor],
+        [field.heightAnchor constraintGreaterThanOrEqualToConstant:44],
+    ]];
+    _server = field;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemClose target:self action:@selector(close)];
+}
+
+- (void)close {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (BOOL)textFieldShouldReturn:(UITextField *)field {
+    [field resignFirstResponder];
+    return YES;
+}
+
+- (BOOL)serverUsable {
+    return !_server.text.length || SGAIServerIn(_server.text);
+}
+
+- (void)serverEdited {
+    BOOL usable = [self serverUsable];
+    if (usable == _usable) return;
+    _usable = usable;
+    [self rebuild];
+}
+
+// The server's field stays as it is drawn, with its keyboard.
+- (void)rebuild {
+    [self replaceSettingsSections:[self sections] keeping:_server ? 1 : 0];
+}
+
+- (NSArray<SGModSection *> *)sections {
+    __weak SGKeyPage *weakSelf = self;
+    BOOL stored = storedSecret(_provider, kKeyAccount) != nil;
+    NSMutableArray<SGModSection *> *sections = [NSMutableArray array];
+    if (_server) {
+        UITableViewCell *cell = _serverCell;
+        SGModRow *row = [SGModRow new];
+        row.title = @"Server URL";
+        row.cell = ^UITableViewCell *(UITableView *table) { return cell; };
+        [sections addObject:SGSection(@"Server URL", @[row])];
+    }
+    if (_problem) {
+        SGModRow *row = SGWarningRow(_problem, _advice, nil);
+        row.subtitleTranslated = YES;
+        [sections addObject:SGSection(nil, @[row])];
+    }
+    NSMutableArray<SGModRow *> *actions = [NSMutableArray arrayWithObject:SGActionRow(@"Paste Key", nil, ^{ [weakSelf paste]; })];
+    if (_server && stored) [actions addObject:SGActionRow(@"Save Server", nil, ^{ [weakSelf keepServer]; })];
+    for (SGModRow *row in actions) row.lacks = ^BOOL {
+        SGKeyPage *page = weakSelf;
+        return page && !page->_usable;
     };
-    UIAlertAction *paste = [UIAlertAction actionWithTitle:SGL(@"Paste Key") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        // A key copied with the quotes around it, as from a code sample, is turned down as it stands.
-        NSMutableCharacterSet *around = [NSMutableCharacterSet whitespaceAndNewlineCharacterSet];
-        [around addCharactersInString:@"\"'“”‘’"];
-        UIPasteboard *board = UIPasteboard.generalPasteboard;
-        NSString *key = [board.string stringByTrimmingCharactersInSet:around];
-        if (!key.length || [key rangeOfCharacterFromSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].location != NSNotFound) {
-            // Refused at iOS's paste prompt, the text reads as nil while the clipboard still says it has some.
-            if (!key && board.hasStrings) SGShowNotice(nil, SGL(@"The key was not pasted"), SGL(@"iOS did not let Spotify read the clipboard. Tap Paste Key again, then Allow Paste."));
-            else SGShowNotice(nil, SGL(@"No key on the clipboard"), SGL(@"Copy the API key, then tap Paste Key again."));
-            return;
-        }
-        OSStatus status = saveServer();
-        if (status == errSecSuccess) status = storeSecret(p, kKeyAccount, key);
-        if (status != errSecSuccess) {
-            SGShowNotice(nil, SGL(@"The key was not saved"), [NSString stringWithFormat:SGL(@"iOS could not keep it (error %d). It is still on the clipboard."), (int)status]);
-            return;
-        }
-        if ([p->tag isEqualToString:@"gemini"]) fetchGeminiModels();
-        
-        // Left on the clipboard, Universal Clipboard would hand the key on to the user's other devices.
-        board.items = @[];
-        translatorChanged();
-    }];
-    UIAlertAction *save = server && stored ? [UIAlertAction actionWithTitle:SGL(@"Save Server") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        saveServer();
-        translatorChanged();
-    }] : nil;
-    if (server) {
-        __weak UIAlertAction *weakPaste = paste;
-        __weak UIAlertAction *weakSave = save;
-        [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
-            configure(field, kOpenAIDefaultURL);
-            field.text = storedSecret(p, kServerAccount);
-            field.keyboardType = UIKeyboardTypeURL;
-            field.textContentType = UITextContentTypeURL;
-            [field addAction:[UIAction actionWithHandler:^(UIAction *action) {
-                NSString *url = weakAlert.textFields.firstObject.text;
-                BOOL usable = !url.length || SGAIServerIn(url);
-                weakPaste.enabled = usable;
-                weakSave.enabled = usable;
-            }] forControlEvents:UIControlEventEditingChanged];
-        }];
+    NSString *how = stored ? @"A key is saved. To replace it, copy the new key, then tap Paste Key." : @"Copy the key, then tap Paste Key.";
+    [sections addObject:SGNotedSection(nil, actions, how)];
+    if (stored) [sections addObject:SGSection(nil, @[SGEraseRow(@"Remove", nil, ^{ [weakSelf askToRemove]; })])];
+    return sections;
+}
+
+- (void)show:(NSString *)problem advice:(NSString *)advice {
+    _problem = problem;
+    _advice = advice;
+    [self rebuild];
+    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, [NSString stringWithFormat:@"%@. %@", SGL(problem), advice]);
+}
+
+- (OSStatus)saveServer {
+    if (!_server) return errSecSuccess;
+    NSString *url = SGAIServerIn(_server.text);
+    return storeSecret(_provider, kServerAccount, [url isEqualToString:kOpenAIDefaultURL] ? nil : url);
+}
+
+- (void)paste {
+    // A key copied with the quotes around it, as from a code sample, is turned down as it stands.
+    NSMutableCharacterSet *around = [NSMutableCharacterSet whitespaceAndNewlineCharacterSet];
+    [around addCharactersInString:@"\"'“”‘’"];
+    UIPasteboard *board = UIPasteboard.generalPasteboard;
+    NSString *key = [board.string stringByTrimmingCharactersInSet:around];
+    if (!key.length || [key rangeOfCharacterFromSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].location != NSNotFound) {
+        // Refused at iOS's paste prompt, the text reads as nil while the clipboard still says it has some.
+        if (!key && board.hasStrings) [self show:@"The key was not pasted" advice:SGL(@"iOS did not let Spotify read the clipboard. Tap Paste Key again, then Allow Paste.")];
+        else [self show:@"No key on the clipboard" advice:SGL(@"Copy the API key, then tap Paste Key again.")];
+        return;
     }
-    [alert addAction:paste];
-    if (save) [alert addAction:save];
-    if (stored) {
-        [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Remove") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
-            storeSecret(p, kKeyAccount, nil);
-            storeSecret(p, kServerAccount, nil);
-            if ([p->tag isEqualToString:@"gemini"]) {
-                [NSUserDefaults.standardUserDefaults removeObjectForKey:@"spotifyglass.lyrics.gemini.polled_ids"];
-                [NSUserDefaults.standardUserDefaults removeObjectForKey:@"spotifyglass.lyrics.gemini.polled_names"];
-            }
-            translatorChanged();
-        }]];
+    OSStatus status = [self saveServer];
+    if (status == errSecSuccess) status = storeSecret(_provider, kKeyAccount, key);
+    if (status != errSecSuccess) {
+        [self show:@"The key was not saved" advice:[NSString stringWithFormat:SGL(@"iOS could not keep it (error %d). It is still on the clipboard."), (int)status]];
+        return;
     }
-    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
-    SGPresentDark(alert);
-    [SGTopController() presentViewController:alert animated:YES completion:nil];
+    if ([_provider->tag isEqualToString:@"gemini"]) fetchGeminiModels();
+
+    // Left on the clipboard, Universal Clipboard would hand the key on to the user's other devices.
+    board.items = @[];
+    translatorChanged();
+    [self close];
+}
+
+- (void)keepServer {
+    [self saveServer];
+    translatorChanged();
+    [self close];
+}
+
+- (void)askToRemove {
+    __weak SGKeyPage *weakSelf = self;
+    SGAskToErase(SGL(@"Remove the Saved Key?"), SGL(@"Vitrine deletes it from this iPhone, along with a server URL you set for it."), SGL(@"Remove"), ^{ [weakSelf remove]; });
+}
+
+- (void)remove {
+    storeSecret(_provider, kKeyAccount, nil);
+    storeSecret(_provider, kServerAccount, nil);
+    if ([_provider->tag isEqualToString:@"gemini"]) {
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:@"spotifyglass.lyrics.gemini.polled_ids"];
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:@"spotifyglass.lyrics.gemini.polled_names"];
+    }
+    translatorChanged();
+    [self close];
+}
+
+@end
+
+// Over whatever is on screen, so it opens from outside Mod Settings too.
+static void askForKey(const SGAIProvider *p) {
+    SGKeyPage *page = [[SGKeyPage alloc] initWithProvider:p];
+    presentSheet([[UINavigationController alloc] initWithRootViewController:page], isOpenAI(p));
 }
 
 static NSInteger geminiModelWeightRank(NSString *modelID) {
@@ -1717,7 +1935,7 @@ static void fetchGeminiModels(void) {
 
 static void askForModel(const SGAIProvider *p) {
     NSString *example = p->models[1] ?: p->models[0] ?: SGL(@"gpt-6-astra, or a model your server lists");
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:SGL(@"%@ model"), p->name]
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:SGL(@"%@ Model"), p->name]
         message:[NSString stringWithFormat:SGL(@"A model id, such as %@."), example] preferredStyle:UIAlertControllerStyleAlert];
     __weak UIAlertController *weakAlert = alert;
     UIAlertAction *save = [UIAlertAction actionWithTitle:SGL(@"Save") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
@@ -1839,7 +2057,7 @@ static NSArray<NSString *> *modelMenu(const SGAIProvider *p) {
 // edit further. Built as the menu opens, so the style the field reads as now is the one checked.
 - (UIBarButtonItem *)moreItem {
     __weak SGPromptEditor *weakSelf = self;
-    UIAction *reset = [UIAction actionWithTitle:SGL(@"Reset to default") image:[UIImage systemImageNamed:@"arrow.counterclockwise"] identifier:nil
+    UIAction *reset = [UIAction actionWithTitle:SGL(@"Reset to Default") image:[UIImage systemImageNamed:@"arrow.counterclockwise"] identifier:nil
                                         handler:^(UIAction *action) { [weakSelf reset]; }];
     UIDeferredMenuElement *styles = [UIDeferredMenuElement elementWithUncachedProvider:^(void (^completion)(NSArray<UIMenuElement *> *)) {
         SGPromptEditor *editor = weakSelf;
@@ -1973,17 +2191,6 @@ NSArray<SGModSection *> *SGAIKeySections(BOOL translators) {
     return sections;
 }
 
-// At half height, on glass, to read; a drag or the keyboard brings the whole height to write in.
-static void presentPromptEditor(UINavigationController *nav) {
-    nav.modalPresentationStyle = UIModalPresentationPageSheet;
-    SGPresentDark(nav);
-    SGGlassSheet(nav);
-    UISheetPresentationController *sheet = nav.sheetPresentationController;
-    sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
-    sheet.prefersGrabberVisible = YES;
-    [SGTopController() presentViewController:nav animated:YES completion:nil];
-}
-
 static BOOL anyKey(void) {
     for (NSUInteger i = 0; i < kProviderCount; i++) if (storedSecret(&kProviders[i], kKeyAccount)) return YES;
     return NO;
@@ -2003,7 +2210,7 @@ NSArray<SGModRow *> *SGAITranslatorRows(void) {
     SGModRow *prompt = SGStatActionRow(@"Translation prompt", @"What the AI translator is told to do with a song's lines",
                                        ^NSString *{ return storedString(SGKeyAIPrompt) ? @"Edited" : @"Default"; }, ^{
         UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[SGPromptEditor new]];
-        presentPromptEditor(nav);
+        presentSheet(nav, NO);
     });
     prompt.visible = aiChosen;
     prompt.actionStyle = SGActionStyleEdit;
@@ -2022,7 +2229,7 @@ NSArray<SGModRow *> *SGAITranslatorRows(void) {
     SGModRow *batchPromptRow = SGStatActionRow(@"Batch prompt", @"Prompt used when translating multiple songs at once",
                                                ^NSString *{ return storedString(SGKeyLyricsBatchPrompt) ? @"Edited" : @"Default"; }, ^{
         UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[[SGPromptEditor alloc] initWithBatch:YES]];
-        presentPromptEditor(nav);
+        presentSheet(nav, NO);
     });
     batchPromptRow.visible = aiChosen;
     batchPromptRow.actionStyle = SGActionStyleEdit;

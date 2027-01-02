@@ -22,7 +22,7 @@ if [ $# -gt 0 ]; then
     trees+=("before:$WORK/tweak/Sources")
     mkdir "$WORK/plain" && cp -R tweak/Sources "$WORK/plain/"
     # Boundaries nothing reaches: the system's own glass over everything.
-    sed -i '' 's/kBounds = {.*}/kBounds = {2, 3}/' "$WORK/plain/Sources/Redesigned/Kit/SGRBackdropLuma.m"
+    sed -i '' 's/kBounds = {.*}/kBounds = {2, 3}/' "$WORK/plain/Sources/Core/SGBackdropLuma.m"
     trees+=("plain:$WORK/plain/Sources")
 fi
 

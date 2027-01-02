@@ -43,7 +43,7 @@ NSArray *SGLockScreenMotionRows(void) {
                                        ^(NSInteger index) { SGSetInt(SGKeyLockScreenLyricsStyle, index); },
                                        ^UIImage *(NSInteger index, CGSize size) { return SGLyricsClipPicture(index, size); });
         style.slowPicture = YES;   // a blur and laid out text each
-        style.subtitle = @"How each line is drawn. With moving artwork, for songs that have none";
+        style.subtitle = @"How each line is drawn. Over moving artwork, Apple Music or else Still";
         style.visible = ^BOOL { return SGLockArtworkShowsLyrics(SGLockScreenArtwork()); };
         SGModRow *translation = SGOptionRow(@"Translation under the line", @"A line with a translation shows it dimmed under it, "
                                                                            @"in the next line's place", SGKeyLockScreenLyricsTranslation);
@@ -99,14 +99,10 @@ NSArray *SGLockScreenMotionRows(void) {
 
 // Below iOS 26 the section stays, with one row that says why there is nothing to pick.
 SGModRow *SGLockScreenArtworkNeedsRow(void) {
-    return SGWithStyle(SGStatActionRow(@"Full-screen artwork", nil, ^NSString *{ return @"Needs iOS 26"; }, ^{
-        NSString *message = [NSString stringWithFormat:SGL(@"This iPhone has iOS %@. The lock screen takes moving artwork "
+    SGModRow *row = SGStatActionRow(@"Full-screen artwork", nil, ^NSString *{ return @"Needs iOS 26"; }, nil);
+    return SGWithStyle(SGExplainRow(row, @"Needs iOS 26", ^NSString *{
+        return [NSString stringWithFormat:SGL(@"This iPhone has iOS %@. The lock screen takes moving artwork "
                                                        @"from apps from iOS 26 on, so the Canvas and Apple Music's animated "
                                                        @"covers can show there once the iPhone is updated."), UIDevice.currentDevice.systemVersion];
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Needs iOS 26") message:message
-                                                                preferredStyle:UIAlertControllerStyleAlert];
-        [alert addAction:[UIAlertAction actionWithTitle:SGL(@"OK") style:UIAlertActionStyleCancel handler:nil]];
-        SGPresentDark(alert);
-        [SGTopController() presentViewController:alert animated:YES completion:nil];
     }), SGActionStylePlain);
 }

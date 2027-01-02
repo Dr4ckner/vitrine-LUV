@@ -74,6 +74,7 @@ BOOL SGKaraokeInAnotherLanguage(NSArray<SGKaraokeLine *> *lines, NSString *langu
 }
 // The harness's translators never fail, so the alert's title is never read.
 NSString *SGLyricsErrorTitle(NSString *error) { return @"Translation Failed"; }
+NSString *SGLyricsErrorText(NSString *error) { return error; }
 void SGLyricsTranslateWithAI(NSString *trackID, NSArray<SGKaraokeLine *> *lines, NSString *languageTag,
                              void (^done)(NSArray<NSString *> *translations, NSString *error)) {
     NSMutableArray<NSString *> *translations = [NSMutableArray array];
@@ -223,3 +224,5 @@ BOOL SGRSetTemporaryAlphaGuard(UIView *view, BOOL (^guard)(void)) { return NO; }
 BOOL SGRWatchLayout(UIView *view, void (^laidOut)(UIView *view)) { return NO; }
 // Shared/LyricsPiP.
 void SGLyricsPiPWatch(UIView *lyrics) { NSLog(@"harness: the Picture in Picture window is told of the lyrics in %@", lyrics.window.class); }
+
+__attribute__((weak)) void SGAskToErase(NSString *title, NSString *message, NSString *button, void (^then)(void)) { then(); }   // the page's confirmation, where SGPageStyle.m is not compiled

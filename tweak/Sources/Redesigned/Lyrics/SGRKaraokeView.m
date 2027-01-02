@@ -43,8 +43,8 @@ static const CGFloat kCreditSize = 12, kCreditGap = 12, kCreditSlop = 8;
 // The button for the pronunciation, the translation and sharing, in the bottom leading corner as Apple Music
 // has it, and the gap between it and the credit beside it. The translate glyph is half again as wide as the
 // mic's across from it, so it is drawn smaller to weigh the same: 14 pt is about the mic's 17 pt in area.
-static const CGFloat kExtrasSide = 44, kExtrasBottom = 12, kExtrasGlyph = 14, kShareGlyph = 17;
-static char kExtrasGlassKey;
+static const CGFloat kExtrasSide = 44, kExtrasBottom = 12, kExtrasGlyph = 14, kShareGlyph = 17, kShareGap = 10;
+static char kExtrasGlassKey, kShareGlassKey;
 static const NSTimeInterval kRestyleFade = 0.3;   // the lines crossfading to a new style
 // The lines' move to the next one: a spring with next to no bounce (mass 1), each line below the sung one this much later than
 // the one above it, up to a limit, so the last ones do not trail behind the song.
@@ -89,17 +89,35 @@ static const NSUInteger kLinesPerFrame = 4;
 
 #pragma mark - a line's meaning
 
+// The artist's quote beside a line. A tap on it is the page's (lineTapped:); VoiceOver presses it here.
+@interface SGRMeaningBubble : UIImageView
+@property (nonatomic, copy) void (^activate)(void);
+@end
+
+@implementation SGRMeaningBubble
+- (BOOL)accessibilityActivate {
+    if (!self.activate) return NO;
+    self.activate();
+    return YES;
+}
+@end
+
 // The mark of a line Genius explains on the line's view (Shared/Lyrics/KaraokeLines.h), which knows nothing of
 // Genius: a bubble after it, or a dotted underline, kept on the view.
 @interface SGKaraokeLineView (SGRMeaning)
 - (void)markMeaning:(NSArray<SGLyricsMeaning *> *)meanings;
 // Where the bubble can be tapped, in the line's own space; CGRectNull without one.
 @property (nonatomic, readonly) CGRect bubbleTarget;
+@property (nonatomic, readonly) SGRMeaningBubble *meaningBubble;
 @end
 
 static char kBubbleKey, kUnderlineKey;
 
 @implementation SGKaraokeLineView (SGRMeaning)
+
+- (SGRMeaningBubble *)meaningBubble {
+    return objc_getAssociatedObject(self, &kBubbleKey);
+}
 
 - (CGRect)bubbleTarget {
     UIView *bubble = objc_getAssociatedObject(self, &kBubbleKey);
@@ -129,7 +147,7 @@ static char kBubbleKey, kUnderlineKey;
         UIImage *glyph = [UIImage systemImageNamed:@"quote.opening" withConfiguration:
                           [UIImageSymbolConfiguration configurationWithPointSize:kBubbleGlyph weight:UIImageSymbolWeightBold]];
         if (before) glyph = glyph.imageWithHorizontallyFlippedOrientation;
-        UIImageView *bubble = [[UIImageView alloc] initWithImage:glyph];
+        SGRMeaningBubble *bubble = [[SGRMeaningBubble alloc] initWithImage:glyph];
         bubble.contentMode = UIViewContentModeCenter;
         bubble.tintColor = UIColor.blackColor;
         bubble.backgroundColor = UIColor.whiteColor;
@@ -138,6 +156,7 @@ static char kBubbleKey, kUnderlineKey;
         bubble.frame = CGRectMake(x, last.center.y - kBubbleSide / 2, kBubbleSide, kBubbleSide);
         bubble.isAccessibilityElement = YES;
         bubble.accessibilityLabel = SGL(@"Meaning from the artist");
+        bubble.accessibilityTraits = UIAccessibilityTraitButton;
         [self addSubview:bubble];
         objc_setAssociatedObject(self, &kBubbleKey, bubble, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return;
@@ -278,6 +297,8 @@ static void moveLines(NSTimeInterval delay, void (^place)(void), void (^done)(vo
     NSUInteger _comingBuild;
     UIView *_extrasBox;   // the Kit's glass and _extras over it, which holds none, so its alpha can fade
     UIButton *_extras;
+    UIView *_shareBox;      // a share button of its own next to _extras, while that one is a menu
+    UIButton *_share;
     BOOL _announces;         // posting that a translation is saved, which it shows already
     SGRSingButton *_sing;   // across from _extras
     CGFloat _builtWidth, _placedHeight;
@@ -458,6 +479,7 @@ static void moveLines(NSTimeInterval delay, void (^place)(void), void (^done)(vo
 - (UIView *)tapTargetAt:(CGPoint)point explains:(BOOL *)explains {
     *explains = NO;
     if (_extrasBox && !_extrasBox.hidden && CGRectContainsPoint(_extrasBox.frame, point)) return nil;
+    if (_shareBox && !_shareBox.hidden && CGRectContainsPoint(_shareBox.frame, point)) return nil;
     if (_sing.userInteractionEnabled && [_sing pointInside:[self convertPoint:point toView:_sing] withEvent:nil]) return nil;
     CGPoint inScroll = [self convertPoint:point toView:_scroll];
     if (_creditLinks.count && !_credit.hidden
@@ -535,6 +557,9 @@ static void moveLines(NSTimeInterval delay, void (^place)(void), void (^done)(vo
 // The line's mark, and its menu's actions for VoiceOver.
 - (void)dressLine:(SGKaraokeLineView *)view at:(NSNumber *)index {
     [view markMeaning:_meanings[index]];
+    __weak SGRKaraokeView *page = self;
+    __weak SGKaraokeLineView *marked = view;
+    view.meaningBubble.activate = ^{ [page explainLine:marked]; };
     NSMutableArray<UIAccessibilityCustomAction *> *spoken = [NSMutableArray array];
     for (UIAction *action in [self actionsFor:view]) {
         [spoken addObject:[[UIAccessibilityCustomAction alloc] initWithName:action.title image:action.image actionHandler:^BOOL(UIAccessibilityCustomAction *custom) {
@@ -548,6 +573,7 @@ static void moveLines(NSTimeInterval delay, void (^place)(void), void (^done)(vo
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)interaction configurationForMenuAtLocation:(CGPoint)location {
     // The mic has a hold of its own, and the corner button a menu.
     if (_extrasBox && !_extrasBox.hidden && CGRectContainsPoint(_extrasBox.frame, location)) return nil;
+    if (_shareBox && !_shareBox.hidden && CGRectContainsPoint(_shareBox.frame, location)) return nil;
     if (_sing.userInteractionEnabled && [_sing pointInside:[self convertPoint:location toView:_sing] withEvent:nil]) return nil;
     SGKaraokeLineView *view = [self lineAt:[self convertPoint:location toView:_scroll]];
     NSArray<UIAction *> *actions = view ? [self actionsFor:view] : nil;
@@ -667,6 +693,11 @@ static void moveLines(NSTimeInterval delay, void (^place)(void), void (^done)(vo
         SGRShowGlass(extrasGlass, !hidden);
         _extras.alpha = hidden ? 0 : 1;
         _extrasBox.userInteractionEnabled = !hidden;
+    }
+    if (_shareBox && !_shareBox.hidden) {
+        SGRShowGlass(SGRGlassInside(_shareBox, &kShareGlassKey, kExtrasSide), !hidden);
+        _share.alpha = hidden ? 0 : 1;
+        _shareBox.userInteractionEnabled = !hidden;
     }
     _sing.tucked = hidden && !_keepsSing;
 }
@@ -893,6 +924,10 @@ static void moveLines(NSTimeInterval delay, void (^place)(void), void (^done)(vo
     if (_extrasBox && !_extrasBox.hidden) {
         _extrasBox.frame = CGRectMake(_margin, self.bounds.size.height - kExtrasSide - kExtrasBottom, kExtrasSide, kExtrasSide);
         SGRShowGlass(SGRGlassInside(_extrasBox, &kExtrasGlassKey, kExtrasSide), !_extrasHidden);
+        if (_shareBox && !_shareBox.hidden) {
+            _shareBox.frame = CGRectOffset(_extrasBox.frame, kExtrasSide + kShareGap, 0);
+            SGRShowGlass(SGRGlassInside(_shareBox, &kShareGlassKey, kExtrasSide), !_extrasHidden);
+        }
     }
     [self clearBottomRow];
     if (_lines && self.bounds.size.width != _builtWidth) {
@@ -1049,7 +1084,7 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
         if (line.backing.words.count) {
             // A row with no times of its own comes and goes with its line.
             BOOL timed = line.backing.end > line.backing.start;
-            _cues[i] = (SGRKaraokeSpan){(timed ? line.backing.start : line.start) - kCueLeadMs, (timed ? line.backing.end : _spans[i].end) + kCueTailMs};
+            _cues[i] = (SGRKaraokeSpan){.start = (timed ? line.backing.start : line.start) - kCueLeadMs, .end = (timed ? line.backing.end : _spans[i].end) + kCueTailMs};
         }
         _hasSpoken = _hasSpoken || line.pronunciation || line.backing.pronunciation;
         _hasTranslation = _hasTranslation || line.translation.length;
@@ -1239,6 +1274,7 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
     BOOL translatable = ai || onDevice || intelligence;
     if (!_lines || _sample) {
         _extrasBox.hidden = YES;
+        _shareBox.hidden = YES;
         [self setNeedsLayout];
         return;
     }
@@ -1275,13 +1311,13 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
     NSMutableArray<UIMenuElement *> *items = [NSMutableArray array];
     if (_hasSpoken) {
         BOOL on = SGFlag(SGRKeyLyricsPronunciation, NO);
-        [items addObject:[UIAction actionWithTitle:on ? SGL(@"Hide Pronunciation") : SGL(@"Show Pronunciation")
+        [items addObject:[UIAction actionWithTitle:SGL(on ? @"Hide Pronunciation" : @"Show Pronunciation")
                                              image:[UIImage systemImageNamed:@"character.phonetic"] identifier:nil
                                            handler:^(UIAction *action) { SGRSetLyricsTextShown(SGRLyricsTextPronunciation, !on); }]];
     }
     if (_hasTranslation) {
         BOOL on = SGFlag(SGRKeyLyricsTranslation, NO);
-        [items addObject:[UIAction actionWithTitle:on ? SGL(@"Hide Translation") : SGL(@"Show Translation")
+        [items addObject:[UIAction actionWithTitle:SGL(on ? @"Hide Translation" : @"Show Translation")
                                              image:[UIImage systemImageNamed:@"character.bubble"] identifier:nil
                                            handler:^(UIAction *action) { SGRSetLyricsTextShown(SGRLyricsTextTranslation, !on); }]];
     }
@@ -1296,7 +1332,10 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
         if (_saved.deletable && !translating) {
             NSString *track = _track, *language = _savedLanguage;
             UIAction *delete = [UIAction actionWithTitle:SGL(@"Delete This Translation") image:[UIImage systemImageNamed:@"trash"] identifier:nil
-                                                 handler:^(UIAction *action) { SGLyricsDeleteSavedTranslation(track, language); }];
+                                                 handler:^(UIAction *action) {
+                SGAskToErase(SGL(@"Delete This Translation?"), SGL(@"The song is translated again the next time you ask."), SGL(@"Delete"),
+                             ^{ SGLyricsDeleteSavedTranslation(track, language); });
+            }];
             delete.attributes = UIMenuElementAttributesDestructive;
             [about addObject:delete];
         }
@@ -1314,7 +1353,7 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
             [items addObject:action];
         };
         if (onDevice) {
-            offer(@"Translate on iPhone", SGTranslateSymbol(), @"Apple's Translate, on this iPhone",
+            offer(SGL(@"Translate on iPhone"), SGTranslateSymbol(), SGL(@"Apple's Translate, on this iPhone"),
                   ^{ return [SGTranslationSource by:SGTranslatedOnDevice model:nil made:nil]; },
                   ^(NSArray<SGKaraokeLine *> *lines, NSString *track, NSString *to, SGRTranslated progress, SGRTranslated done) {
                 [SGOnDeviceTranslation translate:textsOf(lines) to:to from:weakSelf done:done];
@@ -1322,15 +1361,15 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
         }
         if (intelligence) {
             // symbol: Apple Intelligence translates from iOS 26 on
-            offer(@"Translate with Apple Intelligence", @"apple.intelligence", @"On this iPhone",
+            offer(SGL(@"Translate with Apple Intelligence"), @"apple.intelligence", SGL(@"On this iPhone"),
                   ^{ return [SGTranslationSource by:SGTranslatedByAppleIntelligence model:nil made:nil]; },
                   ^(NSArray<SGKaraokeLine *> *lines, NSString *track, NSString *to, SGRTranslated progress, SGRTranslated done) {
                 [SGOnDeviceTranslation translateWithAppleIntelligence:textsOf(lines) to:to song:SGLyricsSongName(track) progress:^(NSArray<NSString *> *soFar) { progress(soFar, nil); } done:done];
             });
         }
         // The provider and model are read as the item is tapped, which is when the request is made.
-        if (ai) offer([@"Translate with " stringByAppendingString:SGAITranslatorName()], @"sparkles",
-                      [@"Sends the lyrics to " stringByAppendingString:SGAITranslatorRecipient()], ^{ return SGAITranslatorSource(); },
+        if (ai) offer([NSString stringWithFormat:SGL(@"Translate with %@"), SGAITranslatorName()], @"sparkles",
+                      [NSString stringWithFormat:SGL(@"Sends the lyrics to %@"), SGAITranslatorRecipient()], ^{ return SGAITranslatorSource(); },
                       ^(NSArray<SGKaraokeLine *> *lines, NSString *track, NSString *to, SGRTranslated progress, SGRTranslated done) {
             SGLyricsTranslateWithAI(track, lines, to, done);
         });
@@ -1343,7 +1382,30 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
     }
     _extras.menu = sharesOnly ? nil : [UIMenu menuWithChildren:items];
     _extrasBox.hidden = _awaitsLanguage;
+    [self offerShare:!sharesOnly && !_awaitsLanguage];
     [self setNeedsLayout];
+}
+
+// Sharing in reach while the corner button is a menu.
+- (void)offerShare:(BOOL)offered {
+    if (offered && !_shareBox) {
+        _shareBox = [[UIView alloc] initWithFrame:CGRectMake(0, 0, kExtrasSide, kExtrasSide)];
+        _shareBox.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+        UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
+        config.baseForegroundColor = UIColor.whiteColor;
+        config.image = [UIImage systemImageNamed:@"square.and.arrow.up"];
+        config.preferredSymbolConfigurationForImage = [UIImageSymbolConfiguration configurationWithPointSize:kShareGlyph weight:UIImageSymbolWeightSemibold];
+        _share = [UIButton buttonWithConfiguration:config primaryAction:nil];
+        _share.frame = _shareBox.bounds;
+        _share.accessibilityLabel = SGL(@"Share Lyrics");
+        [_share addTarget:self action:@selector(shareSung) forControlEvents:UIControlEventTouchUpInside];
+        [_shareBox addSubview:_share];
+        [self addSubview:_shareBox];
+    }
+    _shareBox.hidden = !offered;
+    if (!offered) return;
+    _share.alpha = _extrasHidden ? 0 : 1;
+    _shareBox.userInteractionEnabled = !_extrasHidden;
 }
 
 // The song's lines into the Lyrics page's language, or the phone's: each line without a translation takes
@@ -1372,9 +1434,9 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
         setTranslating(track, NO);
         if (error) {
             BOOL needsDownload = [source.by isEqualToString:SGTranslatedOnDevice] && [error hasPrefix:@"Download "];
-            NSString *title = translations ? SGL(@"Partly Translated") : SGLyricsErrorTitle(error);
+            NSString *title = SGL(translations ? @"Partly Translated" : SGLyricsErrorTitle(error));
             UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
-                                                                           message:error preferredStyle:UIAlertControllerStyleAlert];
+                                                                           message:SGLyricsErrorText(error) preferredStyle:UIAlertControllerStyleAlert];
             // Over the player, which is dark whatever the system's appearance.
             if (needsDownload) {
                 [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
@@ -1391,7 +1453,7 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
                 [alert addAction:open];
                 alert.preferredAction = open;
             } else {
-                [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+                [alert addAction:[UIAlertAction actionWithTitle:SGL(@"OK") style:UIAlertActionStyleCancel handler:nil]];
             }
             SGPresentDark(alert);
             [SGTopController() presentViewController:alert animated:YES completion:nil];
@@ -1722,7 +1784,7 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
 - (void)creditTo:(NSString *)source {
     _creditSource = source;
     BOOL shown = source.length && (_crediting || SGLyricsCreditRequired(source));
-    NSString *text = shown ? [NSString stringWithFormat:@"Lyrics from %@", source] : nil;
+    NSString *text = shown ? [NSString stringWithFormat:SGL(@"Lyrics from %@"), source] : nil;
     _creditLinks = shown ? SGLyricsCreditLinks(source) : nil;
     _credit.accessibilityTraits = _creditLinks.count ? UIAccessibilityTraitLink : UIAccessibilityTraitStaticText;
     if (text == _credit.text || [text isEqualToString:_credit.text]) return;
@@ -1733,8 +1795,14 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
 
 - (NSArray *)accessibilityElements {
     NSMutableArray *elements = [NSMutableArray array];
-    for (NSNumber *key in [[_shown allKeys] sortedArrayUsingSelector:@selector(compare:)]) [elements addObject:_shown[key]];
+    for (NSNumber *key in [[_shown allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+        SGKaraokeLineView *line = _shown[key];
+        [elements addObject:line];
+        // The line is one element and hides what is in it, so its quote stands after it.
+        if (line.meaningBubble) [elements addObject:line.meaningBubble];
+    }
     if (_extrasBox && !_extrasBox.hidden) [elements addObject:_extrasBox];
+    if (_shareBox && !_shareBox.hidden) [elements addObject:_shareBox];
     if (!_credit.hidden) [elements addObject:_credit];
     if (_sing && !_sing.hidden) [elements addObject:_sing];
     return elements;

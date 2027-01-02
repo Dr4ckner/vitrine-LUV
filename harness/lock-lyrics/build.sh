@@ -12,6 +12,6 @@ rm -rf "$OUT"; mkdir -p "$OUT/gen"
 SDK=$(xcrun --sdk macosx --show-sdk-path)
 xcrun clang -target "$(uname -m)-apple-ios26.0-macabi" -isysroot "$SDK" -iframework "$SDK/System/iOSSupport/System/Library/Frameworks" \
     -fobjc-arc -g -O0 -Wall -I"$SRC" -I"$SRC/Shared/LockScreenLyrics" \
-    "$HERE/main.m" "$OUT/gen/LyricsArtwork.m" "$SRC/Shared/Lyrics/KaraokeTiming.m" \
+    "$HERE/main.m" "$HERE/over-motion.m" "$OUT/gen/LyricsArtwork.m" "$SRC/Shared/Lyrics/KaraokeTiming.m" \
     -framework UIKit -framework CoreGraphics -framework MediaPlayer -o "$OUT/lock-lyrics"
 "$OUT/lock-lyrics"

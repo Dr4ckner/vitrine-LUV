@@ -13,3 +13,5 @@ void SGUndressPageBar(UIViewController *page) {}
 __attribute__((weak)) UIColor *SGRInkOnAccent(UIColor *accent) { return UIColor.blackColor; }
 __attribute__((weak)) UIFont *SGTitleFont(void) { return [UIFont systemFontOfSize:13]; }
 __attribute__((weak)) UIFont *SGBoldTitleFont(void) { return [UIFont boldSystemFontOfSize:13]; }
+// The artist's photos in Share Lyrics' editor.
+__attribute__((weak)) void SGSpotifyArtistPhotos(NSArray<NSString *> *artistURIs, void (^done)(NSArray<UIImage *> *photos)) { done(@[]); }

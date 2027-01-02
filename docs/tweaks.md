@@ -146,7 +146,9 @@ Shared:
                   runtime signatures match. Checked by harness/radio-modes/; its README records device evidence.
     SponsorBlock/ skipping sponsored segments and filler in podcasts via the community API (sponsor.ajay.app),
                   observed through PlayerState.x and skipped via SPTPlayer/SGKaraokeSeek, with an undo toast
-                  (SGSponsorBlockToast.m) and category settings. The server is asked once an episode and launch. Its answer is saved
+                  (SGSponsorBlockToast.m) and category settings. The banner is dimmed as the tab bar is over something bright
+                  (SGKeepGlassReadable, Core/SGBackdropLuma.h, as the mod's notes are). While VoiceOver or Switch Control runs it
+                  does not go by itself, and the Undo banner has the Skip prompt's close button then. The server is asked once an episode and launch. Its answer is saved
                   (SGCatalogStore.h, 30 days, per server and categories): the next play skips by it until the server has
                   answered, and when it cannot be reached, so an episode started online skips offline too. Ported from EeveeSpotify Reincarnated (GPL-3.0).
                   Submit and vote (`spotifyglass.sponsorblock.contribute`, off) adds a SponsorBlock sheet to the
@@ -489,7 +491,8 @@ Shared:
                   The IDs end in the style and, over moving artwork, m and the first 16 characters of the file's name
                   (SGLyricsClipLook), t with Translation under the line, and over the cover the cover's mark, so the clip
                   arriving, a Canvas after an animated cover, the cover after its placeholder, a change of style or of the translation switch re-offers the line showing. Lines over a
-                  video always look like Still, whatever the style. A song without a video uses the chosen style, and so do
+                  video look like Still, except in Apple Music, which keeps its own look there with the video sharp and
+                  darkened from the words down. A song without a video uses the chosen style, and so do
                   the lines until the video comes, and over a video that will not draw (turned, its
                   frames another size than it states, as a video with non-square pixels has, cut short or gone from the
                   store), which is remembered for the launch and tried again only when handed over again. A track with
@@ -1277,7 +1280,7 @@ Redesigned:
                   While something really bright is behind a pane (a white cover, not a list or Home's tiles), its glass is darkened by 35%, or by
                   SGRBarDim, 45%, below iOS 26, on Clear glass and with Increase Contrast, so that the artists' line
                   reads over a white cover (UIKit's luminance trackers under the pane, for the card a row of them close around its
-                  two lines, so one cover there is enough, Kit/SGRBackdropLuma.m; always darkened where UIKit has none): at 82% white
+                  two lines, so one cover there is enough, Core/SGBackdropLuma.m; always darkened where UIKit has none): at 82% white
                   it had 5:1 there at 45%, against 1.8:1 at 65% on the system's own glass (9.2.10, iOS 27); over anything darker the
                   glass is the system's own, which follows the iPhone's Liquid Glass setting (no API tells an app what it is set to). With Clear glass or Increase
                   Contrast it is 90% white. From iOS 26 the dark is the
@@ -1312,6 +1315,14 @@ Redesigned:
                   On an iPad and an open iPhone Duo Spotify's sheets are popovers. UIKit presents a popover in the window of its
                   source view, so a sheet that goes up in another window gets the ⋯ as its source there (the hook on
                   NavigationUI_SheetImpl's TransitionController). On iPadOS 18 and older this is not done.
+                  Spotify's sheets that only pick one value are menus too (SGRChoiceMenu.x): the library's sort, a playlist's
+                  and Liked Songs' sort from iOS 26, and a show's sort and filter. The sheet comes up unseen, its rows are
+                  read off it and a pick is made on it; a sheet that does not read, or a menu that does not come up, shows the
+                  sheet (`redesign choice menu:` in the log). From iOS 26 the menu's button sits in a window of the mod's over
+                  the app: UIKit presents a menu from its button's controller, and the sheet's is busy until its slide is over,
+                  which held the menu back by half a second (iOS 27.0). That window also keeps a second quick tap from the page
+                  behind, and a pick counts only 0.5 s after the menu, as under the ⋯. A page sheet also dims
+                  the page under it from inside that page, so that dimming is masked while the menu is up.
     Player/       the redesigned full screen player (Player.h lists its files); its more button opens the system
                   menu (ContextMenu/), Spotify's rows and then Speed, Pitch & Reverb, which opens the sliders and
                   Pitch follows speed in a popover from the ⋯ (SpeedPitchMenu.x; below iOS 26 its background is the ⋯ menu's
@@ -1477,7 +1488,7 @@ Redesigned:
                   only as high as its parts for the cards to follow. In the player, with Hide the controls set to
                   Everything, everything else -- the header row, the thumbnail, the title row and the controls --
                   fades a few seconds after the last touch and the lines take the whole safe area until a tap where
-                  the rest was or a scroll back; set
+                  the rest was or a scroll back, and stays while VoiceOver or Switch Control runs; set
                   to Keep the title, only the controls under the title row and the lyrics' own button fade and the
                   lines grow down into their room): lines sung over each other lit together, the stack moving on
                   once the first is sung out (under Reduce Motion the old place fades into the new one, and no word lifts); an
@@ -1490,12 +1501,19 @@ Redesigned:
                   Show Meaning; VoiceOver has the same three as the line's actions. Share Lyrics (LyricsShare.m) is a list
                   of the song's lines to choose up to five of, starting on the held or the sung one, and shares a picture of
                   them with the cover, title and artist. Its editor has a row of looks (LyricsCards.m: Spotify's own first, then the cover over the whole card, the
-                  cover out of focus, a poster and a vinyl record), and the picture over the controls, or beside them where it comes
+                  cover out of focus, a poster, a vinyl record, and the lines on white strips at the foot of the photo over a black bar with the song; square as Spotify's card), colors for the looks on one
+                  color and for the strips, photos for the looks on a photo (the song's cover and its artists' photos from Spotify, as Spotify's own
+                  editor offers: SGSpotifyArtistPhotos), and the picture over the controls, or beside them where it comes
                   out larger there, as on an open iPhone Duo (LyricsShareLayout.h, checked for every size of iPhone by harness/lyrics-share-layout, and
-                  laid out at each by harness/lyrics-share-app). On Spotify's full screen lyrics page Share Lyrics presses
-                  Spotify's own share button, which is still there under the karaoke view, so its picker and cards open; the
-                  mod's list is for a page without that button, or a press that opens nothing (KaraokePage.x). A Style button on Spotify's share screen lays the mod's looks
-                  over its card, whose own look stays the first (SpotifyShareCards.x). Neither has been seen on a phone yet. With the Lyrics page's Romanized lyrics on, a line in another alphabet has the same
+                  laid out at each by harness/lyrics-share-app). In the player Share Lyrics presses the
+                  share button of Spotify's lyrics card, which is there at no height, or else opens Spotify's lyrics page and
+                  presses the one there; on that page it presses its button under the karaoke view. Spotify's picker and cards
+                  open then (SpotifyShare.m). The mod's list is for a press that opens nothing, and for the player on its
+                  side, whose lines have a window over Spotify's. A Style button next to Edit lyrics, which comes and goes with it (ShownWatch.m), on Spotify's
+                  share screen opens the mod's editor for the look, size, weight, side, and color or photo, and lays the result over
+                  its card, whose own look stays the first (SpotifyShareCards.x); what goes to Instagram, Facebook,
+                  Snapchat or a WhatsApp status takes the mod's picture in place of Spotify's (ShareExport.m). While the
+                  corner button is a menu a share button stands next to it. With the Lyrics page's Romanized lyrics on, a line in another alphabet has the same
                   again in Latin letters right under its words (the source's own pronunciation where it is hidden, none
                   where it shows), before the translation, at the pronunciation's size, lit with its line but never swept.
                   With the Lyrics page's Furigana on (`spotifyglass.lyricsFurigana`, off by default), small hiragana sit
@@ -1559,12 +1577,13 @@ Redesigned:
                   as the page scrolls, with the shelf's name (a tap is its Show all), the item's name and a glass Play on it. The
                   page behind everything is the shown cover out of focus: 12 by 12 pixels drawn up once into a still
                   picture, not a blur, darkened by the cover's own light so that white text keeps 4.5:1. The shortcuts are clear
-                  over it and a shelf's cards are sheets of the same, plain fills with a rim: the cover across the top, Spotify's lines drawn again in from the sides. The title, the pill and its menu are not there;
+                  over it and a shelf's cards are sheets of the same, plain fills with a rim: the cover across the top, the name and one line under it in from the sides, all drawn by the sheet from what Spotify's transparent views hold. The title, the pill and its menu are not there;
                   Devices is on the now playing bar. The shelf rests on one card (targetContentOffset of its layout), and
                   the card's height goes by the page's width and height, for a closed iPhone Duo. A page wider than tall (an
                   open one) has the cover in its leading half and the text past the fold. The larger picture and what Play plays come from
-                  the address in Spotify's model of the card (HomeCardAlbum.swift) and Spotify's public embed; Low Data Mode
-                  keeps the small one. harness/home-hero/ draws it in the simulator (scripts/sim-home.sh), without Spotify
+                  the address in Spotify's model of the card (HomeCardAlbum.swift) and Spotify's public embed (a playlist's of Spotify's server);
+                  a playlist's mosaic is drawn of its four covers. Low Data Mode
+                  keeps the small one, which then stands in a square over itself out of focus, as one with no larger version does. harness/home-hero/ draws it in the simulator (scripts/sim-home.sh), without Spotify
                   Animated covers on Home and Search (Kit/SGRRestingCovers.h, off until switched on, its row on the Albums
                   page) moves the albums' covers, one at a time and once through, when Home has been still for a second:
                   at most two a rest, the largest first, none it has shown again before the app has been in the
@@ -1586,7 +1605,10 @@ Redesigned:
                   search field in the tab bar, a dock takes Spotify's field and Cancel in and draws the only glass: it clears
                   the field's own (on 9.2.10 the field is a glass view, on 9.1.90 it holds a pane) and hides Cancel through
                   alpha, since glass under a layer brought back from opacity 0 is not drawn again. The Library's and the
-                  playlist's dock (Kit/SGRSearchDock.m) hides the field's glass the same way. The results'
+                  playlist's dock (Kit/SGRSearchDock.m) hides the field's glass the same way. The dock adds to a list's bottom
+                  inset only what it needs above the safe area, which holds the mini player's or the keyboard's room, and works
+                  it out again when that changes (adjustedContentInsetDidChange). The filter chips move up only by
+                  what the header still keeps for the field's row: nothing on 9.1.90 and 9.2.10, whose stack closes it. The results'
                   section headings have the 22 pt of the other pages, and "More releases" the page's margin (SearchResults.x).
                   The covers of the recents, the page typed into and the results page have the Kit's continuous corners, a
                   row's at the thumbnail radius and a carousel card's at the release cover's, and an artist's stays a
@@ -1647,6 +1669,13 @@ Redesigned:
                   and uses Legacy Glass. Sort and Mix, the two of those pills the ⋯ menu does not already offer,
                   are put on that menu's own sheet instead, above Spotify's rows, and fire Spotify's own buttons. So is
                   Spotify 9.2.10's Select where the pills are collapsed; it is checked while Select mode is on, and ends it.
+                  A Match (Spotify's Blend, whose format list type is `blend`) has its cover's two circles drawn again over Spotify's
+                  picture, in the picture's own colors, so that they move to say that they can be tapped (Match.x, MatchCircles.m; still
+                  under Reduce Motion, one round in Low Power Mode, eight otherwise). A tap opens Spotify's stories of the Match, nothing
+                  else does: the circles go once around each other over the page while Spotify fetches them, and a tap sends them back. Spotify's own
+                  `BEPresentStoryContextMenuAction` opens them: its ⋯ sheet is asked for unseen, the action taken as the sheet asks it for
+                  its title, and run once the sheet has gone. With no such row a tap shows the sheet. A cover that is not two flat circles
+                  is left alone and tapped all the same.
                   Glass playlist chips (the Library page of Mod Settings from iOS 26, `spotifyglass.redesign.playlist.glassChips`,
                   off until switched on, read at launch) puts Liked Songs' genres on Liquid Glass, padded as the
                   library's filter chips are, and keeps a playlist's row of Add, Mix, Video and Edit, on glass too
@@ -2564,6 +2593,9 @@ check-settings.py, check-languages.py and check-mistakes.py) before every build.
 check-mistakes.py fails on six mistakes that were made here again and again, for cases that are not in scripts/known-mistakes.txt:
 an ivar read through nil, text that skips `SGL`, a layout that ignores right to left, a repeating timer that does not say why, an account's data kept without
 the account, and an SF Symbol newer than iOS 16.1 (on a Mac, from the list macOS keeps of them; Linux has none). check-change.py compares with main: it fails when that list has something new, and warns when a function changed in one of two copies only.
+tweak/Makefile's `SG_WARNINGS` are on for every build and stop none, since Xcodes differ in what they warn of. They are errors in check-sdk.sh and
+with `SG_STRICT=1`, which GitHub's Checks build with. check-nullable.py counts one more warning, `-Wnullable-to-nonnull-conversion`, for each file and fails when a file has
+more places than scripts/known-nullable.txt says.
 check-traps.sh fails on the known traps of AGENTS.md that a script can see in the source, Diagnostics/ left
 out: an observer on the main queue for a notification other than a UIApplication…Notification, a repeating
 NSTimer with no tolerance set within 15 lines or a repeating dispatch timer with no leeway, alloc/init sent
@@ -2687,6 +2719,11 @@ The main page (`modSettingsPage` in App/ModSettings.x) groups its rows under hea
 | Advanced | API keys, Labs, All flags |
 | More | Listening stats, About |
 
+A modal is only for what needs an answer. A pick of one of a few is a menu at the row or control (`SGRowMenu`,
+Shared/SGRowMenu.h, for a whole row). Words that only inform are a popover (`SGShowInfo`; `SGExplainRow` for a row whose tap
+only explains). What a tap came to is a note that goes by itself (`SGShowToast`). The translator's API key is a sheet with a
+page of its own. The launch notices stay alerts.
+
 Above them, with no heading, come warnings when there are any: a signature under which the lock screen cannot open
 Spotify (`SGSigningWarningRow`), another Spotify mod injected too (EeveeSpotify), an unsupported Spotify version, an install without the IPA
 build's app changes, or files left behind by Chroma, another mod (`SGEnvironmentWarningRows`).
@@ -2771,7 +2808,7 @@ together) added from Files with the last tile, refused when their faces name mor
 each weight taken as the nearest face in those files, the default coming back when the files are gone. In the redesign the text of a row, 16 in Spotify's font, comes at Apple's 17 under any choice, and a one-line label that Spotify squeezes to the height of the badge beside it draws past its box (`Kit/SGRLabelRoom.x`). The faces are made
 from the files and never by name, since a file can carry a name of Spotify's (its old Circular), a name iOS has, or none.
 A file with a name of Spotify's is not registered with iOS: Spotify registers its own later and ends the app when the name is taken.
-`harness/fonts/check.sh` runs the hooks on such files. A long press on the family's tile offers Delete (`SGModRow.canDelete`). The note under the card says what a file must be. An import from before families (one file under
+`harness/fonts/check.sh` runs the hooks on such files. `harness/fonts/styles.sh` lays out every player style with each kind of font: a font of the listener's own has none of the system's designs, so `fontDescriptorWithDesign:` answers nil for it. A long press on the family's tile offers Delete (`SGModRow.canDelete`). The note under the card says what a file must be. An import from before families (one file under
 spotifyglass.font.file) moves to spotifyglass.font.files and the family name on first use. Then come the App icon, a strip of the icons the IPA carries that scrolls sideways, each over its name (`SGModRow.iconPictures`), which applies at once, and AI badges. Everything else above the last section applies after a restart.
 
 The last section, Motion, is for those who want back what speed changes made calmer. Its switches are off until switched on and apply at once (`SGMotionRow`, Settings/SGMotion.h): Keep long titles scrolling (`spotifyglass.motion.titles`: without end and
@@ -2780,7 +2817,7 @@ long titles, the rainbow and the ring of a waiting download). The redesign has t
 place of 20) and Keep the Friday ring turning on Home (`spotifyglass.redesign.home.fridayRing`). Reduce Motion stops them all, and what lies under the open player stands still whatever they say. A speed change that can be seen gets such a switch.
 
 Redesigned UI, the main page's
-first row, is the one switch between the two looks (see Layers): it glows (Settings/SGGlowSwitch), its ⓘ says what
+first row, is the one switch between the two looks (see Layers): it glows while on and is a plain grey rim while off (Settings/SGGlowSwitch), its ⓘ says what
 it changes, and flipping it counts in the restart bar. The pages show only what the stored look has: a page opened
 after flipping the switch already shows what the restart will bring, and the main page swaps one look's
 Home, Library, Albums and Artists, and Playlists or Search, for the other's as it is flipped. Tab bar: the tab editor of the stored look, each with

@@ -117,7 +117,10 @@ void SGRHomeTintForCover(UIImage *image, void (^completion)(UIColor *color));
 // Styles a shelf card (id=Components.UI.HomeCard) drawn large by Top picks (HomeTopPicks.x): a footer in the
 // cover's color under the cover. NO, and the card left as Spotify's, for one at Spotify's own size.
 BOOL SGRHomeStyleLargeCard(UIView *card);
-UIImageView *SGRHomeLargeCardCover(UIView *card);   // what it draws the cover with; nil for a card at Spotify's own size
+UIImageView *SGRHomeLargeCardCover(UIView *card);   // what it draws the cover with, a card's sheet too; nil where Spotify's shows
+UIImageView *SGRHomeSheetCover(UIView *card);       // the sheet's alone (HomeCards.x)
+// The item's address in Spotify's model of the card (HomeTopPicks.x), and its name; nil for what is not there.
+NSString *SGRHomeCardModel(UIView *card, NSString **name);
 
 // Whether `view` is in the shelf Top picks draws large (HomeTopPicks.x), whose heading goes unless Show Top picks
 // heading is on (HomeHeadings.x).

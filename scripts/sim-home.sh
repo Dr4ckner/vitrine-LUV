@@ -3,7 +3,7 @@
 # one, scrolled, without it, right to left, and in windows of an iPhone Duo's two sizes. It fails when a page does not finish
 # or its cover does not reach the edges of the page.
 #
-#   scripts/sim-home.sh
+#   scripts/sim-home.sh [swipes [<commit>]]
 #
 # Needs a Mac, Intel or Apple silicon, with a full Xcode, and THEOS. No Spotify in it.
 set -euo pipefail
@@ -44,10 +44,41 @@ page() {
     grep -F "[harness] done" "$OUT/$name.txt" >/dev/null || { echo "failed: $name did not finish" | tee -a "$OUT/result.txt"; status=1; }
     ! grep -F "WRONG" "$OUT/$name.txt" >/dev/null || status=1
 }
+# What a swipe from cover to cover takes of the main thread, in result.txt, and where, in swipes-profile.txt. `restless` has a
+# card's button write its card again on each of its passes. `scripts/sim-home.sh swipes <commit>` stops here, after the same
+# with that commit's sources, by turns: a shared Mac is not as fast from one minute to the next.
+if [ -n "${2:-}" ]; then
+    git worktree add --force --detach "$OUT/../sim-home-before" "$2" >/dev/null
+    cp -R harness/home-hero/build/HomeHeroHarness.app "$OUT/../sim-home-now.app"
+    SOURCES=$OUT/../sim-home-before/tweak/Sources ARCH=$(uname -m) sh harness/home-hero/build.sh
+    for round in 1 2 3; do
+        for version in before now; do
+            kept=$status app=harness/home-hero/build/HomeHeroHarness.app
+            [ "$version" = before ] || app=$OUT/../sim-home-now.app
+            xcrun simctl install "$udid" "$app"
+            page "swipes-$version-$round" swipes
+            [ "$round" != 1 ] || page "swipes-$version-restless" swipes restless
+            # What the other version fails at is what it is compared for.
+            [ "$version" = now ] || status=$kept
+        done
+    done
+    git worktree remove --force "$OUT/../sim-home-before"
+fi
+page swipes-off swipes -spotifyglass.redesign.home.hero NO
+page swipes-profile swipes profile
+[ "${1:-}" != swipes ] || exit $status
+page swipes swipes
+page restless swipes restless
 page first
 page second second
 page second-row second orthogonal
 page down down
+page reuse reuse
+page back back
+page mosaic mosaic
+page small small
+page small-duo-closed small duo-closed
+page small-duo-open small duo-open
 page off -spotifyglass.redesign.home.hero NO
 page rtl rtl
 page duo-closed duo-closed

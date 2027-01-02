@@ -171,7 +171,7 @@ static BOOL isPlayingColor(UIColor *color) {
     // Each pass of the cell comes here, mostly with the same words: only new ones are measured again.
     NSString *text = ((UILabel *)name).text ?: _tile.accessibilityLabel;
     UIFont *font = titleFont();
-    if (text != _title.text && ![text isEqualToString:_title.text]) {
+    if (text != _title.text && ![text isEqualToString:_title.text ?: @""]) {
         _title.text = text;
         _measuredSide = 0;
     }

@@ -55,7 +55,7 @@ static NSUInteger lightIn(UIImage *image, CGRect strip) {
 }
 
 static UIImage *card(SGRCardLook look, NSArray<NSString *> *lines, NSString *title, NSString *artist, UIImage *cover, UIColor *ground) {
-    return SGRCardPicture(look, lines, title, artist, cover, SGRCardBackdrop(cover), ground, (SGRCardType){26, UIFontWeightBold, NSTextAlignmentLeft});
+    return SGRCardPicture(look, lines, title, artist, cover, nil, SGRCardBackdrop(cover), ground, (SGRCardType){26, UIFontWeightBold, NSTextAlignmentLeft});
 }
 
 int main(int argc, char **argv) {
@@ -85,7 +85,7 @@ int main(int argc, char **argv) {
                                       @"A Made Up Song With a Title Much Too Long for One Row", @"Nobody, Somebody Else and Another", cover, ground);
         UIImage *bare = card(SGRCardLookOriginal, @[@"שורה קצרה"], nil, nil, nil, ground);
         check(CGImageGetWidth(one.CGImage) == 1080 && CGImageGetWidth(most.CGImage) == 1080, @"1080 pixels wide");
-        check(most.size.height > one.size.height + 200, @"as tall as its lines");
+        check(one.size.height == one.size.width && most.size.height > one.size.height + 80, @"square, and taller where its lines need it");
         CGFloat top = 300, tall = CGImageGetHeight(bare.CGImage) - top - 192;   // over the mark
         check(lightIn(bare, CGRectMake(540, top, 540, tall)) > 0 && lightIn(bare, CGRectMake(0, top, 540, tall)) == 0, @"a right to left line keeps to the right");
         check(lightIn(one, CGRectMake(0, top, 540, tall)) > 0, @"a left to right one starts at the left");
@@ -97,9 +97,24 @@ int main(int argc, char **argv) {
             for (UIImage *art in @[cover, NSNull.null]) {
                 UIImage *picture = card(look, @[@"Paper boats across the kitchen floor", @"And the kettle singing slow", @"I left the porch light on for the moths",
                                                 @"They never asked me where I go", @"Incomprehensibilities"], @"A Made Up Song", @"Nobody", (id)art == NSNull.null ? nil : art, ground);
-                check(CGImageGetWidth(picture.CGImage) == 1080 && CGImageGetHeight(picture.CGImage) == 1350, [NSString stringWithFormat:@"look %ld is 1080 by 1350", (long)look]);
+                check(CGImageGetWidth(picture.CGImage) == 1080 && CGImageGetHeight(picture.CGImage) == 1080, [NSString stringWithFormat:@"look %ld is 1080 square", (long)look]);
                 if (argc > 1) [UIImagePNGRepresentation(picture) writeToFile:[@(argv[1]) stringByAppendingFormat:@"/look-%ld%@.png", (long)look, (id)art == NSNull.null ? @"-bare" : @""] atomically:YES];
             }
+        }
+        // The color changes the looks that offer one alone, and the photo those that stand on one.
+        UIImage *photo = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(200, 200)] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+            [UIColor.systemTealColor setFill];
+            [context fillRect:CGRectMake(0, 0, 200, 200)];
+        }];
+        for (NSInteger look = 0; look < SGRCardLookCount; look++) {
+            NSData *(^drawn)(UIColor *, UIImage *) = ^(UIColor *color, UIImage *on) {
+                SGRCardType type = {.size = 26, .weight = UIFontWeightBold, .alignment = NSTextAlignmentLeft, .picked = YES};
+                return UIImagePNGRepresentation(SGRCardPicture(look, @[@"A short line"], @"A Made Up Song", @"Nobody", cover, on, SGRCardBackdrop(on ?: cover), color, type));
+            };
+            NSData *usual = drawn(ground, nil);
+            BOOL byColor = ![usual isEqualToData:drawn(UIColor.systemRedColor, nil)], byPhoto = ![usual isEqualToData:drawn(ground, photo)];
+            check(byColor == SGRLookTakesColor(look), [NSString stringWithFormat:@"look %ld changes with the color only where it is offered", (long)look]);
+            check(byPhoto == SGRLookTakesPhoto(look), [NSString stringWithFormat:@"look %ld changes with the photo only where it is offered", (long)look]);
         }
         if (argc > 1) {
             NSURL *folder = [NSURL fileURLWithPath:@(argv[1])];

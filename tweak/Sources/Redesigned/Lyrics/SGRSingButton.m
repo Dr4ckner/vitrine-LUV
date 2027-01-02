@@ -52,7 +52,7 @@ static char kButtonGlassKey, kPanelGlassKey;
     // VoiceOver has the mic itself as one adjustable button: the slider shows only for a held finger and
     // goes again on a timer, which a swipe up or down never holds open.
     self.isAccessibilityElement = YES;
-    self.accessibilityLabel = @"Karaoke";
+    self.accessibilityLabel = SGL(@"Karaoke");
     self.accessibilityHint = SGL(@"Turns the vocals down");
     self.accessibilityTraits = UIAccessibilityTraitButton | UIAccessibilityTraitAdjustable;
 
@@ -241,7 +241,7 @@ static void tell(NSString *message, NSString *action, void (^then)(void)) {
             return;
         case SGSingStateNoModel:
             tell([NSString stringWithFormat:SGL(@"Karaoke turns the vocals down with a voice model that runs on this iPhone. Download it now (%@)? It is best over Wi-Fi.%@"),
-                  SGSingModelSizeText(), SGSingModelError() ? [NSString stringWithFormat:SGL(@"\n\nThe last try failed: %@"), SGSingModelError()] : @""],
+                  SGSingModelSizeText(), SGSingModelError() ? [NSString stringWithFormat:SGL(@"\n\nThe last try failed: %@"), SGL(SGSingModelError())] : @""],
                  SGL(@"Download"), ^{
                      SGSingDownloadModel();
                      // Downloaded for the mic, so the mic is on once it is in.

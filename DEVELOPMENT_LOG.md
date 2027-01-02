@@ -2,6 +2,15 @@
 
 Só o que mudou neste fork. As mudanças do projeto original estão em [CHANGELOG.md](CHANGELOG.md), gerado pelo Release Please.
 
+## 2026-12-29: rodada da madrugada, por que a tradução da letra falhou
+
+- **Corrigido:** quando a tradução da letra falhava, o aviso tinha título no idioma do app e o motivo em inglês (idioma por
+  baixar, limite da chave, servidor fora do ar, música longa demais). São 46 frases, agora nas 12 línguas, com os nomes e os
+  números no lugar. Vale para a tela de letra, a tradução de playlists inteiras e os pedidos ao DJ.
+- Por dentro o motivo continua em inglês, porque o código o compara e o registro o grava; só a tela mostra a tradução
+  (`SGLyricsErrorText`). O que o próprio servidor escreveu fica como veio.
+- `harness/lyrics-translation` falha quando uma frase nova fica fora da lista.
+
 ## 2026-12-26: base atualizada para a beta 29
 
 - Merge do original na tag `v1.0.0-beta.29`: 79 commits depois da base anterior, `4d92063`. O merge guarda o histórico do
