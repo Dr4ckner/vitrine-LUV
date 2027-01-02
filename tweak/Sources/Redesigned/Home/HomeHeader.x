@@ -744,11 +744,9 @@ static void sampleFridayAccent(UIImage *image, NSUInteger priority) {
 }
 
 void SGRHomeSetPageTint(UIColor *color) {
-    if (SGRHomeHero()) {
-        // The page has the cover itself (HomeTopPicks.x hands it over): only its end is told here.
-        if (!color) SGRHomeShowBackdrop(nil);
-        return;
-    }
+    // The page has the cover itself (HomeTopPicks.x hands it over), behind all of Home and not only its top: the shelf's view
+    // going to another shelf as the page scrolls does not end it.
+    if (SGRHomeHero()) return;
     if (color == sg_pageTint || [color isEqual:sg_pageTint]) return;
     sg_pageTint = color;
     if (sg_tintView) paintTint(sg_tintView, YES);

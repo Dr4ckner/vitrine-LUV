@@ -621,6 +621,7 @@ static void heroShelf(UICollectionView *shelf, BOOL large) {
     if (shelf.decelerationRate != rate) shelf.decelerationRate = rate;
     if (!large) {
         if (!shelf.clipsToBounds) shelf.clipsToBounds = YES;
+        SGRHomeRemovePlay(shelf);
         return;
     }
     SGRUnclipUpTo(shelf, ^BOOL(UIView *ancestor) { return ancestor != shelf && [ancestor.superview isKindOfClass:UICollectionView.class]; });
@@ -682,10 +683,10 @@ UIControl *SGRHomeTopPicksShowAll(NSString **title) {
 #pragma mark - the large card
 
 @interface SGRHomeCardAlbum : NSObject
-+ (NSString *)linkIn:(UIView *)element;
-+ (NSString *)titleIn:(UIView *)element;
++ (NSArray<NSString *> *)readIn:(UIView *)element;
 @end
 
+static const NSUInteger kModelTries = 6;
 static char kPartsKey, kCoverKey, kShownKey, kItemKey, kBareKey;
 CGFloat SGRHomeCardRadius = 16;
 
@@ -695,7 +696,10 @@ CGFloat SGRHomeCardRadius = 16;
 @property (nonatomic, strong) UILabel *lead, *second;
 @property (nonatomic, strong) SGRHomeHeroView *hero;   // draws all of the card where the cover is at the top; `cover` is its own
 @property (nonatomic, strong) UIImage *sharp;          // the item's larger picture, in place of Spotify's
+@property (nonatomic) BOOL settled;                    // no larger picture is on its way
 @property (nonatomic, copy) NSString *link, *name, *linkOf;   // the item's address and name in Spotify's model, and the button's label they were read for
+@property (nonatomic, weak) UIImage *seen;     // Spotify's picture the hero was last styled for
+@property (nonatomic) NSUInteger tries;        // how often the model was not there to read
 @property (nonatomic, strong) UIColor *tint;   // the shown cover's color, once it is read
 @property (nonatomic, copy) NSArray<UILabel *> *theirs;   // Spotify's labels made transparent, to bring back
 @end
@@ -732,9 +736,14 @@ static UIView *cardIn(UICollectionViewCell *cell) {
     return SGRFindByIdentifier(cell, @"Components.UI.HomeCard", &kCardKey);
 }
 
+// A card the list readies ahead still has the place its cell had for another item, which can be the middle: it is not one the
+// list shows yet, and the page took its color over the cover on screen (seen on an iPhone 15, 2026-12-29).
 static BOOL isShownCard(UIView *card) {
     UICollectionView *shelf = sg_largeShelf;
     if (!shelf || ![card isDescendantOfView:shelf]) return NO;
+    UIView *cell = card;
+    while (cell && ![cell isKindOfClass:UICollectionViewCell.class]) cell = cell.superview;
+    if (!cell || ![shelf.visibleCells containsObject:(UICollectionViewCell *)cell]) return NO;
     CGRect frame = [card convertRect:card.bounds toView:shelf];
     CGFloat middle = CGRectGetMidX(shelf.bounds);
     return middle >= CGRectGetMinX(frame) && middle < CGRectGetMaxX(frame);
@@ -742,8 +751,10 @@ static BOOL isShownCard(UIView *card) {
 
 static void showPage(UIView *card) {
     SGRLargeCardParts *parts = objc_getAssociatedObject(card, &kPartsKey);
+    if (parts.hero.superview) SGRHomePlacePlay(sg_largeShelf, card, parts.hero);
     // One with no picture yet leaves the page as it is until it has.
-    if (parts.hero && parts.cover.image && SGEnabled(SGRKeyHomeTopPicksColour)) SGRHomeShowBackdrop(parts.cover.image);
+    if (!parts.hero.picture) return;
+    SGRHomeShowBackdrop(SGEnabled(SGRKeyHomeTopPicksColour) ? parts.hero.picture : nil);
 }
 
 // The view that holds Spotify's model of the card.
@@ -752,6 +763,13 @@ static UIView *elementOf(UIView *card) {
         if (SGClassNamed(v.class, @"SimpleCard")) return v;
     }
     return nil;
+}
+
+NSString *SGRHomeCardModel(UIView *card, NSString **name) {
+    UIView *element = elementOf(card);
+    NSArray<NSString *> *model = element ? [SGRHomeCardAlbum readIn:element] : nil;
+    *name = model[1].length ? model[1] : nil;
+    return model[0].length ? model[0] : nil;
 }
 
 // VoiceOver's actions on Spotify's button: its own, then the cover's, which are taken off again by their target.
@@ -768,11 +786,7 @@ static void setActions(UIView *card, SGRHomeHeroView *hero, NSArray<UIAccessibil
 
 // Spotify's picture, the sharper one once it is here.
 static void heroPicture(UIView *card, SGRLargeCardParts *parts, UIImage *theirs) {
-    UIImage *image = parts.sharp ?: theirs;
-    if (parts.cover.image != image) {
-        parts.cover.image = image;
-        [parts.hero showCover:image];
-    }
+    [parts.hero showCover:parts.sharp ?: theirs settled:parts.settled];
     if (isShownCard(card)) showPage(card);
 }
 
@@ -786,12 +800,17 @@ static void styleHero(UIView *card, SGRLargeCardParts *parts, UIImageView *their
     if (holder.alpha != 0) holder.alpha = 0;
     NSString *item = card.accessibilityLabel ?: texts.firstObject ?: @"";
     if (![item isEqualToString:parts.linkOf]) {
-        UIView *element = elementOf(card);
-        NSString *link = element ? [SGRHomeCardAlbum linkIn:element] : nil;
-        if (!link || ![link isEqualToString:parts.link]) parts.sharp = nil;
+        NSString *name, *link = SGRHomeCardModel(card, &name);
+        if (!link || ![link isEqualToString:parts.link]) {
+            parts.sharp = nil;
+            parts.settled = NO;
+        }
         parts.link = link;
-        parts.name = element ? [SGRHomeCardAlbum titleIn:element] : nil;
-        parts.linkOf = link ? item : nil;   // no model yet: read again on the next pass
+        parts.name = name;
+        // No model yet: read again on the next pass, a few times. One card of a kind with none would be read on every pass.
+        BOOL read = link || ++parts.tries >= kModelTries;
+        parts.linkOf = read ? item : nil;
+        if (read) parts.tries = 0;
     }
     // The card and what is around it cut to their bounds otherwise; the shelf's own pass goes on from there.
     SGRUnclipUpTo(card, ^BOOL(UIView *v) { return v.superview == shelf; });
@@ -801,7 +820,7 @@ static void styleHero(UIView *card, SGRLargeCardParts *parts, UIImageView *their
     if (leads == NSNotFound) leads = 0;
     NSMutableArray<NSString *> *rest = [texts mutableCopy];
     if (rest.count) [rest removeObjectAtIndex:leads];
-    [hero setKind:SGRHomeShelfIdentity(shelf) title:texts.count ? texts[leads] : nil line:[rest componentsJoinedByString:@" • "] link:parts.link];
+    [hero setKind:SGRHomeShelfIdentity(shelf) title:texts.count ? texts[leads] : parts.name line:[rest componentsJoinedByString:@" • "] link:parts.link];
     [hero placeOver:card shelf:shelf page:(UIScrollView *)list];
     setActions(card, hero, hero.actions);
     heroPicture(card, parts, theirs.image);
@@ -811,9 +830,10 @@ static void styleHero(UIView *card, SGRLargeCardParts *parts, UIImageView *their
     SGRHomeSharpCover(card, link, ^(UIImage *cover) {
         UIView *strongCard = weakCard;
         SGRLargeCardParts *now = strongCard ? objc_getAssociatedObject(strongCard, &kPartsKey) : nil;
-        if (![now.link isEqualToString:link] || now.sharp == cover) return;
-        now.sharp = cover;
-        heroPicture(strongCard, now, cover);
+        if (![now.link isEqualToString:link] || (now.settled && now.sharp == cover)) return;
+        if (cover) now.sharp = cover;
+        now.settled = YES;
+        heroPicture(strongCard, now, now.hero.picture);
     });
 }
 
@@ -917,7 +937,7 @@ static void tintCard(UIView *card, UIImageView *cover) {
 }
 
 UIImageView *SGRHomeLargeCardCover(UIView *card) {
-    return ((SGRLargeCardParts *)objc_getAssociatedObject(card, &kPartsKey)).cover;
+    return ((SGRLargeCardParts *)objc_getAssociatedObject(card, &kPartsKey)).cover ?: SGRHomeSheetCover(card);
 }
 
 static BOOL styleLargeCard(UIView *card);
@@ -971,7 +991,11 @@ static BOOL styleLargeCard(UIView *card) {
         if (!strongCard || ![view isDescendantOfView:strongCard]) return;
         SGRLargeCardParts *now = objc_getAssociatedObject(strongCard, &kPartsKey);
         if (now.hero) {
+            // Set again with the same picture, as a pass of the button's own can, it would ask for a pass after every pass.
+            if (!view.image || now.seen == view.image) return;
+            now.seen = view.image;
             now.linkOf = nil;   // a new picture may be a new item
+            now.tries = 0;
             [strongCard setNeedsLayout];
             return;
         }

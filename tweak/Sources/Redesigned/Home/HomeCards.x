@@ -25,15 +25,12 @@ static void roundCorners(UIView *view, CGFloat radius) {
     if (layer.cornerCurve != kCACornerCurveContinuous) layer.cornerCurve = kCACornerCurveContinuous;
 }
 
-static void roundCover(UIView *card, BOOL onSheet) {
+static void roundCover(UIView *card) {
     UIView *holder = SGRFindByIdentifier(card, @"Encore.ImageView", &kImageKey);
     if (holder.bounds.size.width < kCoverMinWidth) return;
     for (UIView *sub in holder.subviews) {
         if (![sub isKindOfClass:UIImageView.class]) continue;
-        roundCorners(sub, onSheet ? kSheetRadius : SGRRadiusCover);
-        // On a sheet its foot meets the text, with only the corners Spotify's picture has.
-        CACornerMask top = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner, corners = onSheet ? top : top | kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
-        if (sub.layer.maskedCorners != corners) sub.layer.maskedCorners = corners;
+        roundCorners(sub, SGRRadiusCover);
         if (!sub.layer.masksToBounds) sub.layer.masksToBounds = YES;
     }
 }
@@ -59,59 +56,101 @@ static void settle(UIView *button) {
 }
 
 // With the cover at the top (HomeHero.m) a shelf's card is a sheet of the page's own color, lighter, with the rim glass has: a
-// plain fill, as HomeTiles.m says of its tiles. The cover fills its top to the sides, and the card's lines stand in from
-// the sides under it. Spotify has them flush with the cover's edge, which on a sheet is the sheet's edge, so they are drawn
-// again here, as wide as the sheet has room for, over Spotify's, which go transparent and keep their place and height.
-static const CGFloat kSheetFill = 0.12, kSheetEdge = 0.18, kSheetText = 10;
+// plain fill, as HomeTiles.m says of its tiles. The sheet draws the card whole: the cover to its top and sides, and the
+// card's name and the rest on a line under it, in from them. Spotify's own picture and lines go transparent and are only read. Their places are
+// not: the picture is 2pt in, and a line has no frame yet, or one as tall as the room under the picture, when this runs, which
+// left cards without text on the phone (2026-12-26).
+static const CGFloat kSheetFill = 0.12, kSheetEdge = 0.18, kSheetText = 10, kSheetGap = 2;
+static const NSUInteger kModelTries = 6;
 static char kSheetKey;
 
 @interface SGRCardSheet : UIView
+@property (nonatomic, strong) UIImageView *cover;
+@property (nonatomic, strong) UILabel *lead, *second;
 @property (nonatomic, copy) NSArray<UILabel *> *theirs;
-@property (nonatomic, strong) NSMutableArray<UILabel *> *mine;   // in the card, above Spotify's views, not in the sheet
+@property (nonatomic, copy) NSString *item, *name;   // the button's label, and what Spotify's model names the item it was read for
+@property (nonatomic, weak) UIImage *seen;    // the picture the card was last styled for
+@property (nonatomic) NSUInteger tries;       // how often the model was not there to read
+@property (nonatomic) BOOL round;             // an artist's picture, a circle in its square
 @end
 @implementation SGRCardSheet
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    self.userInteractionEnabled = NO;
+    self.accessibilityElementsHidden = YES;   // the button reads the whole card out already
+    self.clipsToBounds = YES;
+    self.backgroundColor = [UIColor colorWithWhite:1 alpha:kSheetFill];
+    self.layer.borderColor = [UIColor colorWithWhite:1 alpha:SGRIncreaseContrast() ? 0.5 : kSheetEdge].CGColor;
+    roundCorners(self, kSheetRadius);
+    _cover = [UIImageView new];
+    _cover.contentMode = UIViewContentModeScaleAspectFill;
+    _cover.clipsToBounds = YES;
+    _lead = [UILabel new];
+    _lead.textColor = SGRPrimary();
+    _second = [UILabel new];
+    _second.textColor = [UIColor colorWithWhite:1 alpha:0.85];   // Spotify's gray is for black
+    for (UIView *part in @[_cover, _lead, _second]) [self addSubview:part];
+    return self;
+}
 @end
+
+// Spotify's picture on the sheet, once there is one: until then its placeholder shows.
+static void sheetPicture(SGRCardSheet *sheet, UIImageView *theirs) {
+    UIImage *image = theirs.image;
+    if (sheet.cover.image != image) sheet.cover.image = image;
+    UIView *holder = theirs.superview;
+    CGFloat alpha = image ? 0 : 1;
+    if (holder.alpha != alpha) holder.alpha = alpha;
+}
+
+static void writeLine(UILabel *mine, NSString *text, UIFont *font) {
+    if (text != mine.text && ![mine.text isEqualToString:text]) mine.text = text;
+    if (font && ![mine.font isEqual:font]) mine.font = font;
+}
 
 static void sheetLines(UIView *card, SGRCardSheet *sheet) {
     NSMutableArray<UILabel *> *theirs = [NSMutableArray array];
     SGForEachView(card, ^(UIView *v) {
-        if (![v isKindOfClass:UILabel.class] || [sheet.mine containsObject:(UILabel *)v]) return;
+        if (![v isKindOfClass:UILabel.class] || v == sheet.lead || v == sheet.second) return;
         if (((UILabel *)v).text.length && SGShownUnder(v, card)) [theirs addObject:(UILabel *)v];
     });
     for (UILabel *label in sheet.theirs) if (![theirs containsObject:label]) label.alpha = 1;
+    for (UILabel *label in theirs) if (label.alpha != 0) label.alpha = 0;
     sheet.theirs = theirs;
-    while (sheet.mine.count > theirs.count) {
-        [sheet.mine.lastObject removeFromSuperview];
-        [sheet.mine removeLastObject];
+    // The name leads, whichever line Spotify has it on ("Album" stands over it in Jump back in); a sponsored line stays out.
+    UILabel *name = theirs.firstObject;
+    for (UILabel *label in theirs) if ([label.text isEqualToString:sheet.name]) name = label;
+    NSMutableArray<NSString *> *rest = [NSMutableArray array];
+    UIFont *small = nil;
+    for (UILabel *label in theirs) {
+        if (label == name || [label.accessibilityIdentifier containsString:@"SponsoredLabel"]) continue;
+        [rest addObject:label.text];
+        small = small ?: label.font;
     }
-    CGFloat width = card.bounds.size.width, top = CGFLOAT_MAX;
-    BOOL rtl = card.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
-    for (UILabel *label in theirs) top = MIN(top, [label convertRect:label.bounds toView:card].origin.y);
-    for (NSUInteger i = 0; i < theirs.count; i++) {
-        UILabel *label = theirs[i];
-        if (i == sheet.mine.count) {
-            UILabel *made = [UILabel new];
-            made.userInteractionEnabled = NO;
-            made.accessibilityElementsHidden = YES;   // the button reads the whole card out already
-            made.lineBreakMode = NSLineBreakByTruncatingTail;
-            [sheet.mine addObject:made];
-        }
-        UILabel *mine = sheet.mine[i];
-        if (mine.superview != card) [card addSubview:mine];
-        if (label.alpha != 0) label.alpha = 0;
-        CGRect at = [label convertRect:label.bounds toView:card];
-        CGFloat lead = MAX(0, rtl ? width - CGRectGetMaxX(at) : CGRectGetMinX(at)), room = MAX(0, width - lead - 2 * kSheetText);
-        CGRect frame = CGRectMake(rtl ? kSheetText : lead + kSheetText, at.origin.y, room, at.size.height);
-        if (!CGRectEqualToRect(mine.frame, frame)) mine.frame = frame;
-        if (![mine.text isEqualToString:label.text]) mine.text = label.text;
-        if (![mine.font isEqual:label.font]) mine.font = label.font;
-        if (mine.numberOfLines != label.numberOfLines) mine.numberOfLines = label.numberOfLines;
-        NSTextAlignment side = rtl ? NSTextAlignmentRight : NSTextAlignmentLeft;
-        if (mine.textAlignment != side) mine.textAlignment = side;
-        // Spotify's gray under the name is for black.
-        UIColor *color = at.origin.y > top + 1 ? [UIColor colorWithWhite:1 alpha:0.85] : SGRPrimary();
-        if (![mine.textColor isEqual:color]) mine.textColor = color;
+    writeLine(sheet.lead, name.text ?: sheet.name, name.font);
+    writeLine(sheet.second, rest.count ? [rest componentsJoinedByString:@" • "] : nil, small);
+
+    // The two lines in the middle of what is under the cover, the name at the same height with and without a second one.
+    CGFloat width = card.bounds.size.width, under = MAX(0, card.bounds.size.height - width), room = MAX(0, width - 2 * kSheetText);
+    CGFloat first = ceil([sheet.lead sizeThatFits:CGSizeMake(CGFLOAT_MAX, CGFLOAT_MAX)].height);
+    CGFloat next = rest.count ? ceil([sheet.second sizeThatFits:CGSizeMake(CGFLOAT_MAX, CGFLOAT_MAX)].height) : ceil(first * 0.9);
+    // No room for two (a card of Recents at a large text size): the name alone.
+    BOOL both = first + kSheetGap + next <= under;
+    CGFloat y = width + MAX(0, round((under - first - (both ? kSheetGap + next : 0)) / 2));
+    NSTextAlignment side = card.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft ? NSTextAlignmentRight : NSTextAlignmentLeft;
+    CGRect lead = CGRectMake(kSheetText, y, room, first), second = CGRectMake(kSheetText, y + first + kSheetGap, room, next);
+    if (!CGRectEqualToRect(sheet.lead.frame, lead)) sheet.lead.frame = lead;
+    if (!CGRectEqualToRect(sheet.second.frame, second)) sheet.second.frame = second;
+    if (sheet.second.hidden == both) sheet.second.hidden = !both;
+    if (sheet.lead.textAlignment != side) sheet.lead.textAlignment = sheet.second.textAlignment = side;
+}
+
+static UIImageView *pictureOf(UIView *card) {
+    UIImageView *picture = nil;
+    for (UIView *sub in SGRFindByIdentifier(card, @"Encore.ImageView", &kImageKey).subviews) {
+        if ([sub isKindOfClass:UIImageView.class]) picture = (UIImageView *)sub;
     }
+    return picture;
 }
 
 static void sheet(UIView *card, BOOL shown) {
@@ -119,25 +158,54 @@ static void sheet(UIView *card, BOOL shown) {
     if (!shown) {
         if (!sheet) return;
         for (UILabel *label in sheet.theirs) label.alpha = 1;
-        for (UILabel *label in sheet.mine) [label removeFromSuperview];
+        UIView *holder = SGRFindByIdentifier(card, @"Encore.ImageView", &kImageKey);
+        if (holder.alpha == 0) holder.alpha = 1;
         [sheet removeFromSuperview];
         objc_setAssociatedObject(card, &kSheetKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return;
     }
     if (!sheet) {
-        sheet = [SGRCardSheet new];
-        sheet.mine = [NSMutableArray array];
-        sheet.userInteractionEnabled = NO;
-        sheet.accessibilityElementsHidden = YES;
-        sheet.backgroundColor = [UIColor colorWithWhite:1 alpha:kSheetFill];
-        sheet.layer.borderColor = [UIColor colorWithWhite:1 alpha:SGRIncreaseContrast() ? 0.5 : kSheetEdge].CGColor;
+        sheet = [[SGRCardSheet alloc] initWithFrame:card.bounds];
         sheet.layer.borderWidth = 1 / MAX(1, card.traitCollection.displayScale);
-        roundCorners(sheet, kSheetRadius);
         objc_setAssociatedObject(card, &kSheetKey, sheet, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     if (sheet.superview != card) [card insertSubview:sheet atIndex:0];
     if (!CGRectEqualToRect(sheet.frame, card.bounds)) sheet.frame = card.bounds;
+
+    NSString *item = card.accessibilityLabel;
+    if (!sheet.item || ![sheet.item isEqualToString:item]) {
+        NSString *name, *link = SGRHomeCardModel(card, &name);
+        sheet.round = [link hasPrefix:@"spotify:artist:"];
+        sheet.name = name;
+        BOOL read = link || ++sheet.tries >= kModelTries;   // no model yet: read again on the next pass, a few times
+        sheet.item = read ? item : nil;
+        if (read) sheet.tries = 0;
+    }
+    // A cover comes with rounded corners in its bitmap (HomeTopPicks.x): 1.5% of each side is left out.
+    CGFloat width = card.bounds.size.width, in = sheet.round ? kSheetText : 0;
+    CGRect place = CGRectMake(in, in, width - 2 * in, width - 2 * in), part = sheet.round ? CGRectMake(0, 0, 1, 1) : CGRectInset(CGRectMake(0, 0, 1, 1), 0.015, 0.015);
+    if (!CGRectEqualToRect(sheet.cover.frame, place)) sheet.cover.frame = place;
+    if (!CGRectEqualToRect(sheet.cover.layer.contentsRect, part)) sheet.cover.layer.contentsRect = part;
+    UIImageView *picture = pictureOf(card);
+    if (picture) {
+        __weak UIView *weakCard = card;
+        SGRObserveImage(picture, NULL, ^(UIImageView *view) {
+            UIView *now = weakCard;
+            SGRCardSheet *on = now ? objc_getAssociatedObject(now, &kSheetKey) : nil;
+            if (!on || ![view isDescendantOfView:now]) return;
+            sheetPicture(on, view);
+            if (!view.image || on.seen == view.image) return;   // set again by a pass of the button's own: another would follow it
+            on.seen = view.image;
+            on.tries = 0;
+            [now setNeedsLayout];   // a new picture may be a new item
+        });
+        sheetPicture(sheet, picture);
+    }
     sheetLines(card, sheet);
+}
+
+UIImageView *SGRHomeSheetCover(UIView *card) {
+    return ((SGRCardSheet *)objc_getAssociatedObject(card, &kSheetKey)).cover;
 }
 
 static void style(UIView *button) {
@@ -159,7 +227,7 @@ static void style(UIView *button) {
         SGRHomeUnstyleTile(button);
         BOOL onSheet = SGRHomeHero() && !SGRHomeInTopPicks(button) && button.bounds.size.width >= kCoverMinWidth;
         if (!onSheet) sheet(button, NO);   // before the large card reads the labels
-        if (!SGRHomeStyleLargeCard(button)) roundCover(button, onSheet);
+        if (!SGRHomeStyleLargeCard(button) && !onSheet) roundCover(button);
         if (onSheet) sheet(button, YES);
         SGRHomeNoteMovingCard(button, NO);
         return;
@@ -194,11 +262,21 @@ static void style(UIView *button) {
 // SPTEncoreLabel is KVO-observed, so the Kit's per-instance observers cannot take it (SGRRestyle.h).
 static void relayoutButtonAround(UIView *view);
 
+// Whether `label` has words its button was not told of. A button's own pass can write the same ones again, or lay the label
+// out: marked for that, the button had pass after pass, each with all its labels. None at all is not news: what the label
+// has next is.
+static BOOL isNews(UIView *label, NSString *text) {
+    static char kToldKey;
+    if (!text.length || [text isEqualToString:objc_getAssociatedObject(label, &kToldKey)]) return NO;
+    objc_setAssociatedObject(label, &kToldKey, text, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    return YES;
+}
+
 static void retextedUnder(UIView *label) {
     CFTimeInterval began = SGRHomeProbeBegin();
     NSString *identifier = label.accessibilityIdentifier;
     BOOL ours = [identifier hasSuffix:@"-internal"] || [identifier hasSuffix:@".playback"];
-    if (ours) relayoutButtonAround(label);
+    if (ours && isNews(label, ((UILabel *)label).text)) relayoutButtonAround(label);
     SGRHomeProbeEnd(SGRHomeProbeLabels, began);
     if (ours) SGRHomeProbeEnd(SGRHomeProbeLabelsMatched, began);
 }
@@ -246,6 +324,18 @@ static void relayoutButtonAround(UIView *label) {
     if (ours) relayoutButtonAround(label);
     SGRHomeProbeEnd(SGRHomeProbeLabels, began);
     if (ours) SGRHomeProbeEnd(SGRHomeProbeLabelsMatched, began);
+}
+// A label Spotify wrote to and only then named, or by a way of its own, is caught as it takes its size.
+- (void)layoutSubviews {
+    %orig;
+    if (!SGRHomeHero()) return;
+    UIView *label = (UIView *)self;
+    if (![label.accessibilityIdentifier hasPrefix:@"Encore.Label"]) return;
+    for (UIView *sub in label.subviews) {
+        if (![sub isKindOfClass:UILabel.class] || !isNews(sub, ((UILabel *)sub).text)) continue;
+        relayoutButtonAround(label);
+        return;
+    }
 }
 %end
 
