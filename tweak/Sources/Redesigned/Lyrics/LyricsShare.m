@@ -69,7 +69,7 @@ static UIButton *footButton(NSString *title, id target, SEL action) {
 
 #pragma mark - the editor
 
-static const CGFloat kWordsSmallest = 14, kWordsLargest = 44, kWordsUsual = 26, kLookWide = 48, kLookTall = 60, kPhoto = 44;
+static const CGFloat kWordsSmallest = 14, kWordsLargest = 44, kWordsUsual = 26, kLookWide = 48, kLookTall = 48, kPhoto = 44;
 
 // The song on the web, which opens it in Spotify; nil for one that has no page there, such as a local file.
 static NSURL *linkTo(NSString *trackID) {

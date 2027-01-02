@@ -5,8 +5,8 @@
 #include <stdio.h>
 #include "LyricsShareLayout.h"
 
-// What the five rows take: 82 + 34 + 36 + 38 with gaps of 14, and 72 under them after one of 16.
-static const double kControls = 320;
+// What the five rows take: 70 + 34 + 36 + 38 with gaps of 14, and 72 under them after one of 16.
+static const double kControls = 308;
 // The last row, which does not scroll, and as much of the others as shows two of them.
 static const double kControlsLeast = 72 + 16 + 100;
 

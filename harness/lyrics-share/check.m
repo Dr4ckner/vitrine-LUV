@@ -97,7 +97,7 @@ int main(int argc, char **argv) {
             for (UIImage *art in @[cover, NSNull.null]) {
                 UIImage *picture = card(look, @[@"Paper boats across the kitchen floor", @"And the kettle singing slow", @"I left the porch light on for the moths",
                                                 @"They never asked me where I go", @"Incomprehensibilities"], @"A Made Up Song", @"Nobody", (id)art == NSNull.null ? nil : art, ground);
-                check(CGImageGetWidth(picture.CGImage) == 1080 && CGImageGetHeight(picture.CGImage) == 1350, [NSString stringWithFormat:@"look %ld is 1080 by 1350", (long)look]);
+                check(CGImageGetWidth(picture.CGImage) == 1080 && CGImageGetHeight(picture.CGImage) == 1080, [NSString stringWithFormat:@"look %ld is 1080 square", (long)look]);
                 if (argc > 1) [UIImagePNGRepresentation(picture) writeToFile:[@(argv[1]) stringByAppendingFormat:@"/look-%ld%@.png", (long)look, (id)art == NSNull.null ? @"-bare" : @""] atomically:YES];
             }
         }

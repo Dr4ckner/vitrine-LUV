@@ -8,7 +8,7 @@ typedef NS_ENUM(NSInteger, SGRCardLook) {
     SGRCardLookBlur,       // the lines on the cover out of focus
     SGRCardLookPoster,     // the lines in capitals, as large as they go
     SGRCardLookVinyl,      // the cover as a sleeve with its record half out
-    SGRCardLookStrips,     // each row of the lines on a strip of its own over the cover
+    SGRCardLookStrips,     // each row of the lines on a strip of its own at the foot of the photo, and the song on a black bar under it
     SGRCardLookCount,
 };
 
@@ -27,8 +27,8 @@ typedef struct {
 static inline BOOL SGRLookTakesColor(SGRCardLook look) { return look == SGRCardLookOriginal || look == SGRCardLookPoster || look == SGRCardLookStrips; }
 static inline BOOL SGRLookTakesPhoto(SGRCardLook look) { return look != SGRCardLookOriginal && look != SGRCardLookPoster; }
 
-// How tall those are for their width; the original is as tall as its lines.
-static const CGFloat SGRCardShape = 1.25;
+// How tall those are for their width: square, as Spotify's own card. The original is as tall as its lines.
+static const CGFloat SGRCardShape = 1;
 
 // The cover's average color, nil for no cover.
 UIColor *SGRCardColorOf(UIImage *cover);

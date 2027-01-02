@@ -1501,7 +1501,7 @@ Redesigned:
                   Show Meaning; VoiceOver has the same three as the line's actions. Share Lyrics (LyricsShare.m) is a list
                   of the song's lines to choose up to five of, starting on the held or the sung one, and shares a picture of
                   them with the cover, title and artist. Its editor has a row of looks (LyricsCards.m: Spotify's own first, then the cover over the whole card, the
-                  cover out of focus, a poster, a vinyl record, and the lines on white strips over the cover), colors for the looks on one
+                  cover out of focus, a poster, a vinyl record, and the lines on white strips at the foot of the photo over a black bar with the song; square as Spotify's card), colors for the looks on one
                   color and for the strips, photos for the looks on a photo (the song's cover and its artists' photos from Spotify, as Spotify's own
                   editor offers: SGSpotifyArtistPhotos), and the picture over the controls, or beside them where it comes
                   out larger there, as on an open iPhone Duo (LyricsShareLayout.h, checked for every size of iPhone by harness/lyrics-share-layout, and
