@@ -155,7 +155,10 @@ void SGSpotifyArtistPhotos(NSArray<NSString *> *artistURIs, void (^done)(NSArray
         for (NSString *uri in found) longest = MAX(longest, found[uri].count);
         NSMutableOrderedSet<NSString *> *names = [NSMutableOrderedSet orderedSet];
         for (NSUInteger i = 0; i < longest; i++) {
-            for (NSString *uri in artistURIs) if (i < found[uri].count && names.count < kMost) [names addObject:found[uri][i]];
+            for (NSString *uri in artistURIs) {
+                NSArray<NSString *> *own = found[uri];
+                if (i < own.count && names.count < kMost) [names addObject:own[i]];
+            }
         }
         SGLog(@"spotify metadata: %lu photos of %lu artists, status %ld, %@", (unsigned long)names.count, (unsigned long)artistURIs.count, (long)status, SGErrorCode(failure));
         NSMutableDictionary<NSString *, UIImage *> *photos = [NSMutableDictionary dictionary];   // on the main queue
@@ -174,7 +177,10 @@ void SGSpotifyArtistPhotos(NSArray<NSString *> *artistURIs, void (^done)(NSArray
         }
         dispatch_group_notify(all, dispatch_get_main_queue(), ^{
             NSMutableArray<UIImage *> *ordered = [NSMutableArray array];
-            for (NSString *name in names) if (photos[name]) [ordered addObject:photos[name]];
+            for (NSString *name in names) {
+                UIImage *photo = photos[name];
+                if (photo) [ordered addObject:photo];
+            }
             // Only a whole answer: what did not come is asked for again the next time.
             if (ordered.count && ordered.count == names.count) [kept setObject:ordered forKey:key];
             done(ordered);
