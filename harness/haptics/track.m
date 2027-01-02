@@ -140,6 +140,14 @@ int main(void) {
         check([SGTrackCoverIn(track) isEqualToString:[@"" stringByPaddingToLength:40 withString:@"11" startingAtIndex:0]], @"a song's cover is the first of its album's");
         check(!SGTrackCoverIn(@[SGPBString(2, @"Song")]) && !SGTrackCoverIn(@[SGPBBytes(3, message(@[SGPBBytes(17, message(@[SGPBBytes(1, message(@[SGPBBytes(1, [NSData dataWithBytes:"ab" length:2])]))]))]))]), @"none without an album, or with an id of another length");
 
+        NSString *(^named)(NSString *) = ^(NSString *digits) { return [@"" stringByPaddingToLength:40 withString:digits startingAtIndex:0]; };
+        NSData *(^group)(NSArray *) = ^(NSArray *images) { return message(images); };
+        NSData *life = message(@[SGPBString(1, @"Words"), SGPBBytes(3, group(@[SGPBBytes(1, picture(0x33, 640))])), SGPBBytes(3, group(@[SGPBBytes(1, picture(0xab, 640))])), SGPBBytes(3, group(@[SGPBBytes(1, picture(0x44, 640))]))]);
+        NSArray<SGPBField *> *artist = @[SGPBString(2, @"Artist"), SGPBBytes(11, picture(0x22, 64)), SGPBBytes(12, life), SGPBBytes(17, group(@[SGPBBytes(1, picture(0x11, 160)), SGPBBytes(1, picture(0xab, 640))]))];
+        check([SGArtistPhotosIn(artist) isEqual:(@[named(@"ab"), named(@"33"), named(@"44")])], @"an artist's photos: the portrait at its largest, then the biography's, each once");
+        check([SGArtistPhotosIn(@[SGPBBytes(11, picture(0x22, 64)), SGPBBytes(11, picture(0x11, 320))]) isEqual:@[named(@"11")]], @"a portrait outside a group is one photo in its sizes");
+        check(!SGArtistPhotosIn(@[SGPBString(2, @"Artist")]).count && !SGArtistPhotosIn(@[]).count, @"none for an artist without one");
+
         printf("%s: %d failed\n", failures ? "FAILED" : "all passed", failures);
     }
     return failures ? 1 : 0;

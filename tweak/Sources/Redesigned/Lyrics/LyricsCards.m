@@ -354,10 +354,11 @@ static CGFloat strips(NSArray<NSString *> *lines, UIColor *paper, UIColor *ink, 
 
 #pragma mark - the cards
 
-UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *title, NSString *artist, UIImage *cover, UIImage *backdrop, UIColor *ground, SGRCardType type) {
+UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *title, NSString *artist, UIImage *cover, UIImage *photo, UIImage *backdrop, UIColor *ground, SGRCardType type) {
     const CGFloat inside = kWide - 2 * kSide, tall = round(kWide * (type.shape > 0 ? type.shape : SGRCardShape)), foot = tall - kSide - 42;
-    // What the cover's looks put under white words: the chosen color, dark.
-    UIColor *deep = SGRCardShade(ground, 0.13, 1.1);
+    if (!photo) photo = cover;
+    // What the photo's looks put under white words: the photo's own color, dark.
+    UIColor *deep = SGRCardShade((SGRLookTakesPhoto(look) ? SGRCardColorOf(photo) : nil) ?: ground, 0.13, 1.3);
     BOOL light = isLight(ground);
     UIColor *ink = light ? [UIColor colorWithWhite:0.05 alpha:1] : UIColor.whiteColor, *white = UIColor.whiteColor;
     CGFloat side = cover ? kSide + kThumb + kGap : kSide, wordsTall = 0;
@@ -367,11 +368,11 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
         case SGRCardLookCover: {
             type.size *= 0.92;
             NSAttributedString *words = fitted(lines, white, nil, type, 1, CGSizeMake(inside, foot - 20 - kSide), &wordsTall);
-            CGFloat veil = veilOver(cover, deep);
+            CGFloat veil = veilOver(photo, deep);
             CGFloat top = foot - 20 - wordsTall;
             return drawCard(tall, type.square, deep, ^(CGContextRef context, CGRect card) {
-                drawFilling(cover, card);
-                // No darker than the words need, so the cover stays the picture; the foot goes on into the color.
+                drawFilling(photo, card);
+                // No darker than the words need, so the photo stays the picture; the foot goes on into the color.
                 drawFade(context, [deep colorWithAlphaComponent:veil], top - 110, top, card);
                 drawFade(context, [deep colorWithAlphaComponent:0.75], top + wordsTall * 0.6, tall, card);
                 drawWords(words, CGRectMake(kSide, top, inside, wordsTall));
@@ -421,7 +422,7 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
                 drawRecord(context, cover, CGPointMake(CGRectGetMaxX(box) + 36, CGRectGetMidY(box)), sleeve / 2 - 4);
                 CGContextSaveGState(context);
                 CGContextSetShadowWithColor(context, CGSizeMake(3, 3), 14, [UIColor colorWithWhite:0 alpha:0.6].CGColor);
-                [SGRCardShade(ground, 0.3, 1) setFill];
+                [SGRCardShade(deep, 0.3, 0.8) setFill];
                 UIRectFill(box);
                 CGContextRestoreGState(context);
                 if (cover) drawClipped(cover, [UIBezierPath bezierPathWithRoundedRect:box cornerRadius:3]);
@@ -435,13 +436,13 @@ UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *
             type.size *= 0.88;
             while (type.size > kWordsLeast && (widestWord(lines, type) > inside - 2 * kStripSide || strips(lines, paper, words, type, inside, 0, NO) > room)) type.size--;
             SGRCardType fits = type;
-            CGFloat veil = veilOver(cover, deep);
+            CGFloat veil = veilOver(photo, deep);
             return drawCard(tall, type.square, deep, ^(CGContextRef context, CGRect card) {
-                drawFilling(cover, card);
-                // A little over all of it, for white strips to stand out from a white cover.
+                drawFilling(photo, card);
+                // A little over all of it, for white strips to stand out from a white photo.
                 [[deep colorWithAlphaComponent:0.15] setFill];
                 UIRectFillUsingBlendMode(card, kCGBlendModeNormal);
-                // The strips carry the words, so only the song at the foot needs the cover darker.
+                // The strips carry the words, so only the song at the foot needs the photo darker.
                 drawFade(context, [deep colorWithAlphaComponent:veil], foot - 130, foot - 6, card);
                 drawFade(context, [deep colorWithAlphaComponent:0.6], foot - 30, tall, card);
                 strips(lines, paper, words, fits, inside, foot - 18, YES);

@@ -22,17 +22,20 @@ void SGRShareLyrics(NSArray<SGKaraokeLine *> *lines, SGKaraokeLine *chosen, NSSt
 @property (nonatomic) SGRCardType type;
 @property (nonatomic, strong) UIColor *ground;
 @property (nonatomic, readonly) BOOL plain;   // nothing chosen: the original look with its own type and color
+@property (nonatomic, strong) UIImage *photo;  // what the looks on a photo stand on, nil for the song's cover
 @property (nonatomic) BOOL colored;           // whether the color was picked rather than taken from the cover
 - (instancetype)initWithCover:(UIImage *)cover;
 @end
 
 // The editor alone, for the card on Spotify's share screen (SpotifyShareCards.x): it opens on `style` and hands back the
-// one chosen as Done is tapped.
-void SGRStyleLyricsCard(NSArray<NSString *> *texts, NSString *song, NSString *artist, UIImage *cover, SGRCardStyle *style, void (^done)(SGRCardStyle *style));
+// one chosen as Done is tapped. `artists` are the song's, whose photos it offers next to the cover.
+void SGRStyleLyricsCard(NSArray<NSString *> *texts, NSString *song, NSString *artist, NSArray<NSString *> *artists, UIImage *cover, SGRCardStyle *style, void (^done)(SGRCardStyle *style));
 
 // A line as text, its translation under it when that is shown.
 NSString *SGRLyricsCopyText(SGKaraokeLine *line, BOOL translated);
 // Every artist of the song, as Spotify's own card names them; empty for none.
 NSString *SGRLyricsArtists(SPTPlayerTrack *track);
+// Their addresses, the same way.
+NSArray<NSString *> *SGRLyricsArtistURIs(SPTPlayerTrack *track);
 // Takes `row` into the choice or out of it. NO, and no change, for one more than a picture takes.
 BOOL SGRLyricsShareToggle(NSMutableIndexSet *chosen, NSUInteger row);

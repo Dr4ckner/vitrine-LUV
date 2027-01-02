@@ -22,6 +22,11 @@ typedef struct {
     BOOL square;           // no round corners, for an app that takes the picture without its see-through parts, as black
 } SGRCardType;
 
+// What a look stands on. The original and the poster are on one color, and the strips can take one; the others are on a photo,
+// where a picked color would hardly show.
+static inline BOOL SGRLookTakesColor(SGRCardLook look) { return look == SGRCardLookOriginal || look == SGRCardLookPoster || look == SGRCardLookStrips; }
+static inline BOOL SGRLookTakesPhoto(SGRCardLook look) { return look != SGRCardLookOriginal && look != SGRCardLookPoster; }
+
 // How tall those are for their width; the original is as tall as its lines.
 static const CGFloat SGRCardShape = 1.25;
 
@@ -31,5 +36,6 @@ UIColor *SGRCardShade(UIColor *color, CGFloat brightness, CGFloat saturation);
 // The cover out of focus, and dark enough that white words read on all of it; nil for no cover. Worth keeping: it is the
 // slow part of a card.
 UIImage *SGRCardBackdrop(UIImage *cover);
-// `cover` and `backdrop` may be nil; a look that shows the cover then stands on `ground`.
-UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *title, NSString *artist, UIImage *cover, UIImage *backdrop, UIColor *ground, SGRCardType type);
+// `photo` is what a look that takes one stands on, nil for the cover, and `backdrop` is made of it. All three may be nil; such
+// a look then stands on `ground`. The small cover and the record's sleeve stay the song's.
+UIImage *SGRCardPicture(SGRCardLook look, NSArray<NSString *> *lines, NSString *title, NSString *artist, UIImage *cover, UIImage *photo, UIImage *backdrop, UIColor *ground, SGRCardType type);

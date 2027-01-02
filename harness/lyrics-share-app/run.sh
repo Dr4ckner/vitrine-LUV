@@ -19,7 +19,7 @@ PHONE=${UDID:-}
 xcrun simctl boot "$PHONE" || true
 xcrun simctl bootstatus "$PHONE"
 xcrun simctl install "$PHONE" "$APP"
-for page in lista editor estilo cartoes opcoes; do
+for page in lista editor estilo fotos-1 fotos-2 fotos-4 fotos-5 cartoes opcoes; do
     xcrun simctl launch --terminate-running-process "$PHONE" teste.vitrine.letra "$page"
     READY="$(xcrun simctl get_app_container "$PHONE" teste.vitrine.letra data)/Documents/pronto-$page"
     for _ in $(seq 180); do [ -f "$READY" ] && break; sleep 1; done

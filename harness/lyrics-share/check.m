@@ -55,7 +55,7 @@ static NSUInteger lightIn(UIImage *image, CGRect strip) {
 }
 
 static UIImage *card(SGRCardLook look, NSArray<NSString *> *lines, NSString *title, NSString *artist, UIImage *cover, UIColor *ground) {
-    return SGRCardPicture(look, lines, title, artist, cover, SGRCardBackdrop(cover), ground, (SGRCardType){26, UIFontWeightBold, NSTextAlignmentLeft});
+    return SGRCardPicture(look, lines, title, artist, cover, nil, SGRCardBackdrop(cover), ground, (SGRCardType){26, UIFontWeightBold, NSTextAlignmentLeft});
 }
 
 int main(int argc, char **argv) {
@@ -100,6 +100,21 @@ int main(int argc, char **argv) {
                 check(CGImageGetWidth(picture.CGImage) == 1080 && CGImageGetHeight(picture.CGImage) == 1350, [NSString stringWithFormat:@"look %ld is 1080 by 1350", (long)look]);
                 if (argc > 1) [UIImagePNGRepresentation(picture) writeToFile:[@(argv[1]) stringByAppendingFormat:@"/look-%ld%@.png", (long)look, (id)art == NSNull.null ? @"-bare" : @""] atomically:YES];
             }
+        }
+        // The color changes the looks that offer one alone, and the photo those that stand on one.
+        UIImage *photo = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(200, 200)] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+            [UIColor.systemTealColor setFill];
+            [context fillRect:CGRectMake(0, 0, 200, 200)];
+        }];
+        for (NSInteger look = 0; look < SGRCardLookCount; look++) {
+            NSData *(^drawn)(UIColor *, UIImage *) = ^(UIColor *color, UIImage *on) {
+                SGRCardType type = {.size = 26, .weight = UIFontWeightBold, .alignment = NSTextAlignmentLeft, .picked = YES};
+                return UIImagePNGRepresentation(SGRCardPicture(look, @[@"A short line"], @"A Made Up Song", @"Nobody", cover, on, SGRCardBackdrop(on ?: cover), color, type));
+            };
+            NSData *usual = drawn(ground, nil);
+            BOOL byColor = ![usual isEqualToData:drawn(UIColor.systemRedColor, nil)], byPhoto = ![usual isEqualToData:drawn(ground, photo)];
+            check(byColor == SGRLookTakesColor(look), [NSString stringWithFormat:@"look %ld changes with the color only where it is offered", (long)look]);
+            check(byPhoto == SGRLookTakesPhoto(look), [NSString stringWithFormat:@"look %ld changes with the photo only where it is offered", (long)look]);
         }
         if (argc > 1) {
             NSURL *folder = [NSURL fileURLWithPath:@(argv[1])];

@@ -8,6 +8,7 @@
 #import "Redesigned/Kit/SGRPalette.h"
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Shared/Lyrics/KaraokeLines.h"
+#import "Shared/SpotifyMetadata/SpotifyMetadata.h"
 #import "LyricsCards.h"
 #import "LyricsShare.h"
 #import "LyricsShareLayout.h"
@@ -30,6 +31,18 @@ NSString *SGRLyricsArtists(SPTPlayerTrack *track) {
         [names addObject:name];
     }
     return [names componentsJoinedByString:@", "];
+}
+
+NSArray<NSString *> *SGRLyricsArtistURIs(SPTPlayerTrack *track) {
+    NSMutableOrderedSet<NSString *> *uris = [NSMutableOrderedSet orderedSet];
+    NSDictionary *metadata = track.metadata;
+    for (NSUInteger i = 0; i < 8; i++) {
+        NSString *uri = metadata[i ? [NSString stringWithFormat:@"artist_uri:%lu", (unsigned long)i] : @"artist_uri"];
+        if (![uri isKindOfClass:NSString.class] && !i) uri = SGURIString(track.artistURI);
+        if (![uri isKindOfClass:NSString.class]) break;
+        if ([uri hasPrefix:@"spotify:artist:"]) [uris addObject:uri];
+    }
+    return uris.array;
 }
 
 BOOL SGRLyricsShareToggle(NSMutableIndexSet *chosen, NSUInteger row) {
@@ -56,7 +69,7 @@ static UIButton *footButton(NSString *title, id target, SEL action) {
 
 #pragma mark - the editor
 
-static const CGFloat kWordsSmallest = 14, kWordsLargest = 44, kWordsUsual = 26, kLookWide = 48, kLookTall = 60;
+static const CGFloat kWordsSmallest = 14, kWordsLargest = 44, kWordsUsual = 26, kLookWide = 48, kLookTall = 60, kPhoto = 44;
 
 // The song on the web, which opens it in Spotify; nil for one that has no page there, such as a local file.
 static NSURL *linkTo(NSString *trackID) {
@@ -178,12 +191,19 @@ static UIColor *groundOf(UIImage *cover, UIColor *without) {
 @property (nonatomic, copy) void (^styled)(SGRCardStyle *style);
 - (void)startWith:(SGRCardStyle *)style;
 @property (nonatomic, strong) NSURL *link;   // to the song, for where a picture can carry one
+@property (nonatomic, copy) NSArray<NSString *> *artists;   // whose photos are offered next to the cover
 @end
 
 @implementation SGRLyricsShareLook {
     NSArray<NSString *> *_texts;
     NSString *_song, *_artist;
     UIImage *_cover, *_backdrop, *_picture;
+    UIImage *_photo;   // nil for the cover; _backdrop is made of what stands here
+    NSMutableArray<UIButton *> *_photos;   // the cover's first
+    UIStackView *_colorRow, *_photoStack;
+    UIScrollView *_photoRow;
+    UIActivityIndicatorView *_waiting;
+    BOOL _asked;
     NSArray<UIColor *> *_grounds;
     NSMutableArray<UIButton *> *_swatches;
     UIColor *_ground;
@@ -215,6 +235,7 @@ static UIColor *groundOf(UIImage *cover, UIColor *without) {
 - (void)startWith:(SGRCardStyle *)style {
     _look = style.look;
     _type = style.type;
+    _photo = style.photo;
     _colored = style.colored;
     if (_colored) _ground = style.ground;
     self.title = SGL(@"Style");
@@ -280,6 +301,29 @@ static UILabel *letter(CGFloat size) {
     [swatch.widthAnchor constraintEqualToConstant:38].active = YES;
     [swatch.heightAnchor constraintEqualToConstant:38].active = YES;
     return swatch;
+}
+
+- (UIScrollView *)makePhotoRow {
+    _photos = [NSMutableArray array];
+    _waiting = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+    _waiting.color = UIColor.whiteColor;
+    _photoStack = [[UIStackView alloc] initWithArrangedSubviews:@[_waiting]];
+    _photoStack.spacing = 10;
+    _photoStack.translatesAutoresizingMaskIntoConstraints = NO;
+    UIScrollView *row = [UIScrollView new];
+    row.showsHorizontalScrollIndicator = NO;
+    [row addSubview:_photoStack];
+    [NSLayoutConstraint activateConstraints:@[
+        [_photoStack.topAnchor constraintEqualToAnchor:row.contentLayoutGuide.topAnchor],
+        [_photoStack.bottomAnchor constraintEqualToAnchor:row.contentLayoutGuide.bottomAnchor],
+        [_photoStack.leadingAnchor constraintEqualToAnchor:row.contentLayoutGuide.leadingAnchor],
+        [_photoStack.trailingAnchor constraintEqualToAnchor:row.contentLayoutGuide.trailingAnchor],
+        [_photoStack.heightAnchor constraintEqualToConstant:kPhoto],
+        [row.heightAnchor constraintEqualToConstant:kPhoto],
+    ]];
+    if (_cover) [self addPhoto:_cover];
+    if (_photo) [self addPhoto:_photo];
+    return row;
 }
 
 - (void)viewDidLoad {
@@ -368,7 +412,9 @@ static UILabel *letter(CGFloat size) {
     UIStackView *strip = [[UIStackView alloc] initWithArrangedSubviews:looks];
     strip.distribution = UIStackViewDistributionFillEqually;
 
-    UIStackView *choices = [[UIStackView alloc] initWithArrangedSubviews:@[strip, sizes, type, colors]];
+    _colorRow = colors;
+    _photoRow = [self makePhotoRow];
+    UIStackView *choices = [[UIStackView alloc] initWithArrangedSubviews:@[strip, sizes, type, colors, _photoRow]];
     choices.axis = UILayoutConstraintAxisVertical;
     choices.spacing = 14;
     choices.translatesAutoresizingMaskIntoConstraints = NO;
@@ -421,8 +467,11 @@ static UILabel *letter(CGFloat size) {
         [controls.centerYAnchor constraintEqualToAnchor:_preview.centerYAnchor],
         [controls.heightAnchor constraintLessThanOrEqualToAnchor:_preview.heightAnchor],
     ];
+    // With one of the two rows, which are about as high: the picture stays where it is as the looks change.
+    _photoRow.hidden = YES;
     _controlsHeight = [choices systemLayoutSizeFittingSize:UILayoutFittingCompressedSize].height + controls.spacing + [_actions systemLayoutSizeFittingSize:UILayoutFittingCompressedSize].height;
     [self markSwatch:_colored ? MIN([_grounds indexOfObject:_ground], _grounds.count) : 0];
+    [self showRows];
     [self redraw];
 }
 
@@ -453,6 +502,7 @@ static UILabel *letter(CGFloat size) {
     style.type = _type;
     style.ground = _ground;
     style.colored = _colored;
+    style.photo = _photo;
     self.styled(style);
     [self close];
 }
@@ -470,7 +520,67 @@ static UILabel *letter(CGFloat size) {
         _type.weight = weight.doubleValue;
         _fonts.selectedSegmentIndex = [weights() indexOfObject:weight];
     }
+    [self showRows];
     [self redraw];
+}
+
+// The colors only where the card is on one, or has strips of it, and the photos where it is on one.
+- (void)showRows {
+    BOOL colors = SGRLookTakesColor(_look), photos = SGRLookTakesPhoto(_look) && (_photos.count || self.artists.count);
+    if (_colorRow.hidden == colors) _colorRow.hidden = !colors;
+    if (_photoRow.hidden == photos) _photoRow.hidden = !photos;
+    if (!photos || _asked) return;
+    _asked = YES;
+    if (!self.artists.count) return;
+    [_waiting startAnimating];
+    __weak SGRLyricsShareLook *weakSelf = self;
+    SGSpotifyArtistPhotos(self.artists, ^(NSArray<UIImage *> *photos) { [weakSelf offer:photos]; });
+}
+
+- (void)offer:(NSArray<UIImage *> *)photos {
+    [_waiting stopAnimating];
+    for (UIImage *photo in photos) if (photo != _photo) [self addPhoto:photo];
+    if (!_photos.count) _photoRow.hidden = YES;
+}
+
+- (void)addPhoto:(UIImage *)photo {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    button.tag = _photos.count;
+    [button setImage:photo forState:UIControlStateNormal];
+    button.imageView.contentMode = UIViewContentModeScaleAspectFill;
+    button.contentHorizontalAlignment = UIControlContentHorizontalAlignmentFill;
+    button.contentVerticalAlignment = UIControlContentVerticalAlignmentFill;
+    button.layer.cornerRadius = 9;
+    button.clipsToBounds = YES;
+    button.accessibilityLabel = photo == _cover ? SGL(@"Cover") : [NSString stringWithFormat:@"%@ %lu", SGL(@"Photo"), (unsigned long)_photos.count + (_cover ? 0 : 1)];
+    [button.widthAnchor constraintEqualToConstant:kPhoto].active = YES;
+    [button addTarget:self action:@selector(photographed:) forControlEvents:UIControlEventTouchUpInside];
+    [_photos addObject:button];
+    [_photoStack insertArrangedSubview:button atIndex:_photos.count - 1];
+    [self markPhotos];
+}
+
+- (void)photographed:(UIButton *)button {
+    UIImage *photo = [button imageForState:UIControlStateNormal];
+    if (photo == _cover) photo = nil;
+    if (photo == _photo) return;
+    _photo = photo;
+    _backdrop = nil;
+    [self markPhotos];
+    [self redraw];
+}
+
+static void mark(UIButton *choice, BOOL on) {
+    choice.layer.borderWidth = on ? 3 : 1;
+    choice.layer.borderColor = (on ? UIColor.systemBlueColor : [UIColor colorWithWhite:1 alpha:0.25]).CGColor;
+    choice.selected = on;
+}
+
+- (void)markPhotos {
+    for (UIButton *button in _photos) {
+        UIImage *photo = [button imageForState:UIControlStateNormal];
+        mark(button, photo == (_photo ?: _cover));
+    }
 }
 
 - (void)sized:(UISlider *)slider {
@@ -514,12 +624,7 @@ static UILabel *letter(CGFloat size) {
 }
 
 - (void)markSwatch:(NSUInteger)picked {
-    for (UIButton *swatch in _swatches) {
-        BOOL on = (NSUInteger)swatch.tag == picked;
-        swatch.layer.borderWidth = on ? 3 : 1;
-        swatch.layer.borderColor = (on ? UIColor.systemBlueColor : [UIColor colorWithWhite:1 alpha:0.25]).CGColor;
-        swatch.selected = on;
-    }
+    for (UIButton *swatch in _swatches) mark(swatch, (NSUInteger)swatch.tag == picked);
 }
 
 // Drawn off the main thread, one at a time: choices made meanwhile, as the slider moves, are drawn once after it.
@@ -532,16 +637,16 @@ static UILabel *letter(CGFloat size) {
     _drawing = YES;
     NSArray<NSString *> *texts = _texts;
     NSString *song = _song, *artist = _artist;
-    UIImage *cover = _cover, *kept = _backdrop;
+    UIImage *cover = _cover, *photo = _photo, *kept = _backdrop;
     UIColor *ground = _ground;
     SGRCardLook look = _look;
     SGRCardType type = _type;
     type.picked = _colored;
     __weak SGRLyricsShareLook *weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        UIImage *backdrop = kept ?: SGRCardBackdrop(cover);
-        UIImage *picture = SGRCardPicture(look, texts, song, artist, cover, backdrop, ground, type);
-        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf drew:picture on:backdrop]; });
+        UIImage *backdrop = kept ?: SGRCardBackdrop(photo ?: cover);
+        UIImage *picture = SGRCardPicture(look, texts, song, artist, cover, photo, backdrop, ground, type);
+        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf drew:picture on:backdrop of:photo]; });
     });
 }
 
@@ -561,18 +666,18 @@ static UIImage *smallCard(UIImage *picture, UIColor *ground) {
     }];
 }
 
-// The small cards of the looks, once: in the color the page opens with, whatever is picked later.
+// The small cards of the looks, once: in the color and on the photo the page opens with, whatever is picked later.
 - (void)drawLooks {
     _looksDrawn = YES;
     NSArray<NSString *> *texts = _texts;
     NSString *song = _song, *artist = _artist;
-    UIImage *cover = _cover, *backdrop = _backdrop;
+    UIImage *cover = _cover, *photo = _photo, *backdrop = _backdrop;
     UIColor *ground = _ground;
     __weak SGRLyricsShareLook *weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         for (NSInteger look = 0; look < SGRCardLookCount; look++) {
             SGRCardType type = {.size = kWordsUsual, .weight = look == SGRCardLookPoster ? UIFontWeightBlack : UIFontWeightBold, .alignment = NSTextAlignmentLeft};
-            UIImage *picture = SGRCardPicture(look, texts, song, artist, cover, backdrop, ground, type);
+            UIImage *picture = SGRCardPicture(look, texts, song, artist, cover, photo, backdrop, ground, type);
             UIImage *card = smallCard(picture, ground);
             dispatch_async(dispatch_get_main_queue(), ^{
                 SGRLyricsShareLook *page = weakSelf;
@@ -582,10 +687,13 @@ static UIImage *smallCard(UIImage *picture, UIColor *ground) {
     });
 }
 
-- (void)drew:(UIImage *)picture on:(UIImage *)backdrop {
+- (void)drew:(UIImage *)picture on:(UIImage *)backdrop of:(UIImage *)photo {
     _drawing = NO;
-    _backdrop = backdrop;
-    if (!_looksDrawn) [self drawLooks];
+    // Another photo was picked meanwhile: the drawing that follows makes its own backdrop.
+    if (photo == _photo) {
+        _backdrop = backdrop;
+        if (!_looksDrawn) [self drawLooks];
+    }
     _picture = picture;
     _preview.image = picture;
     _actions.userInteractionEnabled = YES;
@@ -605,10 +713,11 @@ static UIImage *smallCard(UIImage *picture, UIColor *ground) {
         [self sharePicture];
         return;
     }
+    UIColor *around = (SGRLookTakesPhoto(_look) ? SGRCardColorOf(_photo ?: _cover) : nil) ?: _ground;
     NSMutableDictionary *story = [@{
         @"com.instagram.sharedSticker.stickerImage": png,
-        @"com.instagram.sharedSticker.backgroundTopColor": hexOf(SGRCardShade(_ground, 0.35, 1)),
-        @"com.instagram.sharedSticker.backgroundBottomColor": hexOf(SGRCardShade(_ground, 0.12, 1)),
+        @"com.instagram.sharedSticker.backgroundTopColor": hexOf(SGRCardShade(around, 0.35, 1)),
+        @"com.instagram.sharedSticker.backgroundBottomColor": hexOf(SGRCardShade(around, 0.12, 1)),
     } mutableCopy];
     if (_link) story[@"com.instagram.sharedSticker.contentURL"] = _link.absoluteString;
     [UIPasteboard.generalPasteboard setItems:@[story] options:@{UIPasteboardOptionExpirationDate: [NSDate dateWithTimeIntervalSinceNow:300]}];
@@ -639,7 +748,7 @@ static UIImage *smallCard(UIImage *picture, UIColor *ground) {
     SGRCardType type = _type;
     type.square = YES;
     type.picked = _colored;
-    UIImage *picture = SGRCardPicture(_look, _texts, _song, _artist, _cover, _backdrop, _ground, type);
+    UIImage *picture = SGRCardPicture(_look, _texts, _song, _artist, _cover, _photo, _backdrop, _ground, type);
     NSURL *file = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"Lyrics.png"]];
     NSError *error;
     if (![UIImagePNGRepresentation(picture) writeToURL:file options:NSDataWritingAtomic error:&error]) {
@@ -662,6 +771,7 @@ static UIImage *smallCard(UIImage *picture, UIColor *ground) {
     // The song's as the picker opened: the player can move on while it is up.
     NSString *_song, *_artist;
     NSURL *_link;
+    NSArray<NSString *> *_artists;
     UIImage *_cover;
     UIColor *_ground;
     UITableView *_table;
@@ -679,6 +789,7 @@ static UIImage *smallCard(UIImage *picture, UIColor *ground) {
     SPTPlayerTrack *track = SGKaraokeTrackFor(trackID);
     _song = track.trackTitle ?: @"";
     _artist = SGRLyricsArtists(track);
+    _artists = SGRLyricsArtistURIs(track);
     _ground = SGRNeutralField();
     // Until the playing song's own picture is in, the last one published is another song's.
     NSString *shows;
@@ -820,6 +931,7 @@ static UIImage *smallCard(UIImage *picture, UIColor *ground) {
     for (SGKaraokeLine *line in [_lines objectsAtIndexes:_chosen]) [texts addObject:SGKaraokeLineText(line)];
     SGRLyricsShareLook *editor = [[SGRLyricsShareLook alloc] initWithTexts:texts song:_song artist:_artist cover:_cover ground:_ground];
     editor.link = _link;
+    editor.artists = _artists;
     [self.navigationController pushViewController:editor animated:YES];
 }
 
@@ -838,9 +950,10 @@ static void present(UIViewController *page) {
     SGPresentAfterMenu(nav);
 }
 
-void SGRStyleLyricsCard(NSArray<NSString *> *texts, NSString *song, NSString *artist, UIImage *cover, SGRCardStyle *style, void (^done)(SGRCardStyle *style)) {
+void SGRStyleLyricsCard(NSArray<NSString *> *texts, NSString *song, NSString *artist, NSArray<NSString *> *artists, UIImage *cover, SGRCardStyle *style, void (^done)(SGRCardStyle *style)) {
     SGRLyricsShareLook *page = [[SGRLyricsShareLook alloc] initWithTexts:texts song:song artist:artist cover:cover ground:SGRNeutralField()];
     page.styled = done;
+    page.artists = artists;
     [page startWith:style];
     present(page);
 }

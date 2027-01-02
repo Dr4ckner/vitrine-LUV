@@ -22,3 +22,6 @@ void SGSpotifyAlbumTracks(NSString *albumURI, void (^done)(NSArray<NSString *> *
 void SGSpotifyPlayCounts(NSString *albumURI, void (^done)(NSDictionary<NSString *, NSNumber *> *counts));
 // The podcast's cover at its largest, nil when it could not be fetched. Kept for the launch. `done` runs on the main queue.
 void SGSpotifyShowCover(NSString *showURI, void (^done)(UIImage *cover));
+// The photos Spotify has of the artists, eight at most, as the Image choice of its own lyrics card takes them: one of each
+// artist in turn. Empty when there is none or they could not be fetched. Kept for the launch. `done` runs on the main queue.
+void SGSpotifyArtistPhotos(NSArray<NSString *> *artistURIs, void (^done)(NSArray<UIImage *> *photos));

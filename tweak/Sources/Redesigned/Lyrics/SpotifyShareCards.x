@@ -1,6 +1,10 @@
 // The mod's looks on Spotify's own lyrics share screen, which Share Lyrics opens (SpotifyShare.m). Spotify's card is the
 // first look and what the screen opens with: nothing of the mod's is on it then but the Style button, next to Spotify's
-// Edit lyrics. It opens the mod's editor (LyricsShare.m) for the look, size, weight, side and color.
+// Edit lyrics. It opens the mod's editor (LyricsShare.m) for the look, size, weight, side, and color or photo.
+//
+// Edit lyrics itself opens, where Spotify has given it to the account, Spotify's editor with its colors, the song's pictures,
+// its type and stickers (Stickers_EnhancedShareCardPageImpl). The flags for it are off by default in 9.2.10, so they are
+// turned on here; an override from the All flags page goes before them.
 //
 // The card is Share_ECMKit.ShareLyricsForegroundView (9.2.10's binary). The picture of the look goes over it, inside it. What
 // Spotify shares is a picture it made of the card earlier, seen on a phone with 9.2.10: the look was on the screen and the
@@ -64,18 +68,18 @@ static UIImage *pictureFor(NSArray<NSString *> *lines, CGFloat shape, BOOL squar
     static UIImage *picture, *backdrop, *backdropOf;
     static SGRCardStyle *style;
     SPTPlayerTrack *track = SGPlayerState().track;
-    UIImage *cover = playingCover();
+    UIImage *cover = playingCover(), *photo = sgr_style.photo ?: cover;
     NSString *key = [NSString stringWithFormat:@"%d %.2f %p %@ %@", square, shape, cover, SGURIString(track.URI), [lines componentsJoinedByString:@"\n"]];
     if (style == sgr_style && [key isEqualToString:last]) return picture;
-    if (cover != backdropOf) {
-        backdropOf = cover;
-        backdrop = SGRCardBackdrop(cover);
+    if (photo != backdropOf) {
+        backdropOf = photo;
+        backdrop = SGRCardBackdrop(photo);
     }
     SGRCardType type = sgr_style.type;
     type.shape = shape;
     type.square = square;
     type.picked = sgr_style.colored;
-    picture = SGRCardPicture(sgr_style.look, lines, track.trackTitle ?: @"", SGRLyricsArtists(track), cover, backdrop, sgr_style.ground, type);
+    picture = SGRCardPicture(sgr_style.look, lines, track.trackTitle ?: @"", SGRLyricsArtists(track), cover, photo, backdrop, sgr_style.ground, type);
     style = sgr_style;
     last = key;
     return picture;
@@ -162,7 +166,7 @@ static void pickStyle(void) {
     SGRCardType type = style.type;
     type.shape = shapeOf(card);
     style.type = type;
-    SGRStyleLyricsCard(lines, track.trackTitle ?: @"", SGRLyricsArtists(track), cover, style, ^(SGRCardStyle *chosen) {
+    SGRStyleLyricsCard(lines, track.trackTitle ?: @"", SGRLyricsArtists(track), SGRLyricsArtistURIs(track), cover, style, ^(SGRCardStyle *chosen) {
         sgr_style = chosen.plain ? nil : chosen;
         if (!sgr_style) sgr_picture = nil;
         __block NSUInteger cards = 0;
@@ -302,5 +306,8 @@ static void hookLeaving(void) {
 %ctor {
     if (!SGRedesignedUI()) return;
     %init;
+    NSSet<NSString *> *flags = [NSSet setWithObjects:@"ios-feature-lyrics.enhanced_share_card_enabled", @"ios-feature-lyrics.lyrics_edit_enabled",
+                                                     @"ios-feature-stickers.enable_enhanced_share_card", nil];
+    SGRegisterFlagForcer(NO, ^id(NSString *key) { return [flags containsObject:key] ? @YES : nil; }, nil);
     SGRequireClasses(@[@"_TtC12Share_ECMKit25ShareLyricsForegroundView", @"_TtC16Share_LyricsImpl31LyricsShareFormatViewController"]);
 }

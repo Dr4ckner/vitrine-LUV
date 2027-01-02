@@ -1,4 +1,4 @@
-// The covers in what Spotify's server says of a podcast, of an episode and of a song (SGExtendedMetadata.h).
+// The pictures in what Spotify's server says of a podcast, of an episode, of a song and of an artist (SGExtendedMetadata.h).
 // Foundation only, for harness/haptics/track.m.
 #import "SGExtendedMetadata.h"
 
@@ -9,3 +9,5 @@ NSString *SGShowCoverIn(NSData *reply);
 NSString *SGTrackCoverIn(NSArray<SGPBField *> *track);
 // An episode's own picture in its SGMetadataEpisode message, the smallest that fills a row of a list.
 NSString *SGEpisodeCoverIn(NSArray<SGPBField *> *episode);
+// An artist's photos in the SGMetadataArtist message, each once and at its largest: the portrait first, then those of the biography.
+NSArray<NSString *> *SGArtistPhotosIn(NSArray<SGPBField *> *artist);

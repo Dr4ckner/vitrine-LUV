@@ -132,3 +132,52 @@ void SGSpotifyShowCover(NSString *showURI, void (^done)(UIImage *cover)) {
         }] resume];
     });
 }
+
+void SGSpotifyArtistPhotos(NSArray<NSString *> *artistURIs, void (^done)(NSArray<UIImage *> *photos)) {
+    enum { kMost = 8 };
+    static NSCache<NSString *, NSArray<UIImage *> *> *kept;
+    if (!kept) {
+        kept = [NSCache new];
+        kept.countLimit = 3;
+    }
+    NSString *key = [artistURIs componentsJoinedByString:@" "];
+    NSArray<UIImage *> *known = key.length ? [kept objectForKey:key] : @[];
+    if (known) {
+        done(known);
+        return;
+    }
+    SGSpotifyMetadata(SGMetadataRequest(artistURIs, @[@(SGMetadataArtist)]), ^(NSData *data, NSInteger status, NSError *failure) {
+        NSMutableDictionary<NSString *, NSArray<NSString *> *> *found = [NSMutableDictionary dictionary];
+        if (status == 200) SGMetadataEach(data, ^(NSString *uri, uint64_t kind, NSArray<SGPBField *> *message) {
+            if (kind == SGMetadataArtist && uri) found[uri] = SGArtistPhotosIn(message);
+        });
+        NSUInteger longest = 0;
+        for (NSString *uri in found) longest = MAX(longest, found[uri].count);
+        NSMutableOrderedSet<NSString *> *names = [NSMutableOrderedSet orderedSet];
+        for (NSUInteger i = 0; i < longest; i++) {
+            for (NSString *uri in artistURIs) if (i < found[uri].count && names.count < kMost) [names addObject:found[uri][i]];
+        }
+        SGLog(@"spotify metadata: %lu photos of %lu artists, status %ld, %@", (unsigned long)names.count, (unsigned long)artistURIs.count, (long)status, SGErrorCode(failure));
+        NSMutableDictionary<NSString *, UIImage *> *photos = [NSMutableDictionary dictionary];   // on the main queue
+        dispatch_group_t all = dispatch_group_create();
+        for (NSString *name in names) {
+            dispatch_group_enter(all);
+            NSURL *url = [NSURL URLWithString:[@"https://i.scdn.co/image/" stringByAppendingString:name]];
+            [[NSURLSession.sharedSession dataTaskWithURL:url completionHandler:^(NSData *bytes, NSURLResponse *response, NSError *error) {
+                UIImage *photo = bytes ? [[UIImage imageWithData:bytes] imageByPreparingForDisplay] : nil;
+                if (!photo) SGLog(@"spotify metadata: an artist's photo did not come, %@", SGErrorCode(error));
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    photos[name] = photo;
+                    dispatch_group_leave(all);
+                });
+            }] resume];
+        }
+        dispatch_group_notify(all, dispatch_get_main_queue(), ^{
+            NSMutableArray<UIImage *> *ordered = [NSMutableArray array];
+            for (NSString *name in names) if (photos[name]) [ordered addObject:photos[name]];
+            // Only a whole answer: what did not come is asked for again the next time.
+            if (ordered.count && ordered.count == names.count) [kept setObject:ordered forKey:key];
+            done(ordered);
+        });
+    });
+}
