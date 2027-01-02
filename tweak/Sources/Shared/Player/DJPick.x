@@ -71,7 +71,7 @@ static SGDJPickAttempt *sDJPickAttempt;
     // A user pause ends pending request tracking instead of silently waiting.
     if (!self.paused && state.isPaused) { [self finish:nil changed:NO]; return; }
     if (now - self.started >= kDJPromptTimeout)
-        [self finish:DJPickError(@"DJ did not start a new set. Please try again.") changed:NO];
+        [self finish:DJPickError(SGL(@"DJ did not start a new set. Please try again.")) changed:NO];
 }
 @end
 
@@ -90,7 +90,7 @@ void SGDJPickRequest(id player, void (^completion)(NSError *error)) {
     if (!context || !state.track || ![player respondsToSelector:signal] ||
         ![supported respondsToSelector:@selector(containsObject:)] || ![supported containsObject:@"prompt"]) {
         SGLog(@"DJ pick: neutral suggested request unavailable (context=%@)", context);
-        if (completion) completion(DJPickError(@"DJ isn't ready to accept a request right now."));
+        if (completion) completion(DJPickError(SGL(@"DJ isn't ready to accept a request right now.")));
         return;
     }
     if (sDJPickAttempt) {
@@ -126,6 +126,6 @@ void SGDJPickRequest(id player, void (^completion)(NSError *error)) {
         ((id (*)(id, SEL, id, id, id, id))objc_msgSend)(player, signal, @"prompt", DJPickPrompt(), nil, nil);
     } @catch (NSException *exception) {
         SGLog(@"DJ pick: neutral request raised %@", exception.reason);
-        [attempt finish:DJPickError(@"DJ couldn't send the request. Please try again.") changed:NO];
+        [attempt finish:DJPickError(SGL(@"DJ couldn't send the request. Please try again.")) changed:NO];
     }
 }
