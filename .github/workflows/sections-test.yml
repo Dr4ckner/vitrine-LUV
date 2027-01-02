@@ -21,4 +21,4 @@ jobs:
           ref: cdc3404953920f96877a4701ed083f64616d7d4c
           path: theos
           submodules: recursive
-      - run: ./scripts/sim-sections.sh
+      - run: sh harness/hide-switches/build.sh
