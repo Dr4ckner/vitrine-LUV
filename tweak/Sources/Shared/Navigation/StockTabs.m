@@ -15,23 +15,27 @@ id SGSpotifyStrings(NSString *name) {
     return data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
 }
 
+static NSArray *table(NSString *language) {
+    static NSCache<NSString *, NSArray *> *tables;   // a few words are asked for together, and the tables are large
+    if (!tables) tables = [NSCache new];
+    NSArray *strings = [tables objectForKey:language] ?: SGSpotifyStrings(language);
+    if (![strings isKindOfClass:NSArray.class]) return nil;
+    [tables setObject:strings forKey:language];
+    return strings;
+}
+
+// The table of the language Spotify runs in, nil for English.
+static NSArray *ownTable(void) {
+    NSString *language = NSBundle.mainBundle.preferredLocalizations.firstObject ?: @"en";
+    return [language isEqualToString:@"en"] ? nil : table(language);
+}
+
 NSSet<NSString *> *SGSpotifyWords(NSString *english) {
     static NSMutableDictionary<NSString *, NSSet<NSString *> *> *known;
-    static NSCache<NSString *, NSArray *> *tables;   // a few words are asked for together, and the tables are large
-    if (!known) {
-        known = [NSMutableDictionary dictionary];
-        tables = [NSCache new];
-    }
+    if (!known) known = [NSMutableDictionary dictionary];
     if (known[english]) return known[english];
-    NSArray *(^table)(NSString *) = ^NSArray *(NSString *language) {
-        NSArray *strings = [tables objectForKey:language] ?: SGSpotifyStrings(language);
-        if (![strings isKindOfClass:NSArray.class]) return nil;
-        [tables setObject:strings forKey:language];
-        return strings;
-    };
     NSMutableSet<NSString *> *words = [NSMutableSet setWithObject:english];
-    NSString *language = NSBundle.mainBundle.preferredLocalizations.firstObject ?: @"en";
-    NSArray *own = [language isEqualToString:@"en"] ? nil : table(language);
+    NSArray *own = ownTable();
     if (own) [table(@"en") enumerateObjectsUsingBlock:^(id text, NSUInteger i, BOOL *stop) {
         if (i < own.count && [text isEqual:english] && [own[i] isKindOfClass:NSString.class]) [words addObject:own[i]];
     }];
@@ -40,6 +44,75 @@ NSSet<NSString *> *SGSpotifyWords(NSString *english) {
 
 BOOL SGSpotifySays(NSString *shown, NSString *english) {
     return shown.length && ([shown isEqualToString:english] || [SGSpotifyWords(english) containsObject:shown]);
+}
+
+// A heading as it is compared: in small letters, the place of its name written %@ (the tables have %1$@).
+static NSString *plainHeading(NSString *text) {
+    return [text stringByReplacingOccurrencesOfString:@"%1$@" withString:@"%@"].lowercaseString;
+}
+
+// The texts of a list of headings: those without a name to their place in the list, and the others as [what comes
+// before the name, what comes after it, the place].
+@interface SGHeadingTexts : NSObject {
+@public
+    NSMutableDictionary<NSString *, NSNumber *> *_whole;
+    NSMutableArray<NSArray *> *_named;
+}
+@end
+@implementation SGHeadingTexts
+@end
+
+static void addHeading(SGHeadingTexts *texts, NSString *text, NSNumber *place) {
+    NSRange name = [text rangeOfString:@"%@"];
+    if (!name.length) {
+        if (text.length && !texts->_whole[text]) texts->_whole[text] = place;
+        return;
+    }
+    NSArray *parts = @[[text substringToIndex:name.location], [text substringFromIndex:NSMaxRange(name)], place];
+    // A language that writes the name alone (Russian's "Featuring") says nothing: any heading would be it.
+    if (text.length > name.length && ![texts->_named containsObject:parts]) [texts->_named addObject:parts];
+}
+
+static SGHeadingTexts *headingTexts(NSArray<NSString *> *english) {
+    static NSMutableDictionary<NSArray *, SGHeadingTexts *> *known;
+    if (!known) known = [NSMutableDictionary dictionary];
+    if (known[english]) return known[english];
+    CFTimeInterval start = CACurrentMediaTime();
+    SGHeadingTexts *texts = [SGHeadingTexts new];
+    texts->_whole = [NSMutableDictionary dictionary];
+    texts->_named = [NSMutableArray array];
+    NSMutableDictionary<NSString *, NSNumber *> *places = [NSMutableDictionary dictionary];
+    NSMutableIndexSet *lengths = [NSMutableIndexSet indexSet];   // the English table is long, and few of its texts have one of these
+    [english enumerateObjectsUsingBlock:^(NSString *heading, NSUInteger i, BOOL *stop) {
+        NSString *text = plainHeading(heading);
+        places[text] = @(i);
+        [lengths addIndex:text.length];
+        if ([text containsString:@"%@"]) [lengths addIndex:text.length + 2];
+        addHeading(texts, text, @(i));
+    }];
+    NSArray *own = ownTable();
+    if (own) [table(@"en") enumerateObjectsUsingBlock:^(id text, NSUInteger i, BOOL *stop) {
+        if (i >= own.count || ![text isKindOfClass:NSString.class] || ![lengths containsIndex:[text length]]) return;
+        NSNumber *place = places[plainHeading(text)];
+        if (place && [own[i] isKindOfClass:NSString.class]) addHeading(texts, plainHeading(own[i]), place);
+    }];
+    SGLog(@"headings: %lu known by %lu texts, %.0f ms", (unsigned long)english.count,
+          (unsigned long)(texts->_whole.count + texts->_named.count), (CACurrentMediaTime() - start) * 1000);
+    return known[english] = texts;
+}
+
+NSUInteger SGSpotifyHeading(NSString *shown, NSArray<NSString *> *english) {
+    if (!shown.length) return NSNotFound;
+    SGHeadingTexts *texts = headingTexts(english);
+    NSString *text = shown.lowercaseString;
+    NSNumber *whole = texts->_whole[text];
+    if (whole) return whole.unsignedIntegerValue;
+    for (NSArray *named in texts->_named) {
+        NSString *before = named[0], *after = named[1];
+        if (text.length > before.length + after.length && (!before.length || [text hasPrefix:before]) &&
+            (!after.length || [text hasSuffix:after])) return [named[2] unsignedIntegerValue];
+    }
+    return NSNotFound;
 }
 
 // Where the tabs' names stand in a table: "NavigationUI_TabBarItemsImpl:sNavTitleHome" and its like.

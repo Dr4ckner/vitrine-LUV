@@ -1753,8 +1753,8 @@ Redesigned:
                   The album's genre comes before the kind in the header (AlbumNote.m; the switch Album notes, on until
                   switched off). Both come from the catalog search the animated cover makes, one search for the two, in
                   the US catalog, so in English. Each dropped section is back
-                  once its switch on the Albums page is off (told apart by its English heading; in another
-                  language Everything else covers them all; Album.h lists its files). A podcast's episode page is the same template, so it is given the same field, and what it
+                  once its switch on the Albums page is off (told apart by its heading, looked up in Spotify's own
+                  tables for the language it runs in: SGSpotifyHeading in StockTabs.m; Album.h lists its files). A podcast's episode page is the same template, so it is given the same field, and what it
                   paints over it is taken off. A podcast show's page uses the album page's template too, but Spotify
                   gives it no Play, Shuffle or Add to library button. The row of buttons under its title is, in
                   order, a gear that opens Spotify's settings page for the show, a Follow capsule that reads Follow

@@ -30,7 +30,7 @@ UIViewController *SGArtistSettingsPage(void) {
             SGShownRow(@"Fans also like", nil, SGHideArtistFansAlsoLike),
             SGShownRow(@"Appears on", nil, SGHideArtistAppearsOn),
             SGShownRow(@"Discovered on", nil, SGHideArtistDiscoveredOn),
-        ], @"Works only with Spotify in English."),
+        ], @"Discovered on works only with Spotify in English."),
         SGNotedSection(@"Spotify's own", @[
             SGFlagRow(@"Share button in the header", @"ios-creator-impl.share_in_action_row_enabled_artist"),
             SGFlagRow(@"More options in the navigation bar", @"ios-creator-impl.context_menu_in_navigation_bar_enabled_artist"),

@@ -10,6 +10,7 @@
 // heading cell (SectionHeadingHome), the carousel or card, a 16pt spacer. The copyright closes the
 // page right after the last section, so it counts as a heading of its own and stays.
 #import "Core/SGCore.h"
+#import "Shared/Navigation/StockTabs.h"
 #import "Album.h"
 
 static NSString *const kTemplate = @"CreativeWorkPlatform.CreativeWorkTemplateView";
@@ -114,23 +115,24 @@ static void applyBackdrop(UIView *page) {
 
 #pragma mark - sections
 
-static const struct { __unsafe_unretained NSString *title, *key; BOOL prefix; } sections[] = {
-    {@"More by ", SGHideAlbumMoreBy, YES},
-    {@"Related Music Videos", SGHideAlbumVideos, NO},
-    {@"Concerts", SGHideAlbumConcerts, NO},
-    {@"Merch", SGHideAlbumMerch, NO},
-    {@"You might also like", SGHideAlbumYouMightLike, NO},
+// By their English titles, %@ for a name; StockTabs.h knows them in the language Spotify runs in.
+static const struct { __unsafe_unretained NSString *title, *key; } sections[] = {
+    {@"More by %@", SGHideAlbumMoreBy},
+    {@"Related Music Videos", SGHideAlbumVideos},
+    {@"Concerts", SGHideAlbumConcerts},
+    {@"Merch", SGHideAlbumMerch},
+    {@"You might also like", SGHideAlbumYouMightLike},
 };
 
 static BOOL sectionHidden(NSString *title) {
-    for (size_t i = 0; i < sizeof(sections) / sizeof(sections[0]); i++) {
-        NSString *wanted = sections[i].title;
-        BOOL match = sections[i].prefix
-            ? [title rangeOfString:wanted options:NSCaseInsensitiveSearch | NSAnchoredSearch].location != NSNotFound
-            : [title caseInsensitiveCompare:wanted] == NSOrderedSame;
-        if (match) return SGHidden(sections[i].key);
+    static NSArray<NSString *> *titles;
+    if (!titles) {
+        NSMutableArray *all = [NSMutableArray array];
+        for (size_t i = 0; i < sizeof(sections) / sizeof(sections[0]); i++) [all addObject:sections[i].title];
+        titles = all;
     }
-    return NO;
+    NSUInteger i = SGSpotifyHeading(title, titles);
+    return i != NSNotFound && SGHidden(sections[i].key);
 }
 
 static BOOL anySectionSwitch(void) {
